@@ -43,7 +43,9 @@ Tool settings follow the paint through drafts, history and exports. **Component 
 
 ## Assign colour variations
 
-Open **Component schemes → Manage components** to rename or delete a part or one of its colour schemes across this unit. Removing a part clears its schemes and assignments. Its pending instructions become whole-model steps. Completed entries keep their original labels. Use **Undo** before the next save to reverse a change.
+Open **Component schemes → Manage components**. The highlighted heading names the component. Its colour schemes are listed underneath. Use the pencil or bin on the heading for the whole component, or the controls beside a scheme for that option alone. Choose **Compact** or **Roomy** spacing for both the manager and workbench. Each browser remembers its own preference.
+
+Removing a part clears its schemes and assignments across this unit. Its pending instructions become whole-model steps. Completed entries keep their original labels. Use **Undo** before the next save to reverse a change.
 
 Use **Component schemes → Add** to save a named option for a part in this unit. For example, choose **Fur**, enter **Orange wolf** and save. Repeat for grey and white. Saving an option leaves assignments untouched. Tap an option, check the models that should use it, then choose **Save assignments**. A model uses one scheme per part. Changing that choice updates pending instructions and preserves completed work. Counts refer to the models selected on the workbench.
 

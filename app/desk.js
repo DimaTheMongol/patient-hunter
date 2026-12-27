@@ -32,6 +32,7 @@ const paths={
   camera:'M3 6h4l2-3h6l2 3h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V7q0-1 1-1zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   undo:'M8 4l-6 6 6 6M2 10h12a7 7 0 0 1 7 7v2',
   edit:'m4 15-1 6 6-1L21 8l-5-5zM13 6l5 5',
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   branch:'M6 3v18M6 15q0-4 5-4h1q6 0 6-5V3M15 6l3-3 3 3',
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
   more:'M5 7h14M5 12h14M5 17h14',
@@ -441,26 +442,44 @@ function reviewDelete(id){
     sub('Paint stock and model milestones stay unchanged.'),
     btn('close','Cancel')+btn('confirmDelete','Delete step','','primary destructive',id));
 }
+let partSpacing='roomy';
+try{if(localStorage.getItem('ph-part-spacing')==='compact')partSpacing='compact'}catch{}
+function setPartSpacing(value){
+  partSpacing=value==='compact'?'compact':'roomy';
+  try{localStorage.setItem('ph-part-spacing',partSpacing)}catch{}
+  for(const el of document.querySelectorAll('[data-part-spacing]'))el.dataset.partSpacing=partSpacing;
+  for(const b of document.querySelectorAll('[data-act=partSpacing]'))b.setAttribute('aria-pressed',String(b.dataset.v===partSpacing));
+}
 function schemeRows(part=''){
   const g=models(),list=C.schemes(unit());
-  return list.map((s,i)=>{
-    if(part&&part!==s.part)return '';
+  const rows=p=>list.map((s,i)=>{
+    if(p!==s.part)return '';
     const count=g.filter(m=>C.assigned(m,s)).length;
     return '<button class="finish schemeRow" data-act="scheme" data-v="'+i+'" '+(editor?'':'disabled')+'>'+
-      '<span class="grow"><small>'+esc(s.part)+'</small><strong>'+esc(s.name)+'</strong></span>'+
+      '<span class="grow"><strong>'+esc(s.name)+'</strong></span>'+
       '<span>'+count+' / '+g.length+'</span>'+icon('next',15)+'</button>';
   }).join('');
+  if(part)return rows(part);
+  return C.unique(list.map(s=>s.part)).map(p=>'<section class="schemeCluster" data-part-spacing="'+partSpacing+'"><h3>'+
+    esc(p)+'</h3>'+rows(p)+'</section>').join('');
 }
 function manageParts(){
   if(draft)return draftBlock();
   const u=unit(),list=C.schemes(u);
-  function controls(key,label){
-    return '<div class="partActions"><strong>'+esc(label)+'</strong>'+
-      btn('editComponent','Rename','','plain',key)+btn('deleteComponent','Delete','','plain deleteLink',key)+'</div>';
+  function controls(key,description){
+    return '<div class="partActions">'+btn('editComponent','','edit','plain',key,'Rename '+description)+
+      btn('deleteComponent','','trash','plain deleteLink',key,'Delete '+description)+'</div>';
   }
-  show('Manage components',sub('Changes apply to '+u.name+' across all models. Completed logs retain their original labels.')+
-    C.parts(u).map((p,i)=>'<section class="partGroup">'+controls('p'+i,p)+
-      list.map((s,j)=>s.part===p?controls('s'+j,s.name):'').join('')+'</section>').join(''));
+  const spacing='<div class="spacingBar"><span>Spacing</span><div role="group" aria-label="Component spacing">'+
+    ['compact','roomy'].map(v=>'<button data-act="partSpacing" data-v="'+v+'" aria-pressed="'+(partSpacing===v)+'">'+cap(v)+'</button>').join('')+'</div></div>';
+  show('Manage components',sub('Changes apply to all models in '+u.name+'. Completed logs keep their original labels.')+spacing+
+    '<div data-part-spacing="'+partSpacing+'">'+C.parts(u).map((p,i)=>{
+      const rows=list.map((s,j)=>s.part===p?'<li><span>'+esc(s.name)+'</span>'+controls('s'+j,'scheme '+s.name+' for '+p)+'</li>':'').filter(Boolean);
+      return '<section class="partGroup" aria-labelledby="partHeading'+i+'">'+
+        '<header><div><small>Component</small><h3 id="partHeading'+i+'">'+esc(p)+'</h3></div>'+controls('p'+i,'component '+p)+'</header>'+
+        (rows.length?'<div class="schemeCaption">'+rows.length+(rows.length===1?' scheme':' schemes')+'</div><ul>'+rows.join('')+'</ul>':
+          '<p class="tip">No schemes yet.</p>')+'</section>';
+    }).join('')+'</div>');
 }
 function componentInfo(key){
   const u=unit(),list=C.schemes(u),index=Number(key.slice(1)),isPart=key[0]==='p';
@@ -877,7 +896,7 @@ const actions={
   },'Unit saved'),
   editModel:v=>modelForm(modelBy(v)),
   updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),
-  manageParts,editComponent:key=>componentForm(key,false),deleteComponent:key=>componentForm(key,true),
+  manageParts,partSpacing:setPartSpacing,editComponent:key=>componentForm(key,false),deleteComponent:key=>componentForm(key,true),
   renameComponent:key=>saveComponent(key,val('componentName')),removeComponent:key=>saveComponent(key,null),
   finishes:finishForm,finish:finishOptions,scheme,
   markScheme:v=>document.querySelectorAll('[data-scheme-model]').forEach(el=>el.checked=v==='yes'),

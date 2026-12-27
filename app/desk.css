@@ -153,16 +153,34 @@ aside .paper+.paper,aside .reference{margin-top:18px}
 .stageSupplies .status{flex:none}
 .stageSupplies .status.low,.stageSupplies .status.missing{color:var(--danger);font-weight:700}
 .supplyLabel{color:var(--cyan);font:600 12px var(--mono);letter-spacing:1px;text-transform:uppercase;margin:14px 18px 3px}
-.schemeRow .grow small{color:var(--cyan)}
+.schemeCluster h3{margin:0;padding:11px 16px;background:var(--strong);border-left:3px solid var(--cyan);font-size:18px}
+.schemeCluster .schemeRow{padding:var(--row-pad) 14px var(--row-pad) 26px;min-height:46px}
+.schemeCluster .schemeRow strong{line-height:1.4}
+.schemeCluster+.schemeCluster{margin-top:var(--row-pad)}
 .schemeRow span:nth-of-type(2){white-space:nowrap}
 .schemeRow:disabled{opacity:1}
 .manageParts{margin:6px 12px 0;color:var(--cyan)}
-.partGroup{margin-top:14px;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
-.partActions{display:flex;align-items:center;gap:6px;padding:4px 10px}
-.partActions:first-child{background:var(--strong)}
-.partActions strong{flex:1;min-width:0;font-size:15px}
-.partActions:not(:first-child) strong{padding-left:10px;font-weight:450}
-.partActions button,.links .deleteLink{font-size:13px;min-height:42px}
+[data-part-spacing=roomy]{--row-pad:12px;--part-gap:22px}
+[data-part-spacing=compact]{--row-pad:3px;--part-gap:12px}
+.spacingBar,.partGroup header,.partGroup li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.spacingBar{font-size:14px;color:var(--sub)}
+.spacingBar [role=group]{display:flex;border-radius:8px;background:var(--glass);padding:3px;border:1px solid var(--edge)}
+.spacingBar button{padding:0 13px;font-size:13px}
+.spacingBar button[aria-pressed=true]{background:var(--strong);color:var(--cyan);box-shadow:inset 0 0 0 1px var(--focus)}
+.partGroup{margin-top:var(--part-gap);border:1px solid var(--edge);border-radius:8px;overflow:hidden;background:var(--glass)}
+.partGroup header{background:var(--strong);border-left:4px solid var(--cyan);padding:calc(var(--row-pad) + 3px) 10px calc(var(--row-pad) + 3px) 14px}
+.partGroup header>div:first-child,.partGroup li span{min-width:0;overflow-wrap:anywhere}
+.partGroup header small,.schemeCaption{font:600 11px/1.4 var(--mono);letter-spacing:1.4px;text-transform:uppercase}
+.partGroup header small{color:var(--cyan)}
+.inside .partGroup h3{font-size:23px;margin:3px 0 0}
+.schemeCaption{margin:calc(var(--row-pad) + 4px) 0 0 26px;color:var(--sub)}
+.partGroup ul{padding:0;margin:0 10px 4px 26px;list-style:none}
+.partGroup li{font-size:16px;padding:calc(var(--row-pad) * .5) 0}
+.partGroup li+li{border-top:1px solid var(--edge)}
+.partGroup .tip{padding:0 18px}
+.partActions{display:flex;gap:4px;flex:none}
+.partActions button{width:44px;min-height:44px;color:var(--cyan)}
+.links .deleteLink{font-size:13px;min-height:42px}
 .partActions .deleteLink,.links .deleteLink{color:var(--danger)}
 .paper:has(.schemeRow)>.tip,.stageSupplies>.tip{padding-inline:16px}
 footer{color:var(--soft);font-size:13px;border-top:1px solid var(--edge);margin-top:32px;padding:16px 0 28px}footer div{gap:9px}

@@ -38,6 +38,7 @@
 - I can review and remove a step from selected models and undo the deletion.
 - I can save multiple colour schemes for a component and assign one to each model while keeping completed work intact.
 - I can rename or delete a component or a single scheme for my unit without losing completed logs.
+- I can view schemes grouped under component headings and adjust spacing independently on each device.
 - I can add steps for a character and return to the shared plan.
 - I can log multiple parts or models together and keep each part’s paint list.
 - I can dictate or type notes, attach a photo and leave a reminder.
