@@ -577,6 +577,18 @@ footer,footer div{flex-wrap:wrap}
 .rankHint .tip{margin:9px 0}
 .rankTools{margin:5px 0 6px;padding-top:12px;border-top:1px solid var(--edge)}
 .rankSelection{overflow-wrap:anywhere;color:var(--cyan);margin-bottom:9px;font-weight:600}
+.orderHeading,.orderItem{display:flex;align-items:center;gap:8px}
+.orderHeading{justify-content:space-between;color:var(--sub);margin-top:8px;min-height:32px}
+.orderHeading small{font-size:13px}
+.orderList{counter-reset:recipe}
+.orderItem{padding:14px 0;border-top:1px solid var(--edge);counter-increment:recipe;scroll-margin-block:80px}
+.orderItem:before{content:counter(recipe,decimal-leading-zero);color:var(--cyan);font:600 15px var(--title)}
+.orderItem .grow{display:grid;gap:4px;overflow-wrap:anywhere}
+.orderItem .grow span{font-size:14px;color:var(--sub)}
+.orderItem button svg{transform:rotate(90deg)}
+.orderItem button:disabled{opacity:.3}
+.historyPosition{display:block;color:var(--cyan);margin-bottom:5px}
+.steptext small svg{vertical-align:middle;color:var(--good)}
 @media(max-width:570px){
  .toolOptions{flex-wrap:wrap;gap:5px}
  .toolOptions .toolChoice{padding:8px 6px;font-size:13px;gap:4px}

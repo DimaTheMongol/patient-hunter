@@ -15,6 +15,12 @@ One shared painting journal lives on Cloudflare. Everyone can read saved models,
 
 The header colour control switches between Sa’cea, Hologram and Night watch. This preference stays in the browser. Journal changes need a connection.
 
+## Correct a recipe
+
+Read each stage from top to bottom. Every step keeps a visible position alongside its status. Open **View → Edit log** on a completed step, or use **History → Edit log**. Check the number of affected models before saving. An edit changes the original shared entry for those models, even if you are viewing only one of them. It preserves the original timestamp and leaves stock untouched. For a planned step, tap its title and choose **Edit planned step**.
+
+Choose the models, open the stage and tap **Reorder**. Use the arrows to move completed or planned instructions, then choose **Save order**. The numbering updates automatically. **History** shows the newest entries first with their current recipe positions. Finish or discard an open draft before starting a separate edit.
+
 ## Track an army
 
 Open **Collection → Formations**. Each numbered base represents one model in **Model list**. The most advanced inventory milestones appear in front, at the top. Models at the same milestone keep their inventory order. A model keeps its number, name, notes and painting history as it moves. Tap a base or a rank to inspect it or open the selection on the **Workbench**.

@@ -39,6 +39,9 @@
 - I can log multiple parts or models together and keep each part’s paint list.
 - I can dictate or type notes, attach a photo and leave a reminder.
 - I can review the chronological history independently of the plan.
+- I can correct a saved log across its original models while preserving its date and paint stock.
+- I can edit planned instructions and reorder steps within a stage for the selected models.
+- I can follow numbered steps from top to bottom and find their current numbers in history.
 - I can undo the last save during the current session.
 
 ### Paints and supplies

@@ -7,6 +7,30 @@ const L=require('../app/storage.js');
 const vm=require('node:vm');
 const rows=vm.runInNewContext(require('node:fs').readFileSync('app/paints.js','utf8')+';paintSource');
 const list=D.catalogue(Array.from(rows));
+t('Shared corrections preserve dates, media and inventory and stay scoped to the saved event',()=>{
+  const db=dbWithRiders(3),u=D.active(db),photo='/api/photo/'+'a'.repeat(64);
+  const event=D.finishLog(db,{ids:u.models.slice(0,2).map(m=>m.id),pass:'Priming',title:'Undercoat',part:'All',
+    note:'Original',photo,next:'Dry',uses:[{name:'Black',pot:'new',method:'Airbrush'}]});
+  const stock=structuredClone(db.pots),other=structuredClone(u.models[2]);
+  const draft=D.editDraft(db,event.id);
+  assert.ok(L.validDraft(draft,db));assert.equal(draft.photo,photo);
+  draft.note='Revised';draft.uses[0].method='Paintbrush';draft.uses[0].brushSize='2';
+  D.revise(db,draft);L.validate(db);
+  for(const m of u.models.slice(0,2)){
+    const d=m.steps[0].done;
+    assert.equal(d.id,event.id);assert.equal(d.date,event.date);assert.equal(d.note,'Revised');
+    assert.equal(db.photos[d.photo],photo);assert.equal(d.applications[0].brushSize,'2');
+  }
+  assert.deepEqual(db.pots,stock);assert.deepEqual(u.models[2],other);
+  draft.photo='';D.revise(db,draft);assert.equal(db.photos[event.id],undefined);L.validate(db);
+});
+t('Moving finished steps preserves other stages and individual plans',()=>{
+  const db=dbWithRiders(2),[a,b]=D.active(db).models;log(db,D.next(a));
+  const other=structuredClone(b),old=a.steps.slice(),ids=old.slice(0,3).map(s=>s.id).reverse();
+  D.reorder([a],'Basecoats',ids);
+  assert.deepEqual(a.steps,[old[2],old[1],old[0],...old.slice(3)]);assert.deepEqual(b,other);
+  assert.throws(()=>D.reorder([a],'Basecoats',[ids[0],ids[0],ids[2]]));L.validate(db);
+});
 function dbWithRiders(count=6){
   const db=D.fresh(),u=D.unit('Test riders',count);
   db.units.push(u);D.focus(db,u,[u.models[0].id]);

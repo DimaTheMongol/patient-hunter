@@ -133,6 +133,51 @@ const Desk = (() => {
   function supplies(models) {
     return unique(models.flatMap(m=>m.steps.filter(s=>!s.done).flatMap(s=>s.paints)));
   }
+  function reorder(models,phase,order){
+    const positions=new Map(order.map((id,i)=>[id,i]));
+    const expected=planned(models).filter(s=>s.pass===phase);
+    if(positions.size!==order.length||order.length!==expected.length||expected.some(s=>!positions.has(s.id)))
+      throw Error('The recipe changed. Reopen the stage.');
+    for(const model of models){
+      const sorted=model.steps.filter(s=>s.pass===phase).sort((a,b)=>positions.get(a.id)-positions.get(b.id));
+      let i=0;
+      model.steps=model.steps.map(s=>s.pass===phase?sorted[i++]:s);
+    }
+  }
+  function logTargets(unit,event){
+    return unit.models.flatMap(m=>m.steps.filter(s=>s.done?.id===event&&!s.done.skipped).map(s=>({m,s})));
+  }
+  function editDraft(db,event){
+    const unit=active(db),targets=logTargets(unit,event);
+    if(!targets.length)throw Error('Reopen the saved entry.');
+    const {s}=targets[0],d=s.done;
+    return {unit:unit.id,event,ids:unique(targets.map(x=>x.m.id)),keys:unique(targets.map(x=>x.s.id)),
+      title:d.action||s.title,part:d.parts||s.part,pass:s.pass,photo:db.photos[event]||'',
+      note:d.note,next:d.next,manualNext:true,removed:[],
+      uses:d.paints.map(name=>({name,pot:'',...d.applications?.find(a=>a.name===name)}))};
+  }
+  function applications(d){
+    return d.uses.filter(u=>u.method).map(u=>({name:u.name,method:u.method,
+      ...(u.method==='Paintbrush'&&u.brushSize?.trim()?{brushSize:u.brushSize.trim()}:{})}));
+  }
+  function revise(db,d){
+    const unit=db.units.find(u=>u.id===d.unit),targets=unit&&logTargets(unit,d.event);
+    if(!targets?.length||targets.some(({m,s})=>!d.ids.includes(m.id)||!d.keys.includes(s.id)))
+      throw Error('The log changed. Reopen the entry.');
+    const paints=unique(d.uses.map(u=>u.name)),tools=applications(d);
+    for(const {s} of targets){
+      const old=s.done;
+      const updated={...old,note:d.note,next:d.next,action:d.title,parts:d.part,paints,photo:d.photo?d.event:''};
+      if(tools.length)updated.applications=tools;else delete updated.applications;
+      if(old.applied)updated.applied=paints.filter(n=>old.applied.includes(n)||!old.paints.includes(n));
+      if(d.keys.length===1){
+        s.title=d.title;s.part=d.part;
+        if(s.id===d.event)s.paints=paints;
+      }
+      s.done=updated;
+    }
+    if(d.photo)db.photos[d.event]=d.photo;else delete db.photos[d.event];
+  }
   function finishLog(db,d) {
     const u=active(db);
     const models=u.models.filter(m=>d.ids.includes(m.id));
@@ -142,9 +187,8 @@ const Desk = (() => {
     if(keys.length&&(targets.some(t=>!t.length)||keys.some(k=>!targets.some(t=>t.some(s=>s.id===k)))))
       throw Error('The chosen steps have changed. Reopen the pass.');
     const event={id:id(),action:d.title||'',parts:d.part||'',date:now(),note:d.note,photo:'',paints:d.uses.map(p=>p.name),next:d.next};
-    const applications=d.uses.filter(u=>u.method).map(u=>({name:u.name,method:u.method,
-      ...(u.method==='Paintbrush'&&u.brushSize?.trim()?{brushSize:u.brushSize.trim()}:{})}));
-    if(applications.length)event.applications=applications;
+    const tools=applications(d);
+    if(tools.length)event.applications=tools;
     if(d.photo) {
       db.photos[event.id]=d.photo;
       event.photo=event.id;
@@ -289,6 +333,6 @@ const Desk = (() => {
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
           methods,bases,rankWidths,validWidths,layout,complete,ranks,totals,
-          changeFinish,insert,stock,supplies,finishLog,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
+          changeFinish,insert,stock,supplies,finishLog,editDraft,revise,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

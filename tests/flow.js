@@ -207,6 +207,35 @@ async function run(){
     await p.waitForSelector('[data-v=Priming].active');
     assert.ok((await put((await get()).db.rev,afterAdd)).ok);
     await p.reload();await p.waitForSelector('body[data-access=owner]');
+    await act('newUnit');await fill('name','Goblin Wolf Riders');await fill('count','15');
+    await act('create');await noModal();await act('insert');
+    await fill('steps','Black primer\nGrey zenithal\nFinal check');await act('addSteps');await noModal();
+    for(const note of ['Sprayed primer','Lightly sprayed grey']){
+      await act('log');await fill('logNote',note);await act('complete');await noModal();
+    }
+    const before=(await get()).db.units[0].models[0].steps[0].done;
+    await act('step','0');await act('editLog');await fill('logTitle','Black undercoat');
+    await fill('logNote','Vallejo 74.602 in two thin coats');await act('method','0|Airbrush');
+    await act('complete');await noModal();
+    await act('step','2');await act('editPlan');await fill('planTitle','Check coverage');await act('savePlan');await noModal();
+    await act('sortSteps');await p.locator('.orderItem').nth(2).locator('.earlier').click();
+    await snap('reorder');await act('saveOrder');await noModal();
+    await p.reload();await p.waitForSelector('.done .node');
+    assert.deepEqual(await p.locator('.done .node').allTextContents(),['01','03']);
+    await p.locator('.orderHeading').scrollIntoViewIfNeeded();await snap('numbered');
+    const revised=(await get()).db;
+    assert.equal(revised.pots.length,0);
+    assert.equal(revised.units[0].models.length,15);
+    for(const m of revised.units[0].models){
+      assert.deepEqual(m.steps.map(s=>s.title),['Black undercoat','Check coverage','Grey zenithal']);
+      assert.equal(m.steps[0].done.id,before.id);assert.equal(m.steps[0].done.date,before.date);
+      assert.equal(m.steps[0].done.applications[0].method,'Airbrush');
+    }
+    await act('history');assert.match(await p.innerText('.historyPosition'),/Priming · Step 3/);
+    await act('editLog');await fill('logNote','Sprayed from above');await act('complete');await noModal();
+    assert.equal((await get()).db.units[0].models[14].steps[2].done.note,'Sprayed from above');
+    assert.ok((await put((await get()).db.rev,afterAdd)).ok);
+    await p.reload();await p.waitForSelector('body[data-access=owner]');
     await act('newUnit');await fill('name','QA unit');await fill('count','2');
     await choose('faction','Faction one',true);await choose('army','Army one',true);await choose('tribe','North',true);await act('quickTag','Infantry');await choose('tags','Metal',true);
     await act('create');await noModal();

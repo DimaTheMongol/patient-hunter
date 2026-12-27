@@ -41,7 +41,7 @@ const paths={
   settings:'M3 7h3m4 0h11M3 17h10m4 0h4M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m7 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
 };
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const editOnly=new Set(['scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
+const editOnly=new Set(['editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
 const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
@@ -291,6 +291,7 @@ function bench(){
   <div class="board"><div class="sequence"><div class="sectionhead"><h2>${phase}</h2>
   <div class="links">${rows.filter(r=>r.waiting.length).length>1?btn('batch','Log together','layers'):''}${btn('insert','Add steps','plus')}</div></div>
   ${recent?.next?`<div class="reminder"><b>Next time</b> ${esc(recent.next)}</div>`:''}
+   ${rows.length?'<div class="orderHeading"><small>Recipe order · top to bottom</small>'+(rows.length>1?btn('sortSteps','Reorder','layers'):'')+'</div>':''}
   <div class="timeline">${rows.map((x,i)=>stepRow(x,i,chosen)).join('')||sub(editor?(phase==='Priming'?'Log the primer, application method and coverage, or plan the steps first.':'Log a step now or add instructions to plan this stage.'):'No entries in this stage yet.')}</div>
   <div class="rowActions">${btn('free','Separate note','plus')+btn('history','View history','circle')}</div>
   </div>
@@ -313,9 +314,9 @@ function stepRow(x,i,chosen){
   const p=x.done?.applied||x.done?.paints||x.paints;
   const scope=x.waiting.length===1&&models().length>1?modelBy(x.waiting[0]).name:x.waiting.length>1?x.waiting.length+' models':'';
   return `<article class="step ${state} ">
-  <span class="node">${x.done?(x.done.skipped?'–':icon('check',18)):String(i+1).padStart(2,'0')}</span>
+  <span class="node">${String(i+1).padStart(2,'0')}</span>
   <div class="stepbody"><button class="stepopen" data-act="step" data-v="${i}">
-  <span class="steptext"><small>${esc(x.part)}${x.done?' · '+(x.done.skipped?'Skipped':day(x.done.date)):scope?' · '+esc(scope):''}</small><strong>${esc(x.title)}</strong></span>
+  <span class="steptext"><small>${esc(x.part)}${x.done?' · '+(x.done.skipped?'Skipped':icon('check',14)+' Completed · '+day(x.done.date)):scope?' · '+esc(scope):''}</small><strong>${esc(x.title)}</strong></span>
   ${x.done?.photo?`<img class="thumb" alt="Step photograph" src="${db.photos[x.done.photo]}">`:''}</button>
   <div class="paints">${p.map(n=>usedSwatch(n,x.done)).join('')}${!x.done&&x.finish?editor?btn('finish',esc(x.finish)+icon('down',13),'','method',x.part):'<small>'+esc(x.finish)+'</small>':''}</div>
   ${x.done?.note?`<p class="desc">${esc(x.done.note)}</p>`:''}</div>
@@ -434,19 +435,79 @@ function entryHTML(x){
 }
 function viewStep(i){
   const x=currentRows()[i];
-  show(x.title,entryHTML(x),x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i));
+  const edits=editor?x.events.filter(d=>!d.skipped).map(d=>btn('editLog','Edit log'+(x.events.length>1?' · '+day(d.date)+' · '+esc(d.note.slice(0,30)):''),'edit','secondary',d.id)).join(''):'';
+  show('Step '+(Number(i)+1)+' · '+x.title,entryHTML(x)+edits+(x.waiting.length?btn('editPlan','Edit planned step','edit','plain',i):''),
+    x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i));
+}
+function editPlan(i){
+  if(draft)return draftBlock();
+  const x=currentRows()[i];
+  show('Edit planned step',sub('Applies to '+x.waiting.length+' pending model(s).')+
+    field('Component',input('planPart',x.part))+field('Instruction','<textarea id="planTitle" rows="3">'+esc(x.title)+'</textarea>'),
+    primary('savePlan','Save changes',i));
+}
+function savePlan(i){
+  const row=currentRows()[i],part=requireText(val('planPart')),title=requireText(val('planTitle'));
+  const paints=C.detect(title,listPaints()).names;
+  return change(d=>{
+    for(const m of C.group(d))if(row.waiting.includes(m.id)){
+      const s=m.steps.find(x=>x.id===row.id&&!x.done);
+      if(s.title!==title)s.paints=paints;
+      if(s.part!==part){
+        delete s.finish;
+        if(Object.hasOwn(m.choices,part))s.finish=m.choices[part];
+      }
+      Object.assign(s,{part,title});
+    }
+  },'Step updated');
+}
+function sortSteps(){
+  if(draft)return draftBlock();
+  show('Reorder · '+phase,sub(summary()+' · Move steps into recipe order. History keeps the original dates.')+
+    '<div class="orderList">'+currentRows().map(x=>'<div class="orderItem" data-key="'+x.id+'"><div class="grow"><small>'+esc(x.part)+'</small><strong>'+esc(x.title)+'</strong>'+
+      (x.done?.note?'<span>'+esc(x.done.note)+'</span>':'')+'</div>'+
+      btn('moveStep','','back','round earlier','up','Move earlier')+btn('moveStep','','next','round later','down','Move later')+'</div>').join('')+'</div>',
+    primary('saveOrder','Save order'));
+  orderButtons();
+}
+function orderButtons(){
+  for(const el of document.querySelectorAll('.orderItem')){
+    el.querySelector('.earlier').disabled=!el.previousElementSibling;
+    el.querySelector('.later').disabled=!el.nextElementSibling;
+  }
+}
+function moveStep(direction,b){
+  const el=b.closest('.orderItem');
+  if(direction==='up')el.previousElementSibling.before(el);
+  else el.nextElementSibling.after(el);
+  orderButtons();
+  el.scrollIntoView({block:'nearest'});
+  (b.disabled?el.querySelector('button:enabled'):b)?.focus({preventScroll:true});
+}
+function saveOrder(){
+  const order=Array.from(document.querySelectorAll('.orderItem'),el=>el.dataset.key);
+  return change(d=>C.reorder(C.group(d),phase,order),'Recipe order saved');
+}
+function editLog(id){
+  if(draft)return draftBlock();
+  editing=C.editDraft(db,id);
+  logForm();
 }
 function history(){
   const events=new Map();
+  const plan=C.planned(models());
+  const positions=new Map();
+  for(const pass of C.passes)plan.filter(s=>s.pass===pass).forEach((s,i)=>positions.set(s.id,i+1));
   for(const m of models()) for(const s of m.steps) if(s.done){
-    if(!events.has(s.done.id)) events.set(s.done.id,{s:{...s},names:[]});
+    if(!events.has(s.done.id)) events.set(s.done.id,{s:{...s},names:[],numbers:new Set()});
     const record=events.get(s.done.id);
+    record.numbers.add(positions.get(s.id));
     if(!record.names.includes(m.name))record.names.push(m.name);
     if(s.done.applied){record.s.done={...s.done,applied:undefined};record.s.finish='';record.s.detail=''}
     record.s.part=s.done.parts||s.part;
     record.s.title=s.done.action||s.title;
   }
-  show('Painting history',[...events.values()].sort((a,b)=>b.s.done.date.localeCompare(a.s.done.date)).map(({s,names})=>`<div class="history"><small>${names.map(esc).join(', ')}</small><h3>${esc(s.title)}</h3>${entryHTML(s)}</div>`).join('')||sub('No completed steps for this selection yet.'));
+  show('Painting history',sub('Newest first · original log dates')+([...events.values()].sort((a,b)=>b.s.done.date.localeCompare(a.s.done.date)).map(({s,names,numbers})=>`<div class="history"><strong class="historyPosition">${esc(s.pass)} · ${numbers.size===1?'Step':'Steps'} ${[...numbers].sort((a,b)=>a-b).join(', ')}</strong><small>${names.map(esc).join(', ')}</small><h3>${esc(s.title)}</h3>${entryHTML(s)}${s.done.skipped?'':btn('editLog','Edit log','edit','secondary',s.done.id)}</div>`).join('')||sub('No completed steps for this selection yet.')));
 }
 
 
@@ -493,17 +554,18 @@ function startLog(free,rows){
 }
 function logForm(){
   const e=editing;
-  const action=e.step?esc(e.title):esc(e.pass)+' · New entry';
+  const action=e.event?'Updating '+esc(e.pass):e.step?esc(e.title):esc(e.pass)+' · New entry';
   const who=e.ids.length<=3?e.ids.map(i=>esc(modelBy(i).name)).join(', '):e.ids.length+' models';
-  show(e.pass==='Priming'?'Log priming':'Log step',`<div class="context"><strong>${action}</strong><p>${who} · ${esc(unit().name)}</p></div>
+  show(e.event?'Edit log':e.pass==='Priming'?'Log priming':'Log step',`<div class="context"><strong>${action}</strong><p>${who} · ${esc(unit().name)}</p></div>
+  ${e.event?sub('Changes apply to the original '+e.ids.length+' model'+(e.ids.length===1?'':'s')+'. Stock and the log date stay unchanged.'+(e.keys.length>1?' This shared log covers '+e.keys.length+' parts. Each part keeps its own instruction.':'')):''}
   ${!e.step?field('Component',input('logPart',e.part))+field('Title',input('logTitle',e.title,'Painting note')):sub(e.part+' · '+(e.pass||phase)+'. Remove any paints you did not use.'+(e.keys?.length>1?' Each part keeps its selected colours. New colours apply to all selected parts.':''))}
   <div id="photo">${photoHTML()}</div>
   ${field('What did you do?',`<textarea id="logNote" rows="3" placeholder="Type or dictate a note, including paints and results…">${esc(e.note)}</textarea>`)}
-  <div class="sectionhead"><b>Paints & materials</b><div class="links">${btn('scan','Scan','barcode','plain','log')+btn('findPaint','Add paint','plus')}</div></div>
+  <div class="sectionhead"><b>Paints & materials</b><div class="links">${(e.event?'':btn('scan','Scan','barcode','plain','log'))+btn('findPaint','Add paint','plus')}</div></div>
   <datalist id="brushSizes">${opts(['10/0','5/0','3/0','000','00','0','1','2','3','4','5','6','8','10','12'])}</datalist><div id="uses">${usesHTML()}</div>
   ${field('Next time (optional)',input('logNext',e.next,'What should you do next?',500))}
   <div class="rowActions">${btn('discard','Discard draft')}<small id="draftStatus">${dirtyDraft?'Saving draft…':draft?'Private draft saved':'Saved steps are public'}</small></div>`,
-  primary('complete','Save & next'));
+  primary('complete',e.event?'Save changes':'Save & next'));
 }
 function photoHTML(){
   return editing.photo?`<div class="photoBox"><img alt="Attached photo" src="${editing.photo}">${btn('removePhoto','Remove','close')}</div>`:
@@ -529,11 +591,11 @@ function usesHTML(){
     return `<div class="use">
     <div class="sectionhead"><strong>${swatch(u.name)}</strong>${btn('removeUse','','close','round',i,'Remove '+u.name)}</div>
     ${applicationHTML(u,i)}
-    <div class="potselect"><select aria-label="Pot for ${esc(u.name)}" data-pot="${i}">
+    ${editing.event?'':`<div class="potselect"><select aria-label="Pot for ${esc(u.name)}" data-pot="${i}">
     <option value="">Log only / borrowed</option>
     ${pots.map((p,j)=>`<option value="${p.id}" ${p.id===u.pot?'selected':''}>Pot ${j+1} · ${p.status}</option>`).join('')}
     <option value="new" ${u.pot==='new'?'selected':''}>Add my pot</option></select>
-    ${u.pot?`<select aria-label="Condition of ${esc(u.name)}" data-condition="${i}">${opts(['Open','Low','Empty'],u.status|| (found?.status==='Low'?'Low':'Open'))}</select>`:''}</div></div>`
+    ${u.pot?`<select aria-label="Condition of ${esc(u.name)}" data-condition="${i}">${opts(['Open','Low','Empty'],u.status|| (found?.status==='Low'?'Low':'Open'))}</select>`:''}</div>`}</div>`
   }).join('')||sub('No paint selected. Add a name to the note or pick a paint.');
 }
 function productInfo(p,withHex=false){
@@ -583,6 +645,11 @@ async function photo(file){
 }
 async function complete(){
   if(photoReading)throw Error('Your photo is still loading.');
+  if(editing.event){
+    editing.title=requireText(editing.title.trim());
+    editing.part=requireText(editing.part.trim());
+    return change(d=>C.revise(d,editing),'Log updated',{clear:true});
+  }
   if(editing.step&&!editing.uses.length&&!editing.note.trim()&&!editing.photo)throw Error('Add a note or confirm the paint used.');
   if(!editing.step&&!editing.note.trim()&&!editing.photo&&!editing.uses.length&&(!editing.title.trim()||editing.title==='Prime the model'))throw Error('Add a paint, a photo, a title or a note.');
   return change(d=>C.finishLog(d,editing),'Saved to journal',{clear:true,top:true});
@@ -667,6 +734,7 @@ async function restore(file){
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
+  editLog,editPlan,savePlan,sortSteps,saveOrder,
   collectionMode:Formation.switchTo,editRanks:Formation.edit,saveRanks:Formation.save,
   scan:v=>Scanner.open(v),chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
   dropTag:i=>Choices.drop(i),quickTag:v=>Choices.tag(v),quickTribe:Choices.quickTribe,clearKit:Choices.unlink,reuseGroup:Choices.reuse,
@@ -772,6 +840,7 @@ document.addEventListener('click',async e=>{
     if(!editor&&editOnly.has(a))return unlock();
     if(photoReading&&a!=='removePhoto')throw Error('Please wait for the photo to load.');
     if(a==='choosePaint'&&!$('[data-act=returnLog]'))return showPot(v);
+    if(a==='moveStep')return moveStep(v,b);
     await actions[a](v);
   }catch(err){error(err)}
 });
