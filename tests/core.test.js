@@ -379,6 +379,52 @@ t('Two-step branch survives pause, rejoins exactly once and ignores completed pe
   assert.equal(D.eligible(db,shared.id).length,5);
   assert.ok(rest.every(m=>!m.steps.some(s=>s.part==='Skin')));
 });
+t('A usable spare suppresses restocking while a dried pot still needs attention',()=>{
+  const db=D.fresh(),name='Khorne Red';
+  D.addPots(db,name,'Sealed',3);
+  assert.equal(new Set(db.pots.map(p=>p.id)).size,3);
+  const [a,b,c]=db.pots;
+  a.status='Dry';b.status='Empty';c.status='Half';c.label='Desk';
+  L.validate(db);
+  const stock=D.stock(db,name);
+  assert.equal(stock.state,'Ready');
+  assert.deepEqual(stock.counts,{Dry:1,Empty:1,Half:1});
+  assert.equal(stock.restock,false);
+  assert.match(stock.warnings.join(' '),/recovery/);
+  for(const status of ['Low','Dry','Empty','Expired']){
+    c.status=status;
+    assert.equal(D.stock(db,name).restock,true);
+  }
+  c.status='Check';
+  assert.equal(D.stock(db,name).restock,false);
+  assert.throws(()=>D.addPots(db,name,'Open',1.5));
+  assert.throws(()=>D.addPots(db,name,'Half',101));
+  assert.equal(db.pots.length,3);
+});
+t('Opening a sealed pot and using older pots preserve known and unknown levels',()=>{
+  assert.equal(D.afterUse('Sealed'),'Fresh');
+  for(const status of ['Open','Half','Fresh','Low']){
+    assert.equal(D.afterUse(status),status);
+    const db=D.fresh();
+    db.pots.push(D.paint('Red',status));
+    L.validate(db);
+    assert.equal(D.stock(db,'Red').state,status==='Low'?'Low':'Ready');
+  }
+  assert.match(D.potLabels.Open,/unknown/);
+});
+t('Rack filters group ranges across brands without confusing primer, wash and air products',()=>{
+  const group=name=>D.paintGroup(list.find(p=>p.name===name));
+  assert.deepEqual(group('Khorne Red'),{maker:'Games Workshop',type:'Base',colour:'Red'});
+  assert.deepEqual(group('Vallejo 70.602 · Black'),{maker:'Vallejo',type:'Primer',colour:'Black'});
+  assert.equal(group('Basilicanum Grey').type,'Contrast');
+  assert.equal(group('Agrax Earthshade').type,'Wash / Shade');
+  assert.equal(group('Fenrisian Grey').type,'Layer');
+  assert.equal(D.paintGroup(list.find(p=>p.range==='Model Air')).type,'Air');
+  assert.equal(D.paintGroup(list.find(p=>p.range==='Tone Pro')).maker,'Games Workshop');
+  assert.equal(D.paintGroup().colour,'Unclassified');
+  assert.equal(D.colourFamily('#ffffff'),'White');
+  assert.equal(D.colourFamily('#2244aa'),'Blue');
+});
 t('List comparison and physical pot condition',()=>{
   const db=D.fresh();
   const str='Name,Quantity\nKhorne Red,2\nAgrax Earthshade,1';

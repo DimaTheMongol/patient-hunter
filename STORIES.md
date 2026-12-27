@@ -64,9 +64,12 @@
 - I can record each paint’s consistency and mix and recover those details in drafts, history and backups.
 - I can enter personal paints, tools and basing materials.
 - I can import a paint list and review the difference from the stock already recorded.
-- I can track a pot’s condition, last check and last use.
+- I can add several pots of one paint and track each label, fill level, last check and last use.
+- I can see which colours need replacing and which dried pots might be recovered, even with a spare.
 - I can confirm or add a pot as I log a step, or record a borrowed paint.
-- I can search the rack, filter by availability and see stock warnings for logged and planned paints in each stage.
+- I can browse by paint type and combine colour family, maker, type, stock and text filters.
+- I can see stock warnings for logged and planned paints in each stage.
+- I can keep scanning new colours hands-free, add spares with a tap, undo additions and match unknown codes before leaving the batch.
 - I can scan a barcode with the camera, choose a photo or type the digits to identify a paint.
 - I can teach the journal a missing barcode, update an existing pot or explicitly add another.
 - I can scan a paint during a painting step and review stock before saving it.

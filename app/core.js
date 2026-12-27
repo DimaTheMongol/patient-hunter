@@ -8,7 +8,40 @@ const Desk = (() => {
   const now = () => new Date().toISOString();
   const normal = s => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const unique = a => [...new Set(a)];
-  const modes = ['Open','Sealed','Low','Check','Away','Empty','Dry','Expired'];
+  // Keep stored keys compatible with older journals. Open carries no fill estimate.
+  const potLabels={Sealed:'Unopened',Fresh:'Nearly full',Half:'About half',Low:'Running low',
+    Empty:'Empty',Dry:'Dried out',Expired:'Unusable',Open:'In use · level unknown',Check:'Needs checking',Away:'Not at home'};
+  const modes=Object.keys(potLabels);
+  const inUse=status=>['Open','Fresh','Half','Low'].includes(status);
+  const afterUse=status=>status==='Sealed'?'Fresh':inUse(status)||['Dry','Empty','Expired'].includes(status)?status:'Open';
+  function colourFamily(hex){
+    if(!/^#[\da-f]{6}$/i.test(hex))return 'Unclassified';
+    const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
+    const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
+    if(max<0.1)return 'Black';
+    if(min>0.88)return 'White';
+    if(d<0.065||d/max<0.11)return 'Grey';
+    const h=((max===r?(g-b)/d:max===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360;
+    if(h>=12&&h<53&&max<0.76)return 'Brown';
+    if(h>=20&&h<60&&d/max<0.45)return 'Tan & cream';
+    if(h<15||h>=345)return 'Red';
+    if(h<43)return 'Orange';
+    if(h<68)return 'Yellow';
+    if(h<163)return 'Green';
+    if(h<195)return 'Teal';
+    if(h<255)return 'Blue';
+    if(h<300)return 'Purple';
+    return 'Pink';
+  }
+  function paintGroup(p){
+    if(!p)return {maker:'Personal',type:'Personal',colour:'Unclassified'};
+    const maker=['Citadel','Warhammer'].includes(p.brand)?'Games Workshop':p.brand;
+    const type=p.category==='Primers'?'Primer':p.category==='Washes'?'Wash / Shade':
+      p.range.startsWith('Real Colors')?'Real Colors':
+      p.range.includes(' / ')?'General':
+      /\bAir(?:brush)?\b/i.test(p.range)?'Air':p.range;
+    return {maker,type,colour:p.range==='Tech Pro'?'Clear':colourFamily(p.hex)};
+  }
   const paint = (name, status='Check') => ({id:id(),name,status,checked:now(),used:''});
   const passes=['Priming','Basecoats','Washes','Highlights','Varnish','Basing'];
   const pass=s=>passes.includes(s.pass)?s.pass:'Basecoats';
@@ -321,9 +354,22 @@ const Desk = (() => {
   }
   function stock(db,name) {
     const pots=db.pots.filter(p=>p.name===name);
-    const state=pots.some(p=>['Open','Sealed'].includes(p.status))?'Ready':
-      pots.some(p=>p.status==='Low')?'Low':(!pots.length||pots.some(p=>p.status==='Check'))?'Check':'Missing';
-    return {state,pots};
+    const counts={};
+    for(const p of pots)counts[p.status]=(counts[p.status]||0)+1;
+    const state=counts.Open||counts.Sealed||counts.Fresh||counts.Half?'Ready':
+      counts.Low?'Low':(!pots.length||counts.Check)?'Check':'Missing';
+    const replace=!!(counts.Empty||counts.Dry||counts.Expired);
+    const restock=state==='Low'||state==='Missing'&&replace&&!counts.Away;
+    const warnings=[];
+    if(counts.Dry)warnings.push('Check dried paint for recovery');
+    if(restock)warnings.push(state==='Low'?'Restock soon':'Replace before use');
+    else if(replace)warnings.push(state==='Ready'?'Spare available':counts.Away?'Check pot away from home':'Check other pots before buying');
+    else if(counts.Low&&state==='Ready')warnings.push('Spare available');
+    return {state,pots,counts,restock,warnings};
+  }
+  function addPots(db,name,status,count){
+    if(!Number.isInteger(count)||count<0||count>100||!modes.includes(status))throw Error('Choose a condition and add up to 100 pots at a time.');
+    for(let i=0;i<count;i++)db.pots.push(paint(name,status));
   }
   function barcode(value){
     let s=String(value||'').replace(/[\s-]/g,'');
@@ -552,7 +598,7 @@ const Desk = (() => {
         if(!p) throw Error('That pot has changed. Choose the paint again.');
       }
       p.used=event.date; p.checked=event.date;
-      p.status=use.status||(['Low','Open'].includes(p.status)?p.status:'Open');
+      p.status=use.status||afterUse(p.status);
     }
     return event;
   }
@@ -663,7 +709,7 @@ const Desk = (() => {
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
-          methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
+          paintGroup,colourFamily,potLabels,inUse,afterUse,addPots,methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

@@ -2,6 +2,14 @@
 const $=s=>document.querySelector(s), sheet=$('#sheet'), main=$('#main');
 const C=Desk, catalogue=C.catalogue(paintSource), palette=new Map(catalogue.map(p=>[p.name,p]));
 for(const p of catalogue)for(const code of p.barcodes)Products.paints[code]=p.name;
+// A few barcode-only Citadel variants have no reference swatch.
+for(const name of Object.values(Products.paints)){
+  const range=name.match(/\((Contrast|Spray)\)$/)?.[1];
+  if(range&&!palette.has(name)){
+    const p={name,range,brand:'Citadel',category:'Paints'};
+    palette.set(name,p);catalogue.push(p);
+  }
+}
 let editor=false,refreshing=false,collectionQuery='',facets={},phase='Priming';
 let db, tab='bench', undo, draft=null, progress=false, search='', filter='', pending, timer;
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -47,6 +55,9 @@ const editOnly=new Set(['manageParts','editComponent','deleteComponent','renameC
 for(const action of ['fixScheme','moveLog','clearLog','confirmLogChange','followStep','editScope','saveScope'])editOnly.add(action);
 const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
+const conditionOptions=(value,keys=C.modes)=>keys.map(k=>'<option value="'+k+'" '+(value===k?'selected':'')+'>'+esc(C.potLabels[k])+'</option>').join('');
+const potLabel=(p,i)=>'Pot '+(i+1)+(p.label?' · '+p.label:'');
+const potWarning=stock=>stock.warnings.length?'<small class="potWarning">'+esc(stock.warnings.join(' · '))+'</small>':'';
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
 const dot=(name,large=false)=>`<i class="daub ${large?'big':''}" style="--paint:${palette.get(name)?.hex||'#a29d8c'}"></i>`;
 const methodIcon=m=>({'Airbrush':'airbrush','Paintbrush':'brush','Spray can':'spraycan','Sponge':'sponge','Other':'more'})[m];
@@ -157,7 +168,7 @@ async function change(fn,message='',options={}){
     undo=options.noUndo?null:prior;
     db=next;
     if(options.clear){draft=null;editing=null}
-    if(options.tab){tab=options.tab;filter='';search='';if(db.unit!==prior.unit)phase='Priming'}
+    if(options.tab){tab=options.tab;filter='';search='';rackFilters={};if(db.unit!==prior.unit)phase='Priming'}
     if(!options.keepForm)close();
     render(Boolean(options.top));
     if(message)toast(message);
@@ -408,12 +419,11 @@ function batchForm(){
   rows.map((s,i)=>s.done?'':`<label class="checkrow"><input type="checkbox" data-row="${i}"><span class="grow"><strong>${esc(s.title)}</strong><small>${esc(s.finish||s.part)} · ${s.waiting.length} model(s)</small><span class="paints">${s.paints.map(swatch).join('')}</span></span></label>`).join(''),primary('batchLog','Review shared step'));
 }
 function paintRow(n){
-  const {pots,state}=C.stock(db,n);
+  const stock=C.stock(db,n),{pots,state,counts}=stock;
   const p=palette.get(n);
-  const low=pots.filter(p=>p.status==='Low').length;
-  const info=[productInfo(p),pots.length?pots.length+' pot'+(pots.length===1?'':'s'):'No pot recorded',
-    low&&state==='Ready'?low+' low':''].filter(Boolean).join(' · ');
-  return `<button class="potrow" data-act="pot" data-v="${esc(n)}">${dot(n,true)}<span class="grow"><strong>${esc(n)}</strong><small>${esc(info)}</small></span>${badge(state)}</button>`
+  const info=[productInfo(p),pots.length?pots.length+' pot'+(pots.length===1?'':'s'):'No pot recorded'].join(' · ');
+  const levels=C.modes.filter(k=>counts[k]).map(k=>(pots.length>1?counts[k]+' × ':'')+C.potLabels[k]).join(' · ');
+  return `<button class="potrow" data-act="pot" data-v="${esc(n)}">${dot(n,true)}<span class="grow"><strong>${esc(n)}</strong><small>${esc(info)}</small>${levels?'<small class="potLevels">'+esc(levels)+'</small>':''}${potWarning(stock)}</span>${badge(state)}</button>`
 }
 
 
@@ -452,15 +462,36 @@ function collectionResults(){
   }).join('');
   return count?sub(count+(count===1?' model':' models'))+'<div class="unitgrid">'+cards+'</div>':sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
 }
+let rackFilters={};
+const rackNames=()=>C.unique(db.pots.map(x=>x.name).concat(db.units.flatMap(u=>C.supplies(u.models)))).sort();
 function rackPage(){
-  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','plain')+btn('addPot','Add paint','plus','secondary')+btn('scan','Scan','barcode','primary','rack')}</div></div>
-    <div class="filters">${input('rackSearch',search,'Search paints and supplies…')}<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Ready','Low','Check','Missing'],filter)}</select></div>
+  const choices=rackNames().map(n=>C.paintGroup(palette.get(n)));
+  const facet=(key,label)=>'<select data-rack="'+key+'" aria-label="'+label+'"><option value="">All '+label+'</option>'+
+    opts(C.unique([...choices.map(x=>x[key]),rackFilters[key]].filter(Boolean)).sort(),rackFilters[key])+'</select>';
+  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','plain')+btn('addPot','Add paint','plus','secondary')}</div></div>
+    <div class="rackTools">${btn('scan','Scan one','barcode','secondary','rack')+btn('scan','Bulk scan','camera','primary','bulk')}</div>
+    <div class="rackSearchBar">${input('rackSearch',search,'Search paints and supplies…')}${btn('clearRack','Clear')}</div>
+    <div class="rackFilters">${facet('colour','colours')+facet('maker','makers')+facet('type','types')}<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Restock','Ready','Check','Missing'],filter)}<optgroup label="Pot condition">${conditionOptions(filter,C.modes.filter(k=>k!=='Check'))}</optgroup></select></div>
     <div id="potlist">${rackList()}</div>`
 }
 function rackList(){
-  const names=C.unique(db.pots.map(x=>x.name).concat(db.units.flatMap(u=>C.supplies(u.models)))).sort()
-   .filter(n=>(!search||C.searchPaints([palette.get(n)||{name:n}],search).length)&&(!filter||filter==='All stock'||C.stock(db,n).state===filter));
-  return `<p class="tip">${names.length} colours and supplies · includes planned paints</p><div class="rackgrid">${names.map(paintRow).join('')||'Nothing here yet.'}</div>`
+  const names=rackNames()
+   .filter(n=>{
+     const group=C.paintGroup(palette.get(n));
+     if(Object.entries(rackFilters).some(([key,value])=>value&&group[key]!==value))return false;
+     if(search&&!C.searchPaints([palette.get(n)||{name:n}],search).length)return false;
+     const stock=C.stock(db,n);
+     return !filter||filter==='All stock'||(filter==='Restock'?stock.restock:stock.state===filter||stock.counts[filter]);
+   });
+  const types=new Map();
+  for(const name of names){
+    const {type}=C.paintGroup(palette.get(name));
+    if(!types.has(type))types.set(type,[]);
+    types.get(type).push(name);
+  }
+  const sections=[...types].sort(([a],[b])=>a.localeCompare(b)).map(([type,items])=>
+    '<details open class="rackGroup"><summary>'+esc(type)+' · '+items.length+'</summary><div class="rackgrid">'+items.map(paintRow).join('')+'</div></details>').join('');
+  return '<p class="tip">'+names.length+' colours and supplies · includes planned paints</p>'+(sections||sub('No matching paints. Try clearing the filters.'));
 }
 function modelBy(id){return db.units.flatMap(u=>u.models).find(m=>m.id===id)}
 function openUnit(id,one){
@@ -831,7 +862,7 @@ function draftBlock(){
   show('A step is in progress',sub('Finish your draft or discard it before changing models or their recipes.'),primary('draft','Resume draft')+btn('discard','Discard draft'));
 }
 function use(name){
-  const pots=C.stock(db,name).pots.filter(p=>['Open','Low'].includes(p.status));
+  const pots=C.stock(db,name).pots.filter(p=>C.inUse(p.status));
   return {name,pot:pots.length===1?pots[0].id:'',status:''};
 }
 function startLog(chosen=[]){
@@ -909,17 +940,23 @@ function setTool(i,method){
   u.auto=false;
   $('#uses').innerHTML=usesHTML();keep();
 }
+function useWarning(u){
+  const {pots}=C.stock(db,u.name);
+  const items=pots.map(p=>p.id===u.pot?{...p,status:u.status||C.afterUse(p.status)}:p);
+  if(u.pot==='new')items.push({name:u.name,status:u.status||'Open'});
+  return potWarning(C.stock({pots:items},u.name));
+}
 function usesHTML(){
   return editing.uses.map((u,i)=>{
-    const {pots}=C.stock(db,u.name), found=pots.find(p=>p.id===u.pot);
+    const stock=C.stock(db,u.name),{pots}=stock, found=pots.find(p=>p.id===u.pot);
     return `<div class="use">
     <div class="sectionhead"><strong>${swatch(u.name)}</strong>${btn('removeUse','','close','round',i,'Remove '+u.name)}</div>
     ${applicationHTML(u,i)}
     ${editing.event?'':`<div class="potselect"><select aria-label="Pot for ${esc(u.name)}" data-pot="${i}">
     <option value="">Log only / borrowed</option>
-    ${pots.map((p,j)=>`<option value="${p.id}" ${p.id===u.pot?'selected':''}>Pot ${j+1} · ${p.status}</option>`).join('')}
+    ${pots.map((p,j)=>`<option value="${p.id}" ${p.id===u.pot?'selected':''}>${esc(potLabel(p,j))} · ${esc(C.potLabels[p.status])}</option>`).join('')}
     <option value="new" ${u.pot==='new'?'selected':''}>Add my pot</option></select>
-    ${u.pot?`<select aria-label="Condition of ${esc(u.name)}" data-condition="${i}">${opts(['Open','Low','Empty'],u.status|| (found?.status==='Low'?'Low':'Open'))}</select>`:''}</div>`}</div>`
+    ${u.pot?`<select aria-label="Condition of ${esc(u.name)}" data-condition="${i}">${conditionOptions(u.status||C.afterUse(found?.status),['Fresh','Half','Low','Empty','Dry','Expired','Open'])}</select>`:''}</div><div class="useAdvice" aria-live="polite">${useWarning(u)}</div>${!u.pot&&pots.length>1?sub('Choose the pot you used to update its level. Log only leaves stock unchanged.'):''}`}</div>`
   }).join('')||sub('No paint selected. Add a name to the note or pick a paint.');
 }
 function productInfo(p,withHex=false){
@@ -986,15 +1023,25 @@ function showPot(name){
     const p=palette.get(name);
     const pots=C.stock(db,name).pots;
     return show(name,swatch(name)+sub(productInfo(p,true))+
-      (pots.map((v,i)=>sub('Pot '+(i+1)+' · '+v.status+' · checked '+day(v.checked)+(v.used?' · used '+day(v.used):''))).join('')||sub('No pot recorded.')));
+      (pots.map((v,i)=>sub(potLabel(v,i)+' · '+C.potLabels[v.status]+' · checked '+day(v.checked)+(v.used?' · used '+day(v.used):''))).join('')||sub('No pot recorded.')));
   }
   const p=palette.get(name);
   const {pots}=C.stock(db,name);
   show(name,`<div class="sectionhead"><strong>${swatch(name)}</strong><small>${esc(productInfo(p,true))}</small></div>
   ${pots.length?'':sub('No pot recorded. Add one if you have it at home.')}
-  ${pots.map((v,i)=>field('Pot '+(i+1)+' · checked '+day(v.checked)+(v.used?' · used '+day(v.used):''),`<select data-potid="${v.id}">${opts(C.modes,v.status)}</select>`)).join('')}
-  ${field('Additional pot',`<select id="plusPot">${opts(['None',...C.modes],pots.length?'None':'Open')}</select>`)}
-  ${sub('Only confirm pots you checked. Low or dry stock never hides a usable spare.')}`,primary('savePots','Confirm pots',name))
+  ${pots.map((v,i)=>`<section class="potDetail"><strong>Pot ${i+1}</strong><small>Checked ${day(v.checked)}${v.used?' · Used '+day(v.used):''}</small>
+    <select aria-label="Pot ${i+1} condition" data-potid="${v.id}">${conditionOptions(v.status)}</select>
+    <input aria-label="Pot ${i+1} label" data-potlabel="${v.id}" maxlength="50" value="${esc(v.label||'')}" placeholder="Optional label, e.g. Desk or spare"></section>`).join('')}
+  <div class="potAdd">${field(pots.length?'Add more':'Quantity','<input id="potQuantity" type="number" inputmode="numeric" min="0" max="100" value="'+(pots.length?0:1)+'">')}
+  ${field('New pot condition',`<select id="plusPot">${conditionOptions(pots.length?'Sealed':'Open')}</select>`)}</div>
+  <div id="stockAdvice" aria-live="polite"></div>${sub('Each pot has its own condition and usage dates.')}`,primary('savePots','Save pots',name))
+  const advice=()=>{
+    const items=[...sheet.querySelectorAll('[data-potid]')].map(el=>({name,status:el.value}));
+    if(Number(val('potQuantity'))>0)items.push({name,status:val('plusPot')});
+    $('#stockAdvice').innerHTML=potWarning(C.stock({pots:items},name));
+  };
+  for(const el of sheet.querySelectorAll('[data-potid],#potQuantity,#plusPot'))el.onchange=advice;
+  advice();
 }
 function importList(){
   show('Check a list',sub('Paste one paint per line, with an optional count. You can also open a plain CSV or text file. This checks totals against your rack.')+
@@ -1004,8 +1051,8 @@ function importList(){
 function preview(){
   pending=C.preview($('#paste').value,listPaints(),db);
   if(!pending.length) throw Error('Paste at least one paint.');
-  show('Check the shelf',sub('Only additions are proposed. Uncheck any uncertain matches. Existing pots stay unchanged. New pots start as “Check” unless you confirm them.')+
-    pending.map((r,i)=>`<label class="checkrow"><input type="checkbox" data-count="${i}" ${r.add?'checked':'disabled'}><span class="grow"><strong>${swatch(r.name)}</strong><small>Listed ${r.count} · Already recorded ${r.existing} · Add ${r.add}</small></span></label>`).join('')+field('Condition for additions',`<select id="bulk">${opts(['Check','Open','Sealed','Low'],'Check')}</select>`),
+  show('Check the shelf',sub('Only additions are proposed. Uncheck any uncertain matches. Existing pots stay unchanged. New pots start as “Needs checking” unless you confirm them.')+
+    pending.map((r,i)=>`<label class="checkrow"><input type="checkbox" data-count="${i}" ${r.add?'checked':'disabled'}><span class="grow"><strong>${swatch(r.name)}</strong><small>Listed ${r.count} · Already recorded ${r.existing} · Add ${r.add}</small></span></label>`).join('')+field('Condition for additions',`<select id="bulk">${conditionOptions('Check')}</select>`),
     primary('importSave','Confirm additions')+btn('import','Back','back'));
 }
 
@@ -1070,7 +1117,8 @@ const actions={
   display:displayForm,
   theme:v=>{setDisplay(v);close();render()},
   close,
-  tab:v=>{tab=v;filter='';search='';render(true)},
+  clearRack:()=>{filter='';search='';rackFilters={};render()},
+  tab:v=>{tab=v;filter='';search='';rackFilters={};render(true)},
   access:unlock, logout, snapshots, snapshot:async v=>reviewBackup(await Library.api('backups/'+v),'Version '+v),
   resetFilters:()=>{collectionQuery='';facets={};render()},
   settings,backup,
@@ -1165,9 +1213,14 @@ const actions={
   complete,
   pot:showPot,savePots:n=>change(d=>{
     for(const el of document.querySelectorAll('[data-potid]')) {
-      const p=d.pots.find(p=>p.id===el.dataset.potid);p.status=el.value;p.checked=C.now();
+      const p=d.pots.find(p=>p.id===el.dataset.potid);
+      const label=sheet.querySelector('[data-potlabel="'+p.id+'"]').value.trim();
+      if(label)p.label=label;else delete p.label;
+      if(p.status!==el.value){p.status=el.value;p.checked=C.now()}
     }
-    if(val('plusPot')!=='None')d.pots.push(C.paint(n,val('plusPot')));
+    const count=Number(val('potQuantity'));
+    if(!count&&!C.stock(d,n).pots.length)throw Error('Add at least one pot.');
+    C.addPots(d,n,val('plusPot'),count);
   },'Rack updated'),
   addPot:()=>paintSearch(false),
   import:importList,preview,
@@ -1236,8 +1289,9 @@ document.addEventListener('change',async e=>{
     if(el.id==='csv'&&el.files[0])$('#paste').value=await el.files[0].text();
     if(el.dataset.facet){facets[el.dataset.facet]=el.value;$('#collectionResults').innerHTML=collectionResults()}
     if(el.id==='stockFilter'){filter=el.value;$('#potlist').innerHTML=rackList()}
-    if(el.hasAttribute('data-pot')){const u=editing.uses[el.dataset.pot];u.pot=el.value;u.status='';u.auto=false;$('#uses').innerHTML=usesHTML();keep()}
-    if(el.hasAttribute('data-condition')){const u=editing.uses[el.dataset.condition];u.status=el.value;u.manualStatus=true;u.auto=false;keep()}
+    if(el.dataset.rack){rackFilters[el.dataset.rack]=el.value;$('#potlist').innerHTML=rackList()}
+    if(el.hasAttribute('data-pot')){const u=editing.uses[el.dataset.pot];u.pot=el.value;u.status='';u.manualStatus=false;u.auto=false;$('#uses').innerHTML=usesHTML();keep()}
+    if(el.hasAttribute('data-condition')){const u=editing.uses[el.dataset.condition];u.status=el.value;u.manualStatus=true;u.auto=false;el.closest('.use').querySelector('.useAdvice').innerHTML=useWarning(u);keep()}
   }catch(err){error(err)}
 });
 document.addEventListener('visibilitychange',()=>{

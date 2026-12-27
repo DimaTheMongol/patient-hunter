@@ -69,7 +69,15 @@ For a mistaken log, expand the step and choose **View / edit** on the completed 
 
 ## Review stage supplies
 
-Open a stage on the workbench. **Used** lists paints actually logged on the selected models. **Planned** lists additional paints from pending instructions. A shared paint appears once. Tap a paint to check its pots. **Ready** means an open or sealed pot is available. **Low** warns that only low stock remains. **Check** indicates unverified stock and **Missing** means the recorded pots are unavailable. Logging a borrowed paint keeps stock unchanged.
+Open a stage on the workbench. **Used** lists paints actually logged on the selected models. **Planned** lists additional paints from pending instructions. A shared paint appears once. Tap a paint to check its pots. **Ready** means a usable pot is available. **Low** warns that only low stock remains. **Check** indicates unverified stock and **Missing** means the recorded pots are unavailable. Logging a borrowed paint keeps stock unchanged.
+
+## Find and count paint
+
+The rack groups paints by type. Combine colour family, maker, type and stock filters with a text search. Games Workshop includes Citadel and Warhammer. Colour families are estimates from the catalogue swatches. Paints without swatches appear under Unclassified. Tap a type heading to collapse it or **Clear** to reset the filters.
+
+Tap a paint to set individual levels and optional public labels such as “Desk” and “Spare”. Use **Add more** for extra pots with a shared starting condition. Older “Open” entries keep their unknown level. Each pot keeps separate check and use dates. When several pots are in use, choose one during logging to update its level.
+
+Use **Restock** to find colours running low or needing replacement. A usable spare keeps a colour off that list. **Dried out** still flags a possible recovery even when another pot is ready. Filter by **Empty** or **Dried out** to find individual problem pots across the rack.
 
 ## Save a clan or other choice
 
@@ -79,7 +87,11 @@ The same controls work for tribes, septs, chapters and other army groups. You ca
 
 ## Scan a shelf
 
-Choose **Paint rack → Scan** or use **Scan** in a step. Choose **Live camera**, **Take or choose photo** or enter the digits. Keep the vertical bars facing you with a little blank space on both ends. For a curved pot, hold it at the camera’s focusing distance in soft light.
+For a bag of paints, choose **Paint rack → Bulk scan**. Pick a condition once or leave **Needs checking** for a quick count. Tap **Live camera**, hold up one barcode at a time and wait for the result before moving on. Each recognised paint new to the rack saves immediately. Tap **+1 pot** for another physical pot of a colour already recorded. **Undo last** removes the last addition in this batch.
+
+Before tapping **Done**, open **Match unknown barcodes**. Choose the digits from a label, search for a product name or code, verify the result and save it. The journal remembers the link. Unmatched codes stay in the scanner only for this session. Each save requires a connection.
+
+For one item, choose **Paint rack → Scan one** or use **Scan** in a step. Choose **Live camera**, **Take or choose photo** or enter the digits. Keep the vertical bars facing you with a little blank space on both ends. For a curved pot, hold it at the camera’s focusing distance in soft light.
 
 - The first scan suggests a product. Check the label, use **Change** if needed and confirm condition. For an unknown barcode, search for a colour or enter a custom name. Saving links it to future scans across devices.
 - Two pots of the same product usually share a barcode. Pick an existing pot or choose **Add another pot**. **Save & scan next** continues through the shelf.

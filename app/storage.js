@@ -66,6 +66,7 @@ const Library=(()=>{
     for(const p of db.pots){
       register(p.id);
       check(string(p.name)&&core.modes.includes(p.status)&&string(p.used)&&string(p.checked));
+      if(p.label!==undefined)check(string(p.label)&&p.label.length<=50);
     }
     if(db.units.length)check(core.active(db)&&db.selection.length&&core.group(db).length===db.selection.length&&new Set(db.selection).size===db.selection.length);
     else check(!db.selection.length&&!db.unit);

@@ -149,7 +149,14 @@ aside .paper+.paper,aside .reference{margin-top:18px}
 .grow{flex:1;display:grid;text-align:left;gap:2px}.grow strong{font-weight:600}
 .status{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--warm);font-weight:550}
 .status:before{content:"";border-radius:50%;width:6px;height:6px;background:currentColor}
-.status.ready{color:var(--good)}.status.missing{color:var(--sub)}
+.status.ready{color:var(--good)}.status.missing{color:var(--danger)}
+.potDetail{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:9px;padding:14px 0;border-bottom:1px solid var(--edge)}
+.potDetail small{text-align:right;font-size:12px}
+.potDetail select,.potDetail input{grid-column:1/-1}
+.potAdd{display:grid;grid-template-columns:minmax(85px,1fr) minmax(0,2.4fr);gap:12px;align-items:end;margin:16px 0}
+.inside .potAdd .field{margin:0;min-width:0}
+.potrow .potLevels{color:var(--ink);margin-top:5px}
+.potWarning,.potrow .potWarning{display:block;color:var(--warm);font-weight:600;margin-top:6px;line-height:1.4}
 .stageSupplies .status{flex:none}
 .stageSupplies .status.low,.stageSupplies .status.missing{color:var(--danger);font-weight:700}
 .supplyLabel{color:var(--cyan);font:600 12px var(--mono);letter-spacing:1px;text-transform:uppercase;margin:14px 18px 3px}
@@ -228,6 +235,20 @@ footer{color:var(--soft);font-size:13px;border-top:1px solid var(--edge);margin-
 .unitgrid,.rackgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
 .rackgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .rackgrid .potrow{background:var(--card);border:1px solid var(--edge);border-radius:8px;min-height:74px}
+.rackTools,.rackSearchBar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.rackTools:empty{display:none}
+.rackFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rackSearchBar input,.rackFilters select{min-width:0}
+.rackGroup{margin-bottom:12px;border-top:1px solid var(--edge)}
+.rackGroup summary{cursor:pointer;color:var(--cyan);padding:14px 0;font:600 17px var(--title)}
+#batchResult{padding:10px 12px;background:var(--strong);border:1px solid var(--edge);border-radius:8px;margin-bottom:10px;font-size:14px;overflow-wrap:anywhere}
+#batchResult .scanMatch{margin:6px 0}
+#batchResult .secondary{flex:none}
+.unmatched summary{padding:12px 0;color:var(--cyan);cursor:pointer}
+.unmatched button{margin:3px 5px 3px 0}
+#scanner:has(#batchCondition) .viewfinder{max-height:26dvh;width:100%}
+#scanner:has(#batchCondition) #scanStatus{margin:8px 0}
+@media(max-width:670px){.rackFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.rackTools button{flex:1}.potAdd select{padding-inline:6px}}
 .potrow{min-height:59px}.potrow small,.modelrow small{font-size:12px;font-weight:450}
 .tile .reference{border:0;border-radius:0;border-bottom:1px solid var(--line);background:var(--glass)}
 .tile .reference img{height:148px}
@@ -423,7 +444,7 @@ footer,footer div{flex-wrap:wrap}
  .inside .field>span{font-size:13px}.photoBox img{height:76px}
  .inside .sectionhead .plain{font-size:13px}.palette{max-width:53px;flex-wrap:wrap}
  .preset{padding:13px;gap:13px}.preset small{font-size:12px}
- .potselect select{font-size:16px}.potselect{gap:8px}
+ .potselect select,.potselect select+select{font-size:16px;width:100%}.potselect{gap:8px;flex-direction:column}
  .context{padding:12px}.context p{font-size:13px}
 }
 @media(max-width:375px){
