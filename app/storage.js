@@ -14,6 +14,9 @@ const Library=(()=>{
   function validDraft(d,db,core=Desk){
     if(!d||!Array.isArray(d.ids)||!d.ids.length||!d.ids.every(id)||!strings(d.keys)||!strings(d.removed))return false;
     const unit=db.units.find(u=>u.id===d.unit);
+    if(d.selection!==undefined&&(!Array.isArray(d.selection)||!d.selection.length||!d.selection.every(i=>unit?.models.some(m=>m.id===i))))return false;
+    if(d.variantIds!==undefined&&(!Array.isArray(d.variantIds)||!d.variantIds.length||!d.variantIds.every(i=>d.ids.includes(i))))return false;
+    if(d.targets!==undefined&&(!Array.isArray(d.targets)||!d.targets.every(t=>t&&d.keys.includes(t.id)&&Array.isArray(t.ids)&&t.ids.every(i=>d.ids.includes(i)))))return false;
     return !!unit && d.ids.every(i=>unit.models.some(m=>m.id===i)) &&
       [d.title,d.pass,d.part,d.note,d.next].every(string) && (!d.photo||media(d.photo)) &&
       Array.isArray(d.uses)&&d.uses.every(p=>validMethod(p,core,true)&&string(p.pot));

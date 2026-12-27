@@ -153,10 +153,32 @@ aside .paper+.paper,aside .reference{margin-top:18px}
 .stageSupplies .status{flex:none}
 .stageSupplies .status.low,.stageSupplies .status.missing{color:var(--danger);font-weight:700}
 .supplyLabel{color:var(--cyan);font:600 12px var(--mono);letter-spacing:1px;text-transform:uppercase;margin:14px 18px 3px}
-.schemeCluster h3{margin:0;padding:11px 16px;background:var(--strong);border-left:3px solid var(--cyan);font-size:18px}
+.schemeCluster>summary,.variantStep>summary,.variantModels summary{list-style:none;cursor:pointer}
+.schemeCluster>summary::-webkit-details-marker,.variantStep>summary::-webkit-details-marker,.variantModels summary::-webkit-details-marker{display:none}
+.schemeCluster>summary,.variantHeading,.clusterActions{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.schemeCluster>summary{padding:calc(6px + var(--row-pad) * .5) 15px;border-top:1px solid var(--edge)}
+.schemeCluster[open]>summary{background:var(--strong);box-shadow:inset 3px 0 var(--cyan)}
+.schemeCluster>summary strong{font:600 18px var(--title)}
+.schemeCluster>summary svg,.variantStep>summary svg{color:var(--cyan);flex:none}
+.schemeCluster[open]>summary svg,.variantStep[open]>summary>svg{transform:rotate(180deg)}
+.assignmentCount{font:600 15px var(--title);color:var(--cyan);white-space:nowrap}
+.clusterActions{padding:4px 10px;border-top:1px solid var(--line);flex-wrap:wrap;font-size:13px}
+.variantStep{min-width:0;border:1px solid var(--edge);border-radius:9px;background:var(--card);overflow:hidden}
+.variantStep>summary{display:grid;grid-template-columns:34px minmax(0,1fr) 18px;align-items:center;gap:12px;padding:16px}
+.variantStep[open]>summary{background:var(--strong)}
+.variantStep>summary strong{font-size:18px}
+.variantNames{color:var(--cyan);font-size:14px;overflow-wrap:anywhere}
+.variantEntry{border-top:1px solid var(--edge);padding:14px 18px 6px}
+.variantHeading{margin-bottom:8px}
+.variantHeading strong{color:var(--cyan);font:600 18px var(--title)}
+.variantEntry .rowActions{margin:6px 0;font-size:13px}
+.variantModels{min-width:0;max-width:100%}
+.variantModels summary{color:var(--cyan);padding:11px 0}
+.variantModels summary:before{content:'+ ';font-weight:700}
+.variantModels[open] summary:before{content:'− '}
+.variantStep>.deleteLink{margin:0 12px 8px;color:var(--danger);font-size:13px}
 .schemeCluster .schemeRow{padding:var(--row-pad) 14px var(--row-pad) 26px;min-height:46px}
 .schemeCluster .schemeRow strong{line-height:1.4}
-.schemeCluster+.schemeCluster{margin-top:var(--row-pad)}
 .schemeRow span:nth-of-type(2){white-space:nowrap}
 .schemeRow:disabled{opacity:1}
 .manageParts{margin:6px 12px 0;color:var(--cyan)}

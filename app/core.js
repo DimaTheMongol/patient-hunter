@@ -84,10 +84,19 @@ const Desk = (() => {
     for(const m of group)for(const step of m.steps){
       let row=map.get(step.id);
       if(!row){
-        row={...step,members:[],waiting:[],events:[]};
+        row={...step,members:[],waiting:[],events:[],variants:[]};
         map.set(step.id,row);
       }
       row.members.push(m.id);
+      // A step number can cover several finishes and separate painting sessions.
+      const key=JSON.stringify([step.part,step.finish||'',step.done?.id,step.title,step.paints]);
+      let variant=row.variants.find(v=>v.variantKey===key);
+      if(!variant){
+        variant={...step,variantKey:key,members:[],waiting:[],events:step.done?[step.done]:[]};
+        row.variants.push(variant);
+      }
+      variant.members.push(m.id);
+      if(!step.done)variant.waiting.push(m.id);
       if(!step.done)row.waiting.push(m.id);
       else if(!row.events.some(e=>e.id===step.done.id))row.events.push(step.done);
     }
@@ -242,11 +251,14 @@ const Desk = (() => {
   function logTargets(unit,event){
     return unit.models.flatMap(m=>m.steps.filter(s=>s.done?.id===event&&!s.done.skipped).map(s=>({m,s})));
   }
-  function editDraft(db,event){
-    const unit=active(db),targets=logTargets(unit,event);
+  function editDraft(db,event,row){
+    const unit=active(db),all=logTargets(unit,event);
+    const scoped=row&&all.every(x=>x.s.id===row.id);
+    const targets=scoped?all.filter(({s})=>s.part===row.part&&(s.finish||'')===(row.finish||'')):all;
     if(!targets.length)throw Error('Reopen the saved entry.');
     const {s}=targets[0],d=s.done;
     return {unit:unit.id,event,ids:unique(targets.map(x=>x.m.id)),keys:unique(targets.map(x=>x.s.id)),
+      ...(targets.length<all.length?{split:{part:s.part,finish:s.finish||''}}:{}),
       title:d.action||s.title,part:d.parts||s.part,pass:s.pass,photo:db.photos[event]||'',
       note:d.note,next:d.next,manualNext:true,removed:[],
       uses:d.paints.map(name=>({name,pot:'',...d.applications?.find(a=>a.name===name)}))};
@@ -272,13 +284,16 @@ const Desk = (() => {
     });
   }
   function revise(db,d){
-    const unit=db.units.find(u=>u.id===d.unit),targets=unit&&logTargets(unit,d.event);
-    if(!targets?.length||targets.some(({m,s})=>!d.ids.includes(m.id)||!d.keys.includes(s.id)))
+    const unit=db.units.find(u=>u.id===d.unit),all=unit&&logTargets(unit,d.event);
+    const targets=d.split?all?.filter(({s})=>s.part===d.split.part&&(s.finish||'')===d.split.finish):all;
+    if(!targets?.length||d.split&&(targets.length!==d.ids.length||all.some(x=>x.s.id!==d.keys[0]))||
+      targets.some(({m,s})=>!d.ids.includes(m.id)||!d.keys.includes(s.id)))
       throw Error('The log changed. Reopen the entry.');
+    const event=targets.length<all.length?id():d.event;
     const paints=unique(d.uses.map(u=>u.name)),tools=applications(d);
     for(const {m,s} of targets){
       const old=s.done;
-      const updated={...old,note:d.note,next:d.next,action:d.title,parts:d.part,paints,photo:d.photo?d.event:''};
+      const updated={...old,id:event,note:d.note,next:d.next,action:d.title,parts:d.part,paints,photo:d.photo?event:''};
       if(tools.length)updated.applications=tools;else delete updated.applications;
       if(old.applied)updated.applied=paints.filter(n=>old.applied.includes(n)||!old.paints.includes(n));
       if(d.keys.length===1){
@@ -291,14 +306,16 @@ const Desk = (() => {
       }
       s.done=updated;
     }
-    if(d.photo)db.photos[d.event]=d.photo;else delete db.photos[d.event];
+    if(d.photo)db.photos[event]=d.photo;else delete db.photos[event];
   }
   function finishLog(db,d) {
     const u=active(db);
-    const models=u.models.filter(m=>d.ids.includes(m.id));
-    if(!models.length || models.length!==d.ids.length) throw Error('The selection has changed.');
     const keys=d.keys|| (d.step?[d.step]:[]);
-    const targets=models.map(m=>m.steps.filter(s=>keys.includes(s.id)&&!s.done));
+    const ids=d.variantIds||d.ids;
+    const models=u.models.filter(m=>ids.includes(m.id));
+    if(!models.length || models.length!==ids.length||ids.some(id=>!d.ids.includes(id))) throw Error('The selection has changed.');
+    const targets=models.map(m=>m.steps.filter(s=>keys.includes(s.id)&&!s.done&&
+      (!d.targets||d.targets.some(t=>t.id===s.id&&t.ids.includes(m.id)))));
     if(keys.length&&(targets.some(t=>!t.length)||keys.some(k=>!targets.some(t=>t.some(s=>s.id===k)))))
       throw Error('The chosen steps have changed. Reopen the pass.');
     const event={id:id(),action:d.title||'',parts:d.part||'',date:now(),note:d.note,photo:'',paints:d.uses.map(p=>p.name),next:d.next};
@@ -309,6 +326,15 @@ const Desk = (() => {
       event.photo=event.id;
     }
     const suggested=new Set(targets.flat().flatMap(t=>t.paints));
+    if(!keys.length&&d.variantIds){
+      // The other finishes share this step number, but have no recorded work yet.
+      for(const model of u.models.filter(m=>d.ids.includes(m.id)&&!ids.includes(m.id))){
+        const pending={id:event.id,pass:d.pass,part:d.part,title:d.title||d.part+' · '+d.pass,paints:[],detail:''};
+        if(Object.hasOwn(model.choices,d.part))pending.finish=model.choices[d.part];
+        const at=model.steps.findIndex(s=>!s.done);
+        model.steps.splice(at<0?model.steps.length:at,0,pending);
+      }
+    }
     for(const [i,model] of models.entries()) {
       const step=next(model);
       if(!keys.length) {

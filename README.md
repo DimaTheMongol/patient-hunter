@@ -47,7 +47,11 @@ Open **Component schemes → Manage components**. The highlighted heading names 
 
 Removing a part clears its schemes and assignments across this unit. Its pending instructions become whole-model steps. Completed entries keep their original labels. Use **Undo** before the next save to reverse a change.
 
-Use **Component schemes → Add** to save a named option for a part in this unit. For example, choose **Fur**, enter **Orange wolf** and save. Repeat for grey and white. Saving an option leaves assignments untouched. Tap an option, check the models that should use it, then choose **Save assignments**. A model uses one scheme per part. Changing that choice updates pending instructions and preserves completed work. Counts refer to the models selected on the workbench.
+Use **Component schemes → Add** to save a named option for a part in this unit. For example, choose **Fur**, enter **Orange wolf** and save. Repeat for grey and white. Saving an option leaves assignments untouched. Expand the component, tap an option, check the models that should use it, then choose **Save assignments**. A model uses one scheme per part. Changing that choice updates pending instructions and preserves completed work. Counts refer to the models selected on the workbench.
+
+Expand a numbered step to log each scheme separately. Each has its own paints, tool settings, notes, photo and progress. For a new **Log step**, choose **Specific part** and select the scheme you painted. Other schemes stay pending under the same number. Choose **All schemes · same recipe** for a shared coat. To change just one scheme later, open its **View → Edit log**. Editing a shared event from **View history** updates the original group.
+
+Open **Component schemes → Fur → View recipes** to compare the selected riders across stages. Select one model on the workbench to see its own recipe.
 
 ## Review stage supplies
 

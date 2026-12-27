@@ -108,7 +108,7 @@ function loadData(data,keepView=false){
   undo=null;
   if(draft){
     const u=db.units.find(u=>u.id===draft.unit);
-    if(u)C.focus(db,u,draft.ids);
+    if(u)C.focus(db,u,draft.selection||draft.ids);
     phase=draft.pass;
   }else if(old&&keepView){
     const u=db.units.find(u=>u.id===old.unit);
@@ -304,24 +304,61 @@ function bench(){
   </aside>
   </div>`;
 }
+const modelCount=n=>n+(n===1?' model':' models');
+function rowFor(ref){
+  const [i,j]=String(ref).split(':');
+  const row=currentRows()[i];
+  return j===undefined?row:row.variants[j];
+}
+function stageChoices(){
+  return currentRows().flatMap(row=>row.variants.filter(x=>x.waiting.length));
+}
+function variantStep(row,i,state){
+  const v=row.variants,parts=C.unique(v.map(x=>x.part)),title=C.unique(v.map(x=>x.title)).length===1?row.title:parts.join(' / ')+' · '+row.pass;
+  const count=row.members.length,finished=count-row.waiting.length;
+  const names=C.unique(v.map(x=>x.finish||x.part));
+  return '<details class="variantStep '+state+'"><summary><span class="node">'+String(i+1).padStart(2,'0')+'</span>'+
+    '<span class="grow"><small>'+esc(parts.join(' / '))+' · '+finished+' / '+count+' resolved</small><strong>'+esc(title)+'</strong>'+
+    '<span class="variantNames">'+esc(names.slice(0,3).join(' · '))+(names.length>3?' +'+(names.length-3):'')+'</span></span>'+icon('down',18)+'</summary>'+
+    v.map((x,j)=>{
+      const ref=i+':'+j,d=x.done;
+      const label=x.finish||(!genericPart(x.part,x.pass)?'Unassigned':'Whole model');
+      return '<section class="variantEntry"><div class="variantHeading"><span class="grow"><strong>'+esc(label)+'</strong><small>'+modelCount(x.members.length)+' · '+(d?d.skipped?'Skipped':'Completed':'Pending')+'</small></span>'+
+        (d?btn('step','View','','plain',ref):btn('logRow','Log','plus','secondary',ref,'Log '+label))+'</div>'+
+        (title!==x.title?'<b>'+esc(x.title)+'</b>':'')+
+        '<div class="paints">'+(d?.applied||d?.paints||x.paints).map(n=>usedSwatch(n,d)).join('')+'</div>'+
+        (d?.note?'<p class="desc">'+esc(d.note)+'</p>':'')+
+        (d?.photo?'<img class="thumb" src="'+db.photos[d.photo]+'" alt="Step photograph">':'')+
+        '<div class="rowActions"><details class="variantModels"><summary>Models</summary>'+sub(x.members.map(id=>modelBy(id).name).join(', '))+'</details>'+
+        (!d?btn('step','Step options','','plain',ref):'')+'</div></section>';
+    }).join('')+btn('reviewDelete','Delete whole step','','plain deleteLink',row.id)+'</details>';
+}
+function partRecipes(part){
+  const rows=C.planned(models());
+  const content=C.passes.map(pass=>rows.filter(x=>x.pass===pass).map((row,i)=>
+    row.variants.filter(v=>v.part===part).map(v=>'<section class="history"><strong class="historyPosition">'+esc(pass)+' · Step '+(i+1)+'</strong>'+
+      '<h3>'+esc(v.finish||'Unassigned')+' · '+modelCount(v.members.length)+'</h3><strong>'+esc(v.title)+'</strong>'+
+      (v.done?'':sub('Pending'))+entryHTML(v)+'</section>').join('')).join('')).join('');
+  show(part+' recipes',content||sub('No steps for this part yet. Choose this part when logging or planning a step.'));
+}
 function stepRow(x,i,chosen){
   const state=x.done?'done':x===chosen?'current':'future';
   const p=x.done?.applied||x.done?.paints||x.paints;
-  const schemes=C.unique(models().flatMap(m=>m.steps.filter(s=>s.id===x.id).map(s=>s.finish||'')));
-  const schemeName=schemes.length>1?'Mixed schemes':x.finish;
+  if(x.variants.length>1)return variantStep(x,i,state);
+  const schemeName=x.finish;
   const scope=x.waiting.length===1&&models().length>1?modelBy(x.waiting[0]).name:x.waiting.length>1?x.waiting.length+' models':'';
   return `<article class="step ${state} ">
   <span class="node">${String(i+1).padStart(2,'0')}</span>
   <div class="stepbody"><button class="stepopen" data-act="step" data-v="${i}">
   <span class="steptext"><small>${genericPart(x.part,x.pass)?'':esc(x.part)+' · '}${x.done?(x.done.skipped?'Skipped':icon('check',14)+' Completed · '+day(x.done.date)):scope?esc(scope):'Planned'}</small><strong>${esc(x.title)}</strong></span>
   ${x.done?.photo?`<img class="thumb" alt="Step photograph" src="${db.photos[x.done.photo]}">`:''}</button>
-  <div class="paints">${p.map(n=>usedSwatch(n,x.done)).join('')}${!x.done&&schemeName?editor?btn('finish',esc(schemeName)+icon('down',13),'','method',x.part):'<small>'+esc(schemeName)+'</small>':''}</div>
+  <div class="paints">${p.map(n=>usedSwatch(n,x.done)).join('')}${schemeName?editor&&!x.done?btn('finish',esc(schemeName)+icon('down',13),'','method',x.part):'<small>'+esc(schemeName)+'</small>':''}</div>
   ${x.done?.note?`<p class="desc">${esc(x.done.note)}</p>`:''}</div>
   ${x.done?btn('step','View','','plain',i):btn('logRow','Log','plus','secondary',i,'Log '+x.title)}</article>`
 }
 function batchForm(){
   if(draft)return draftBlock();
-  const rows=currentRows();
+  const rows=stageChoices();
   show('Log together',sub('Select the parts you worked on in this pass. One note and photograph will apply to all selected parts. Confirm the paints on the next screen.')+
   rows.map((s,i)=>s.done?'':`<label class="checkrow"><input type="checkbox" data-row="${i}"><span class="grow"><strong>${esc(s.title)}</strong><small>${esc(s.finish||s.part)} · ${s.waiting.length} model(s)</small><span class="paints">${s.paints.map(swatch).join('')}</span></span></label>`).join(''),primary('batchLog','Review shared step'));
 }
@@ -452,16 +489,29 @@ function setPartSpacing(value){
 }
 function schemeRows(part=''){
   const g=models(),list=C.schemes(unit());
-  const rows=p=>list.map((s,i)=>{
-    if(p!==s.part)return '';
-    const count=g.filter(m=>C.assigned(m,s)).length;
-    return '<button class="finish schemeRow" data-act="scheme" data-v="'+i+'" '+(editor?'':'disabled')+'>'+
-      '<span class="grow"><strong>'+esc(s.name)+'</strong></span>'+
-      '<span>'+count+' / '+g.length+'</span>'+icon('next',15)+'</button>';
+  function rows(p,all){
+    return list.map((s,i)=>{
+      if(p!==s.part)return '';
+      const count=g.filter(m=>C.assigned(m,s)).length;
+      if(!all&&g.length===1&&!count)return '';
+      return '<button class="finish schemeRow" data-act="scheme" data-v="'+i+'" '+(editor?'':'disabled')+'>'+
+        '<span class="grow"><strong>'+esc(s.name)+'</strong></span>'+
+        '<span>'+count+' / '+g.length+'</span>'+icon('next',15)+'</button>';
+    }).join('');
+  }
+  if(part)return rows(part,true);
+  const parts=C.unique([...list.map(s=>s.part),...g.flatMap(m=>m.steps.filter(s=>!genericPart(s.part,s.pass)).map(s=>s.part))]);
+  return parts.map(p=>{
+    const used=g.filter(m=>Object.hasOwn(m.choices,p)&&m.choices[p]);
+    const count=C.unique(used.map(m=>m.choices[p])).length;
+    const options=list.filter(s=>s.part===p).length;
+    const label=g.length===1?(used.length?esc(used[0].choices[p]):'Unassigned'):count+' of '+options+' schemes in use';
+    if(g.length===1&&!used.length&&!g[0].steps.some(s=>s.part===p))return '';
+    return '<details class="schemeCluster" data-part-spacing="'+partSpacing+'"><summary><span class="grow"><strong>'+esc(p)+'</strong>'+
+      '<small>'+label+'</small></span><span class="assignmentCount">'+used.length+' / '+g.length+'</span>'+icon('down',16)+'</summary>'+
+      rows(p,false)+'<div class="clusterActions">'+btn('partRecipes','View recipes','layers','plain',p)+
+      (g.length===1||!options?btn('finish','Choose scheme','','plain',p):'')+'</div></details>';
   }).join('');
-  if(part)return rows(part);
-  return C.unique(list.map(s=>s.part)).map(p=>'<section class="schemeCluster" data-part-spacing="'+partSpacing+'"><h3>'+
-    esc(p)+'</h3>'+rows(p)+'</section>').join('');
 }
 function manageParts(){
   if(draft)return draftBlock();
@@ -510,7 +560,7 @@ function schemePanel(){
   const rows=schemeRows();
   return '<section class="paper"><div class="sectionhead"><h2>'+icon('layers',19)+'Component schemes</h2>'+btn('finishes','Add','plus')+'</div>'+
     (editor&&C.parts(unit()).length?btn('manageParts','Manage components','edit','plain manageParts'):'')+
-    (rows?sub(editor?'Tap a scheme to assign it. Counts reflect selected models.':'Counts reflect selected models.')+rows:
+    (rows?sub(editor?'Expand a part to see recipes and assignments.':'Counts reflect selected models.')+rows:
     sub('Save colour options for a part, then assign them to models.'))+'</section>';
 }
 function finishForm(part=''){
@@ -555,20 +605,20 @@ function entryHTML(x){
   ${d?.next?sub('Next time · '+d.next):''}`
 }
 function viewStep(i){
-  const x=currentRows()[i];
-  const edits=editor?x.events.filter(d=>!d.skipped).map(d=>btn('editLog','Edit log'+(x.events.length>1?' · '+day(d.date)+' · '+esc(d.note.slice(0,30)):''),'edit','secondary',d.id)).join(''):'';
-  show('Step '+(Number(i)+1)+' · '+x.title,entryHTML(x)+edits+(x.waiting.length?btn('editPlan','Edit planned step','edit','plain',i):''),
-    btn('reviewDelete','Delete step','','plain deleteLink',x.id)+(x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i)));
+  const x=rowFor(i);
+  const edits=editor?x.events.filter(d=>!d.skipped).map(d=>btn('editLog','Edit log','edit','secondary',d.id+'|'+i)).join(''):'';
+  show('Step '+(Number(i.split(':')[0])+1)+' · '+x.title,entryHTML(x)+edits+(x.waiting.length?btn('editPlan','Edit planned step','edit','plain',i):''),
+    (i.includes(':')?'':btn('reviewDelete','Delete step','','plain deleteLink',x.id))+(x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i)));
 }
 function editPlan(i){
   if(draft)return draftBlock();
-  const x=currentRows()[i];
+  const x=rowFor(i);
   show('Edit planned step',sub('Applies to '+x.waiting.length+' pending model(s).')+
     partPicker('planPart',x.part,x.pass)+field('Instruction','<textarea id="planTitle" rows="3">'+esc(x.title)+'</textarea>'),
     primary('savePlan','Save changes',i));
 }
 function savePlan(i){
-  const row=currentRows()[i],part=requireText(readPart('planPart',row.pass)),title=requireText(val('planTitle'));
+  const row=rowFor(i),part=requireText(readPart('planPart',row.pass)),title=requireText(val('planTitle'));
   const paints=C.detect(title,listPaints()).names;
   return change(d=>{
     for(const m of C.group(d))if(row.waiting.includes(m.id)){
@@ -609,9 +659,11 @@ function saveOrder(){
   const order=Array.from(document.querySelectorAll('.orderItem'),el=>el.dataset.key);
   return change(d=>C.reorder(C.group(d),phase,order),'Recipe order saved');
 }
-function editLog(id){
+function editLog(ref){
   if(draft)return draftBlock();
-  editing=C.editDraft(db,id);
+  const [id,index]=ref.split('|');
+  editing=C.editDraft(db,id,index===undefined?undefined:rowFor(index));
+  editing.selection=[...db.selection];
   logForm();
 }
 function history(){
@@ -667,18 +719,39 @@ function startLog(chosen=[]){
     const s=chosen[0],ids=s?C.unique(chosen.flatMap(r=>r.waiting)):db.selection;
     const title=chosen.length>1?phase+' · '+chosen.length+' parts':s?.title||(phase==='Priming'?'Prime the model':'');
     const part=s?C.unique(chosen.map(r=>r.part)).join(', '):defaultPart();
-    editing={unit:unit().id,ids,pass:phase,keys:chosen.map(r=>r.id),step:s?.id||'',title,part,
+    editing={unit:unit().id,ids,pass:phase,keys:C.unique(chosen.map(r=>r.id)),step:s?.id||'',title,part,
+      selection:[...db.selection],scheme:s&&chosen.length===1?s.finish||'':'',
+      targets:chosen.map(r=>({id:r.id,ids:r.waiting})),
       uses:C.unique(chosen.flatMap(x=>x.paints)).map(use),removed:[],note:'',next:'',photo:''};
   }
   logForm();
 }
+function logSchemes(e){
+  const groups=new Map();
+  if(genericPart(e.part,e.pass))return [];
+  for(const id of e.ids){
+    const m=modelBy(id),name=Object.hasOwn(m.choices,e.part)?m.choices[e.part]:'';
+    if(!groups.has(name))groups.set(name,[]);
+    groups.get(name).push(id);
+  }
+  return [...groups];
+}
+function variantPicker(e){
+  const groups=logSchemes(e);
+  if(groups.length<2)return groups[0]?.[0]?sub('Scheme · '+groups[0][0]):'';
+  return field('Which scheme did you paint?','<select id="logScheme"><option value="">Choose a scheme</option>'+
+    groups.map(([name,ids],i)=>'<option value="'+i+'" '+(e.variantIds?.includes(ids[0])?'selected':'')+'>'+esc(name||'Unassigned')+' · '+modelCount(ids.length)+'</option>').join('')+
+    '<option value="all" '+(e.allSchemes?'selected':'')+'>All schemes · same recipe</option></select>')+
+    sub('Choosing one scheme leaves the others pending under this same step.');
+}
 function logForm(){
   const e=editing;
-  const action=e.event?'Updating '+esc(e.pass):e.step?esc(e.title):esc(e.pass)+' · New entry';
+  const action=e.event?'Updating '+esc(e.pass)+(e.split?' · '+esc(e.split.finish||'Unassigned')+' only':''):e.step?esc([e.title,e.scheme].filter(Boolean).join(' · ')):esc(e.pass)+' · New entry';
   const who=e.ids.length<=3?e.ids.map(i=>esc(modelBy(i).name)).join(', '):e.ids.length+' models';
   show(e.event?'Edit log':e.pass==='Priming'?'Log priming':'Log step',`<div class="context"><strong>${action}</strong><p>${who} · ${esc(unit().name)}</p></div>
   ${e.event?sub('Changes apply to the original '+e.ids.length+' model'+(e.ids.length===1?'':'s')+'. Stock and the log date stay unchanged.'+(e.keys.length>1?' This shared log covers '+e.keys.length+' parts. Each part keeps its own instruction.':'')):''}
   ${!e.step?(e.keys?.length>1?'':partPicker('logPart',e.part,e.pass))+field('Title',input('logTitle',e.title,'Painting note')):sub((genericPart(e.part,e.pass)?'':e.part+' · ')+(e.pass||phase)+'. Remove any paints you did not use.'+(e.keys?.length>1?' Each part keeps its selected colours. New colours apply to all selected parts.':''))}
+  ${!e.step&&!e.event?'<div id="variantPicker">'+variantPicker(e)+'</div>':''}
   ${!e.step&&!e.event&&currentRows().some(x=>x.waiting.length)?sub('This adds a new entry. To complete a planned step, use Log on its row.'):''}
   <div id="photo">${photoHTML()}</div>
   ${field('What did you do?',`<textarea id="logNote" rows="3" placeholder="Type or dictate a note, including paints and results…">${esc(e.note)}</textarea>`)}
@@ -773,6 +846,7 @@ async function photo(file){
 async function complete(){
   if(photoReading)throw Error('Your photo is still loading.');
   if($('#logPartChoice'))editing.part=requireText(readPart('logPart',editing.pass));
+  if($('#logScheme')&&!val('logScheme'))throw Error('Choose a scheme or apply the same recipe to all.');
   if(editing.event){
     editing.title=requireText(editing.title.trim());
     editing.part=requireText(editing.part.trim());
@@ -896,7 +970,7 @@ const actions={
   },'Unit saved'),
   editModel:v=>modelForm(modelBy(v)),
   updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),
-  manageParts,partSpacing:setPartSpacing,editComponent:key=>componentForm(key,false),deleteComponent:key=>componentForm(key,true),
+  partRecipes,manageParts,partSpacing:setPartSpacing,editComponent:key=>componentForm(key,false),deleteComponent:key=>componentForm(key,true),
   renameComponent:key=>saveComponent(key,val('componentName')),removeComponent:key=>saveComponent(key,null),
   finishes:finishForm,finish:finishOptions,scheme,
   markScheme:v=>document.querySelectorAll('[data-scheme-model]').forEach(el=>el.checked=v==='yes'),
@@ -917,22 +991,23 @@ const actions={
   },
   pass:v=>{phase=v;render()},
   step:viewStep,
-  logRow:v=>startLog([currentRows()[Number(v)]]),
+  logRow:v=>startLog([rowFor(v)]),
   batch:batchForm,
   batchLog:()=>{
-    const rows=currentRows();
+    const rows=stageChoices();
     const chosen=Array.from(document.querySelectorAll('[data-row]:checked'),el=>rows[Number(el.dataset.row)]);
     if(!chosen.length)throw Error('Select the parts you painted.');
+    if(C.unique(chosen.map(x=>x.id)).length!==chosen.length)throw Error('Log each scheme separately for the same step.');
     startLog(chosen);
   },
   history, log:()=>startLog(),draft:()=>startLog(),
   skip:i=>{
     if(draft)return draftBlock();
-    const s=currentRows()[i];
+    const s=rowFor(i);
     show('Skip this step?',sub('Record a skip for '+s.waiting.length+' model(s). No paint use will be recorded.'),primary('confirmSkip','Skip without paint',i)+btn('close','Cancel'));
   },
   confirmSkip:i=>change(d=>{
-    const row=currentRows()[i];
+    const row=rowFor(i);
     const event={id:C.id(),date:C.now(),note:'Skipped',next:'',photo:'',paints:[],skipped:true};
     for(const m of C.group(d))if(row.waiting.includes(m.id))m.steps.find(s=>s.id===row.id).done=event;
   },'Step skipped'),
@@ -998,7 +1073,15 @@ document.addEventListener('input',e=>{
     if(!custom.hidden)custom.querySelector('input').focus();
   }
   if(el.id==='logPartText'||el.id==='logPartChoice'){
-    editing.part=readPart('logPart',editing.pass);keep();
+    editing.part=readPart('logPart',editing.pass);
+    delete editing.variantIds;delete editing.allSchemes;
+    if($('#variantPicker'))$('#variantPicker').innerHTML=variantPicker(editing);
+    keep();
+  }
+  if(el.id==='logScheme'){
+    editing.allSchemes=el.value==='all';
+    editing.variantIds=el.value&&!editing.allSchemes?logSchemes(editing)[Number(el.value)][1]:undefined;
+    keep();
   }
   if(['logTitle','logNext'].includes(el.id)){
     editing[el.id.slice(3).toLowerCase()]=el.value;

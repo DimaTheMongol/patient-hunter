@@ -140,6 +140,34 @@ function dbWithRiders(count=6){
     paints:pass==='Washes'?[part==='Trousers'?'Nuln Oil':'Agrax Earthshade']:[]})),pass);
   return db;
 }
+t('A shared fur recipe can be revised for Brown without altering the 14 Dark Grey riders',()=>{
+  const db=dbWithRiders(15),models=D.active(db).models;
+  models.forEach((m,i)=>D.changeFinish(m,'Fur',i?'Dark Grey':'Brown'));
+  const fur=()=>D.planned(models).find(x=>x.part==='Fur');
+  const log=D.finishLog(db,{ids:models.map(m=>m.id),keys:[fur().id],title:'Fur',part:'Fur',note:'First coat',next:'',uses:[{name:'Black'}]});
+  assert.deepEqual(fur().variants.map(v=>v.members.length),[1,14]);
+  const change=D.editDraft(db,log.id,fur().variants[0]);
+  change.note='Warm brown';change.uses=[{name:'Brown'}];D.revise(db,change);
+  const [brown,grey]=fur().variants;
+  assert.notEqual(brown.done.id,grey.done.id);
+  assert.equal(grey.done.id,log.id);
+  assert.deepEqual(grey.done.paints,['Black']);
+  assert.equal(brown.done.note,'Warm brown');
+  assert.deepEqual(D.planned([models[0]]).find(s=>s.id===fur().id).variants.map(v=>v.finish),['Brown']);
+  L.validate(structuredClone(db));
+});
+t('Logging one boots scheme creates one step with a pending sibling and independent paints',()=>{
+  const db=dbWithRiders(3),models=D.active(db).models,ids=models.map(m=>m.id);
+  models.forEach((m,i)=>D.changeFinish(m,'Boots',i?'Tan':'Black'));
+  const d={ids,pass:'Highlights',part:'Boots',title:'Edge',note:'Edge highlight',uses:[{name:'Grey'}],next:''};
+  const e=D.finishLog(db,{...d,variantIds:[ids[0]]});
+  const boots=()=>D.planned(models).find(s=>s.id===e.id);
+  assert.deepEqual(boots().waiting,ids.slice(1));
+  D.finishLog(db,{...d,ids:boots().waiting,keys:[e.id],uses:[{name:'Bone'}]});
+  assert.deepEqual(boots().waiting,[]);
+  assert.deepEqual(boots().variants.map(v=>v.done.paints),[['Grey'],['Bone']]);
+  L.validate(structuredClone(db));
+});
 t('New journals contain zero entries, even for old demo callers',()=>{
   assert.deepEqual(D.fresh(true,'wolf'),{units:[],pots:[],photos:{},selection:[],unit:'',rev:0});
   const db=D.fresh(),unit=D.unit('Mine',1);

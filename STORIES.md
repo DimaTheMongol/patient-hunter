@@ -39,6 +39,8 @@
 - I can save multiple colour schemes for a component and assign one to each model while keeping completed work intact.
 - I can rename or delete a component or a single scheme for my unit without losing completed logs.
 - I can view schemes grouped under component headings and adjust spacing independently on each device.
+- I can expand a component to see assignment counts and review its recipes across stages.
+- I can log different paints, settings, notes and photos for each scheme under one step number and see only the applicable recipe on a single model.
 - I can add steps for a character and return to the shared plan.
 - I can log multiple parts or models together and keep each part’s paint list.
 - I can dictate or type notes, attach a photo and leave a reminder.
