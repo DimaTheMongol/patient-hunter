@@ -32,6 +32,8 @@ const Library=(()=>{
     const register=k=>{check(id(k)&&!ids.has(k));ids.add(k)};
     for(const u of db.units){
       register(u.id);
+      if(u.schemes!==undefined)check(Array.isArray(u.schemes)&&u.schemes.every(s=>s&&
+        [s.part,s.name].every(value=>string(value)&&value.trim())));
       if(u.barcode)check(core.barcode(u.barcode)===u.barcode);
       check(string(u.name)&&u.type==='blank'&&group(u)&&Array.isArray(u.models)&&u.models.length);
       if(u.formation!==undefined){

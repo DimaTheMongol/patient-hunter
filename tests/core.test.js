@@ -7,6 +7,39 @@ const L=require('../app/storage.js');
 const vm=require('node:vm');
 const rows=vm.runInNewContext(require('node:fs').readFileSync('app/paints.js','utf8')+';paintSource');
 const list=D.catalogue(Array.from(rows));
+t('Adding fur variants preserves old choices and assignments affect only the selected models',()=>{
+  const db=dbWithRiders(15),u=D.active(db);
+  for(const m of u.models)D.changeFinish(m,'Fur','Dark Grey');
+  const [a,b]=u.models;
+  const fur=a.steps.find(s=>s.part==='Fur');
+  D.finishLog(db,{ids:[a.id],keys:[fur.id],title:'Fur',part:'Fur',next:'',note:'Painted',uses:[]});
+  for(const name of ['Orange wolf','Grey wolf','White wolf'])D.addScheme(u,'Fur',name);
+  assert.equal(D.schemes(u).length,4);
+  assert.throws(()=>D.addScheme(u,'fur',' orange  WOLF '));
+  assert.ok(u.models.every(m=>m.choices.Fur==='Dark Grey'));
+  assert.throws(()=>D.assignScheme(db,1,[b.id]));
+  D.assignScheme(db,1,[a.id]);assert.equal(a.choices.Fur,'Orange wolf');
+  assert.equal(fur.finish,'Dark Grey');assert.equal(b.choices.Fur,'Dark Grey');
+  D.focus(db,u,[b.id]);D.assignScheme(db,3,[b.id]);
+  assert.equal(b.steps.find(s=>s.part==='Fur').finish,'White wolf');
+  assert.equal(D.schemes(D.active(L.validate(structuredClone(db)))).length,4);
+  D.assignScheme(db,3,[]);assert.equal(b.choices.Fur,undefined);assert.equal(D.schemes(u).length,4);
+});
+t('Stage supplies follow actual usage, skips, per-part paints, edits, deletions and stock',()=>{
+  const db=dbWithRiders(2),u=D.active(db),[a,b]=u.models;
+  const event=D.finishLog(db,{ids:[a.id,b.id],pass:'Priming',title:'Primer',part:'Primer',next:'',note:'',
+    uses:[{name:'White',pot:'new',status:'Low'},{name:'Brown'}]});
+  assert.deepEqual(D.stageSupplies(u.models,'Priming'),{used:['White','Brown'],planned:[]});
+  assert.equal(D.stock(db,'White').state,'Low');assert.equal(D.stock(db,'Brown').state,'Check');
+  const d=D.editDraft(db,event.id);d.uses.pop();D.revise(db,d);
+  assert.deepEqual(D.stageSupplies(u.models,'Priming').used,['White']);
+  D.deleteStep(db,event.id);assert.deepEqual(D.stageSupplies([a],'Priming').used,[]);
+  assert.deepEqual(D.stageSupplies([b],'Priming').used,['White']);
+  const washes=a.steps.filter(s=>s.pass==='Washes');
+  washes[0].done={applied:['Brown'],paints:['Brown','White']};
+  washes[1].done={skipped:true,paints:['Never used']};
+  assert.deepEqual(D.stageSupplies([a],'Washes'),{used:['Brown'],planned:['Nuln Oil']});
+});
 t('Tool settings accept decimal commas, retain shared details and clear incompatible fields',()=>{
   const db=dbWithRiders(1),u={name:'Primer',pot:'',method:'Airbrush',psi:'18.5',nozzleMm:',35',consistency:'Thin',mix:'3 to 1'};
   const event=log(db,D.next(D.current(db)),[u]);

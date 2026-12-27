@@ -150,6 +150,13 @@ aside .paper+.paper,aside .reference{margin-top:18px}
 .status{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--warm);font-weight:550}
 .status:before{content:"";border-radius:50%;width:6px;height:6px;background:currentColor}
 .status.ready{color:var(--good)}.status.missing{color:var(--sub)}
+.stageSupplies .status{flex:none}
+.stageSupplies .status.low,.stageSupplies .status.missing{color:var(--danger);font-weight:700}
+.supplyLabel{color:var(--cyan);font:600 12px var(--mono);letter-spacing:1px;text-transform:uppercase;margin:14px 18px 3px}
+.schemeRow .grow small{color:var(--cyan)}
+.schemeRow span:nth-of-type(2){white-space:nowrap}
+.schemeRow:disabled{opacity:1}
+.paper:has(.schemeRow)>.tip,.stageSupplies>.tip{padding-inline:16px}
 footer{color:var(--soft);font-size:13px;border-top:1px solid var(--edge);margin-top:32px;padding:16px 0 28px}footer div{gap:9px}
 .reference{position:relative;background:var(--panel);border:1px solid var(--edge);display:flex;flex-direction:column;align-items:center;border-radius:9px;text-decoration:none;overflow:hidden;color:var(--sub)}
 .reference img{display:block;width:100%;height:139px;object-fit:contain;background:white;z-index:1}

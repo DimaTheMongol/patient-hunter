@@ -112,6 +112,32 @@ const Desk = (() => {
     else delete m.choices[part];
     for (const step of m.steps) if(!step.done && step.part===part)step.finish=name;
   }
+  const schemeKey=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
+  function schemes(u){
+    const list=[];
+    // Include the old single choices until they have been saved in the library.
+    for(const {part,name} of [...(u.schemes||[]),...u.models.flatMap(m=>Object.entries(m.choices).map(([part,name])=>({part,name})))])
+      if(name&&part&&!list.some(x=>x.part===part&&schemeKey(x.name)===schemeKey(name)))list.push({part,name});
+    return list;
+  }
+  function addScheme(u,part,name){
+    const list=schemes(u);
+    part=part.trim().replace(/\s+/g,' ');name=name.trim().replace(/\s+/g,' ');
+    if(!part||!name)throw Error('Choose a part and enter a scheme name.');
+    part=list.find(x=>schemeKey(x.part)===schemeKey(part))?.part||part;
+    if(list.some(x=>x.part===part&&schemeKey(x.name)===schemeKey(name)))throw Error('That scheme is already saved. Tap it to assign models.');
+    u.schemes=[...list,{part,name}];
+  }
+  const assigned=(m,s)=>Object.hasOwn(m.choices,s.part)&&schemeKey(m.choices[s.part])===schemeKey(s.name);
+  function assignScheme(db,index,ids){
+    const u=active(db),list=schemes(u),s=list[index],selected=group(db);
+    if(!s||ids.some(id=>!selected.some(m=>m.id===id)))throw Error('Reopen the scheme and check the selection.');
+    u.schemes=list;
+    for(const m of selected){
+      if(ids.includes(m.id))changeFinish(m,s.part,s.name);
+      else if(assigned(m,s))changeFinish(m,s.part,'');
+    }
+  }
   function insert(models,items,atPass) {
     const steps=items.map(s=>({...s,id:id(),extra:true}));
     for(const m of models) {
@@ -140,6 +166,12 @@ const Desk = (() => {
   }
   function supplies(models) {
     return unique(models.flatMap(m=>m.steps.filter(s=>!s.done).flatMap(s=>s.paints)));
+  }
+  function stageSupplies(models,phase){
+    const steps=models.flatMap(m=>m.steps.filter(s=>s.pass===phase&&!s.done?.skipped));
+    const used=unique(steps.flatMap(s=>s.done?.applied??s.done?.paints??[]));
+    const planned=unique(steps.flatMap(s=>s.done?[]:s.paints)).filter(name=>!used.includes(name));
+    return {used,planned};
   }
   function deleteStep(db,key){
     const affected=group(db).filter(m=>m.steps.some(s=>s.id===key));
@@ -374,6 +406,6 @@ const Desk = (() => {
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
           methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
-          changeFinish,insert,stock,supplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
+          changeFinish,schemes,addScheme,assigned,assignScheme,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

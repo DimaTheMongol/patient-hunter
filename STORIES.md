@@ -36,7 +36,7 @@
 - I can add instructions one per line, skip an instruction or record an unplanned step.
 - I can choose a saved model part or add one when a step applies to a specific area.
 - I can review and remove a step from selected models and undo the deletion.
-- I can name a colour scheme for each component and keep the scheme used on completed steps.
+- I can save multiple colour schemes for a component and assign one to each model while keeping completed work intact.
 - I can add steps for a character and return to the shared plan.
 - I can log multiple parts or models together and keep each part’s paint list.
 - I can dictate or type notes, attach a photo and leave a reminder.
@@ -56,7 +56,7 @@
 - I can import a paint list and review the difference from the stock already recorded.
 - I can track a pot’s condition, last check and last use.
 - I can confirm or add a pot as I log a step, or record a borrowed paint.
-- I can search the rack, filter by availability and review supplies for planned steps.
+- I can search the rack, filter by availability and see stock warnings for logged and planned paints in each stage.
 - I can scan a barcode with the camera, choose a photo or type the digits to identify a paint.
 - I can teach the journal a missing barcode, update an existing pot or explicitly add another.
 - I can scan a paint during a painting step and review stock before saving it.

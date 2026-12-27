@@ -41,7 +41,7 @@ const paths={
   settings:'M3 7h3m4 0h11M3 17h10m4 0h4M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m7 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
 };
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const editOnly=new Set(['reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
+const editOnly=new Set(['scheme','saveScheme','markScheme','reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
 const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
@@ -272,7 +272,6 @@ function bench(){
   if(!unit())return empty();
   const u=unit(), m=lead(), g=models(), all=C.planned(g);
   const recent=all.flatMap(x=>x.events).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  const supplies=C.supplies(g);
   const rows=all.filter(s=>C.pass(s)===phase);
   const chosen=rows.find(r=>r.waiting.length);
 
@@ -299,14 +298,8 @@ function bench(){
   </div>
   <aside>
   ${g.length===1&&m.notes?`<section class="paper"><h2>${esc(m.name)}</h2>${sub(m.notes)}</section>`:''}
-  <section class="paper"><div class="sectionhead"><h2>${icon("layers",19)}Component schemes</h2>${btn('finishes','Add','plus')}</div>
-    ${Object.entries(m.choices).map(([part,finish])=>{
-      const mixed=g.some(z=>z.choices[part]!==finish);
-      return `<button class="finish" data-act="finish" data-v="${esc(part)}" ${editor?'':'disabled'}>${icon("layers",17)}<span>${esc(part)}</span><span>${mixed?'Mixed':esc(finish)}</span>${icon('down',15)}</button>`
-    }).join('')||'<p class="tip">Name the colours or method for a part, such as boots or fur.</p>'}
-  </section>
-  <section class="paper"><div class="sectionhead"><h2>${icon("pots",19)}Supplies</h2>${btn('supplies','See all')}</div>
-  ${supplies.slice(0,5).map(n=>paintRow(n)).join('')||'<p class="tip">No paints planned.</p>'}</section>
+  ${schemePanel()}
+  ${supplyPanel(g)}
   ${art(u)}
   </aside>
   </div>`;
@@ -314,13 +307,15 @@ function bench(){
 function stepRow(x,i,chosen){
   const state=x.done?'done':x===chosen?'current':'future';
   const p=x.done?.applied||x.done?.paints||x.paints;
+  const schemes=C.unique(models().flatMap(m=>m.steps.filter(s=>s.id===x.id).map(s=>s.finish||'')));
+  const schemeName=schemes.length>1?'Mixed schemes':x.finish;
   const scope=x.waiting.length===1&&models().length>1?modelBy(x.waiting[0]).name:x.waiting.length>1?x.waiting.length+' models':'';
   return `<article class="step ${state} ">
   <span class="node">${String(i+1).padStart(2,'0')}</span>
   <div class="stepbody"><button class="stepopen" data-act="step" data-v="${i}">
   <span class="steptext"><small>${genericPart(x.part,x.pass)?'':esc(x.part)+' · '}${x.done?(x.done.skipped?'Skipped':icon('check',14)+' Completed · '+day(x.done.date)):scope?esc(scope):'Planned'}</small><strong>${esc(x.title)}</strong></span>
   ${x.done?.photo?`<img class="thumb" alt="Step photograph" src="${db.photos[x.done.photo]}">`:''}</button>
-  <div class="paints">${p.map(n=>usedSwatch(n,x.done)).join('')}${!x.done&&x.finish?editor?btn('finish',esc(x.finish)+icon('down',13),'','method',x.part):'<small>'+esc(x.finish)+'</small>':''}</div>
+  <div class="paints">${p.map(n=>usedSwatch(n,x.done)).join('')}${!x.done&&schemeName?editor?btn('finish',esc(schemeName)+icon('down',13),'','method',x.part):'<small>'+esc(schemeName)+'</small>':''}</div>
   ${x.done?.note?`<p class="desc">${esc(x.done.note)}</p>`:''}</div>
   ${x.done?btn('step','View','','plain',i):btn('logRow','Log','plus','secondary',i,'Log '+x.title)}</article>`
 }
@@ -333,7 +328,10 @@ function batchForm(){
 function paintRow(n){
   const {pots,state}=C.stock(db,n);
   const p=palette.get(n);
-  return `<button class="potrow" data-act="pot" data-v="${esc(n)}">${dot(n,true)}<span class="grow"><strong>${esc(n)}</strong><small>${esc(productInfo(p))}${pots.length?' · '+pots.length+' pot'+(pots.length===1?'':'s'):''}</small></span>${badge(state)}</button>`
+  const low=pots.filter(p=>p.status==='Low').length;
+  const info=[productInfo(p),pots.length?pots.length+' pot'+(pots.length===1?'':'s'):'No pot recorded',
+    low&&state==='Ready'?low+' low':''].filter(Boolean).join(' · ');
+  return `<button class="potrow" data-act="pot" data-v="${esc(n)}">${dot(n,true)}<span class="grow"><strong>${esc(n)}</strong><small>${esc(info)}</small></span>${badge(state)}</button>`
 }
 
 
@@ -415,7 +413,7 @@ function partNames(){
   const names=db.units.flatMap(u=>u.models.flatMap(m=>[
     ...Object.keys(m.choices),...m.steps.filter(s=>!genericPart(s.part,s.pass)).map(s=>s.part)
   ]));
-  return C.unique(names).sort((a,b)=>a.localeCompare(b));
+  return C.unique(names.concat(db.units.flatMap(u=>(u.schemes||[]).map(s=>s.part)))).sort((a,b)=>a.localeCompare(b));
 }
 function partPicker(id,part,pass,required=false){
   const specific=required?part:genericPart(part,pass)?'':part;
@@ -445,12 +443,45 @@ function reviewDelete(id){
     sub('Paint stock and model milestones stay unchanged.'),
     btn('close','Cancel')+btn('confirmDelete','Delete step','','primary destructive',id));
 }
+function schemeRows(part=''){
+  const g=models(),list=C.schemes(unit());
+  return list.map((s,i)=>{
+    if(part&&part!==s.part)return '';
+    const count=g.filter(m=>C.assigned(m,s)).length;
+    return '<button class="finish schemeRow" data-act="scheme" data-v="'+i+'" '+(editor?'':'disabled')+'>'+
+      '<span class="grow"><small>'+esc(s.part)+'</small><strong>'+esc(s.name)+'</strong></span>'+
+      '<span>'+count+' / '+g.length+'</span>'+icon('next',15)+'</button>';
+  }).join('');
+}
+function schemePanel(){
+  const rows=schemeRows();
+  return '<section class="paper"><div class="sectionhead"><h2>'+icon('layers',19)+'Component schemes</h2>'+btn('finishes','Add','plus')+'</div>'+
+    (rows?sub(editor?'Tap a scheme to assign it. Counts reflect selected models.':'Counts reflect selected models.')+rows:
+    sub('Save colour options for a part, then assign them to models.'))+'</section>';
+}
 function finishForm(part=''){
   if(draft)return draftBlock();
-  show('Component scheme',sub('Name the colours or method for a part of '+summary()+'. Completed work keeps its original scheme.')+
-    partPicker('part',part,phase,true)+
-    field('Scheme',input('finishName',Object.hasOwn(lead().choices,part)?lead().choices[part]:'','Colour or method')),
+  show('Add scheme',sub('Save another option for '+unit().name+'. Current assignments will stay in place.')+
+    partPicker('part',part,phase,true)+field('Scheme name',input('finishName','','e.g. Orange wolf')),
     primary('applyFinish','Save scheme'));
+}
+function finishOptions(part){
+  if(draft)return draftBlock();
+  show(part+' schemes',schemeRows(part)||sub('No schemes saved for this part.'),btn('finishes','Add scheme','plus','primary',part));
+}
+function scheme(i){
+  if(draft)return draftBlock();
+  const s=C.schemes(unit())[i],g=models();
+  show(s.part+' · '+s.name,sub('Check models to assign this scheme in place of their current '+s.part+' scheme. Unchecking removes this assignment. Completed steps keep their original colours.')+
+    '<div class="rowActions">'+btn('markScheme','Select all','','plain','yes')+btn('markScheme','Clear','','plain','no')+'</div>'+
+    g.map(m=>'<label class="checkrow"><input type="checkbox" data-scheme-model value="'+m.id+'" '+(C.assigned(m,s)?'checked':'')+'><span class="grow"><strong>'+esc(m.name)+'</strong><small>'+esc(Object.hasOwn(m.choices,s.part)?m.choices[s.part]:'Unassigned')+'</small></span></label>').join(''),
+    primary('saveScheme','Save assignments',i));
+}
+function supplyPanel(g){
+  const {used,planned}=C.stageSupplies(g,phase);
+  const section=(label,names)=>names.length?'<p class="supplyLabel">'+label+'</p>'+names.map(n=>paintRow(n)).join(''):'';
+  return '<section class="paper stageSupplies"><div class="sectionhead"><h2>'+icon('pots',19)+'Supplies · '+esc(phase)+'</h2></div>'+
+    (section('Used',used)+section('Planned',planned)||sub('Paints from logged or planned steps will appear here.'))+'</section>';
 }
 const defaultPart=(pass=phase)=>({Priming:'Primer',Varnish:'Varnish',Basing:'Base'})[pass]||'General';
 function insertForm(){
@@ -812,10 +843,15 @@ const actions={
   },'Unit saved'),
   editModel:v=>modelForm(modelBy(v)),
   updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),
-  finishes:()=>finishForm(),finish:finishForm,
+  finishes:finishForm,finish:finishOptions,scheme,
+  markScheme:v=>document.querySelectorAll('[data-scheme-model]').forEach(el=>el.checked=v==='yes'),
+  saveScheme:i=>{
+    const ids=Array.from(document.querySelectorAll('[data-scheme-model]:checked'),el=>el.value);
+    return change(d=>C.assignScheme(d,i,ids),'Assignments saved');
+  },
   applyFinish:()=>{
     const part=requireText(readPart('part',phase,true)),name=requireText(val('finishName'));
-    return change(d=>C.group(d).forEach(m=>C.changeFinish(m,part,name)),'Scheme saved');
+    return change(d=>C.addScheme(C.active(d),part,name),'Scheme saved');
   },
   insert:insertForm,
   addSteps:()=>{
@@ -861,7 +897,6 @@ const actions={
     db.rev=result.rev;draft=null;editing=null;close();render();
   },
   complete,
-  supplies:()=>show('Paints needed',sub('Remaining steps for '+summary()+'. Each product appears once.')+C.supplies(models()).map(paintRow).join('')),
   pot:showPot,savePots:n=>change(d=>{
     for(const el of document.querySelectorAll('[data-potid]')) {
       const p=d.pots.find(p=>p.id===el.dataset.potid);p.status=el.value;p.checked=C.now();

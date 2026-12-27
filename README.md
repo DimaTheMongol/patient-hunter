@@ -41,6 +41,14 @@ Choose a tool for each paint while logging or editing a step. **Airbrush** revea
 
 Tool settings follow the paint through drafts, history and exports. **Component schemes** identify a variation for a specific part, such as grey fur. Use **Varnish** for the protective coat and its sheen.
 
+## Assign colour variations
+
+Use **Component schemes → Add** to save a named option for a part in this unit. For example, choose **Fur**, enter **Orange wolf** and save. Repeat for grey and white. Saving an option leaves assignments untouched. Tap an option, check the models that should use it, then choose **Save assignments**. A model uses one scheme per part. Changing that choice updates pending instructions and preserves completed work. Counts refer to the models selected on the workbench.
+
+## Review stage supplies
+
+Open a stage on the workbench. **Used** lists paints actually logged on the selected models. **Planned** lists additional paints from pending instructions. A shared paint appears once. Tap a paint to check its pots. **Ready** means an open or sealed pot is available. **Low** warns that only low stock remains. **Check** indicates unverified stock and **Missing** means the recorded pots are unavailable. Logging a borrowed paint keeps stock unchanged.
+
 ## Save a clan or other choice
 
 Choose **New unit → Army → Orks → Clan → Add new clan**. Enter a name and tap **Save clan**. It is selected in the current form and saved immediately in the public journal, even if you close the form without creating the unit. On the next Ork unit, tap a name under **Saved clans** or open **Clan** for the full list. Select the army first so your choices stay with that army.

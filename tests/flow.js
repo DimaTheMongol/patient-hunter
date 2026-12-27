@@ -208,11 +208,31 @@ async function run(){
     assert.ok((await put((await get()).db.rev,afterAdd)).ok);
     await p.reload();await p.waitForSelector('body[data-access=owner]');
     await act('newUnit');await fill('name','Goblin Wolf Riders');await fill('count','15');
-    await act('create');await noModal();await act('insert');
+    await act('create');await noModal();
+    const oldSchemes=(await get()).db;
+    for(const m of oldSchemes.units[0].models)m.choices.Fur='Dark Grey';
+    assert.ok((await put(oldSchemes.rev,oldSchemes)).ok);
+    await p.reload();await p.waitForSelector('.schemeRow');
+    for(const name of ['Orange wolf','Grey wolf','White wolf']){
+      await act('finishes');await p.selectOption('#partChoice','Fur');await fill('finishName',name);
+      await act('applyFinish');await noModal();
+    }
+    assert.ok((await get()).db.units[0].models.every(m=>m.choices.Fur==='Dark Grey'));
+    await act('scheme','1');await p.locator('[data-scheme-model]').first().check();
+    await act('saveScheme');await noModal();
+    await p.reload();await p.waitForSelector('.schemeRow');
+    assert.equal(await p.locator('.schemeRow').count(),4);
+    assert.match(await p.innerText('.schemeRow'),/14 \/ 15/);
+    await p.locator('.schemeRow').first().scrollIntoViewIfNeeded();await snap('schemes');
+    await act('insert');
     await fill('steps','Black primer\nGrey zenithal\nFinal check');await act('addSteps');await noModal();
-    for(const note of ['Sprayed primer','Lightly sprayed grey']){
+    for(const note of ['Sprayed Vallejo 70.605','Lightly sprayed Vallejo 70.600']){
       await act('log');await fill('logNote',note);await act('complete');await noModal();
     }
+    assert.equal(await p.locator('.stageSupplies .potrow').count(),2);
+    assert.equal(await p.locator('.stageSupplies .status.check').count(),2);
+    await act('pass','Basecoats');assert.equal(await p.locator('.stageSupplies .potrow').count(),0);
+    await act('pass','Priming');
     const before=(await get()).db.units[0].models[0].steps[0].done;
     await act('step','0');await act('editLog');await fill('logTitle','Black undercoat');
     await fill('logNote','Vallejo 74.602 in two thin coats');await act('method','0|Airbrush');
