@@ -13,6 +13,11 @@ const Desk = (() => {
     Empty:'Empty',Dry:'Dried out',Expired:'Unusable',Open:'In use · level unknown',Check:'Needs checking',Away:'Not at home'};
   const modes=Object.keys(potLabels);
   const inUse=status=>['Open','Fresh','Half','Low'].includes(status);
+  const onRack=status=>inUse(status)||status==='Sealed'||status==='Check';
+  function rackPaints(db,list){
+    const owned=new Set(db.pots.filter(p=>onRack(p.status)).map(p=>p.name));
+    return list.filter(p=>owned.has(p.name));
+  }
   const afterUse=status=>status==='Sealed'?'Fresh':inUse(status)||['Dry','Empty','Expired'].includes(status)?status:'Open';
   function swatchValues(hex){
     if(!/^#[\da-f]{6}$/i.test(hex))return null;
@@ -733,7 +738,7 @@ const Desk = (() => {
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
-          paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,afterUse,addPots,methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
+          paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

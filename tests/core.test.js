@@ -440,6 +440,17 @@ t('Swatch order keeps reds together across zero hue, separates neutrals and puts
   const same=new Map([['A',{title:'Zinc',hex:'#010101'}],['B',{title:'Ash',hex:'#010101'}]]);
   for(const order of Object.keys(D.rackOrders))assert.deepEqual(D.sortSwatches(['A','B'],same,order),['B','A']);
 });
+t('The step picker includes each paint on hand once, including unchecked scans and usable spares',()=>{
+  const db=D.fresh();
+  const available=['Open','Sealed','Fresh','Half','Low','Check'];
+  const entries=[...available,'Dry','Away','Empty','Expired'].map(status=>D.paint(status,status));
+  db.pots.push(...entries,D.paint('Low','Dry'),D.paint('Half','Fresh'));
+  const products=entries.map(({name})=>({name})).concat({name:'Planned only'});
+  assert.deepEqual(D.rackPaints(db,products).map(p=>p.name),available);
+  assert.deepEqual(D.rackPaints(D.fresh(),products),[]);
+  db.pots.push(D.paint('Dry','Sealed'));
+  assert.deepEqual(D.rackPaints(db,products).map(p=>p.name),[...available,'Dry']);
+});
 t('List comparison and physical pot condition',()=>{
   const db=D.fresh();
   const str='Name,Quantity\nKhorne Red,2\nAgrax Earthshade,1';

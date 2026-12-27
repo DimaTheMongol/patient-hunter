@@ -49,7 +49,11 @@ Use **Edit unit** in the workbench or collection to set a product name, optional
 
 ## Choose colours and tools
 
-**Paint rack → Add paint** and **Log step → Add paint** search 3,721 reference products by brand, name, product number and hex value. Filter for primers or pigments. A product code in a note can also add the corresponding paint. Try `74.602` for Vallejo Black Surface Primer, `AK042` for European Earth or `A.MIG-3002` for Light Dust. Verify the suggested product, especially when two paints have similar names. A barcode can be linked after checking the label on the first scan.
+**Log step → Add paint** opens **My rack**. Each colour appears once if you have a usable pot or a scanned pot that still needs checking. Paints marked **In step** are already included. If only one pot is on hand, picking the colour selects that pot. Check the pot and its level before saving.
+
+Choose **Full catalogue** to find something else or enter a custom name. Your search and filters carry over. In the step, choose **Add my pot** to add it to stock when you save or leave **Log only / borrowed** to record just the recipe.
+
+**Paint rack → Add paint** opens the full catalogue directly. Search by brand, name, product number or hex value. Filter for primers or pigments. A product code in a note can also add the corresponding paint. Try `74.602` for Vallejo Black Surface Primer, `AK042` for European Earth or `A.MIG-3002` for Light Dust. Verify the suggested product, especially when two paints have similar names. A barcode can be linked after checking the label on the first scan.
 
 Choose a tool for each paint while logging or editing a step. **Airbrush** reveals pressure in PSI and nozzle size in millimetres. Enter decimals with a dot or comma. **Paintbrush** takes sizes such as `00` or `3/0`. Both let you select consistency from very thin to viscous and describe the mix, such as “3 drops paint, 1 drop thinner”. All settings are optional. Switching between these tools preserves consistency and mix and clears the previous tool’s size and pressure settings. Tap a selected tool again to clear it. **More** includes spray can, sponge and other.
 

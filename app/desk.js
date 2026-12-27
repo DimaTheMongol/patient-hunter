@@ -104,13 +104,14 @@ const unit=()=>C.active(db), models=()=>C.group(db), lead=()=>C.current(db);
 const unitLabel=u=>[u.loreName,u.name].filter(Boolean).join(' · ');
 const unitTitle=u=>'<strong class="cardTitle">'+esc(u.loreName||u.name)+'</strong>'+(u.loreName?'<small>Product · '+esc(u.name)+'</small>':'');
 const recipeModels=()=>C.peers(db,unit()).flatMap(u=>u.models);
-let paintDB,paintList;
-function listPaints(){
+let paintDB,paintList,rackPaintList;
+function listPaints(rackOnly=false){
   if(paintDB!==db){
     paintDB=db;
     paintList=catalogue.concat(C.unique(db.pots.map(p=>p.name)).filter(n=>!palette.has(n)).map(name=>({name,range:'Personal',brand:'Personal'})));
+    rackPaintList=C.rackPaints(db,paintList);
   }
-  return paintList;
+  return rackOnly?rackPaintList:paintList;
 }
 function summary(){
   const g=models();
@@ -995,20 +996,44 @@ function productInfo(p,withHex=false){
 }
 let resultLimit=24;
 function paintSearch(log=true){
+  const sources='<div class="paintSources" role="group" aria-label="Search in">'+
+    '<button type="button" data-act="paintSource" data-v="rack" aria-pressed="true">'+icon('pots')+'My rack</button>'+
+    '<button type="button" data-act="paintSource" data-v="catalogue" aria-pressed="false">'+icon('book')+'Full catalogue</button></div>';
   const controls='<div class="paintFilters"><select id="brand" aria-label="Paint brand"><option value="">All brands</option>'+opts(['Citadel','Warhammer','Vallejo','AK','AMMO by MIG','Personal'])+'</select>'+
     '<select id="category" aria-label="Product type"><option value="">All products</option>'+opts(['Primers','Pigments','Washes','Paints'])+'</select></div>';
-  show(log?'Choose a paint':'Add paint',(log?'':btn('scan','Scan a barcode','barcode','secondary','rack'))+
+  show(log?'Choose a paint':'Add paint',(log?sources:btn('scan','Scan a barcode','barcode','secondary','rack'))+
     field('Paint or material',input('paintQuery','','Name, brand, code or hex'))+controls+'<div id="matches"></div>',log?btn('returnLog','Back to step','back'):'');
-  matches();$('#paintQuery').focus();
+  matches();
+  if(!log)$('#paintQuery').focus();
+}
+function switchPaintSource(key){
+  for(const b of sheet.querySelectorAll('.paintSources button'))b.setAttribute('aria-pressed',String(b.dataset.v===key));
+  matches();
+}
+function paintMatch(p,log){
+  const stock=log?C.stock(db,p.name):null;
+  const selected=log&&editing.uses.some(u=>u.name===p.name);
+  const status=selected?'In step':stock?.pots.length?({Check:'Needs checking',Low:'Running low',Ready:'Ready',Missing:'Unavailable'}[stock.state]):'';
+  const detail=status?'<small class="status '+(selected?'ready':stock.state.toLowerCase())+'">'+status+'</small>':'';
+  return '<button class="potrow" data-act="choosePaint" data-v="'+esc(p.name)+'" '+(selected?'disabled':'')+'>'+dot(p.name,true)+
+    '<span class="grow"><strong>'+esc(p.name)+'</strong><small>'+esc(productInfo(p,true))+'</small>'+detail+'</span>'+icon(selected?'check':'plus',16)+'</button>';
 }
 function matches(more=false){
   if(!more)resultLimit=24;
   const q=$('#paintQuery').value.trim();
-  const list=C.searchPaints(listPaints(),q,$('#brand').value,$('#category').value);
+  const log=!!$('.paintSources'),rack=!!$('.paintSources [data-v=rack][aria-pressed=true]');
+  const source=listPaints(rack);
+  const list=C.searchPaints(source,q,$('#brand').value,$('#category').value);
+  if(rack&&!list.length){
+    $('#matches').innerHTML=sub(source.length?'No matching paint on your rack.':'No paints on hand yet. Find a paint in the catalogue or add a custom one.')+
+      btn('paintSource','Search full catalogue','search','wide secondary','catalogue');
+    return;
+  }
   const exact=q&&(list.some(p=>C.normal(p.name)===C.normal(q)||p.productId&&C.lookup(p.title)===C.lookup(q))||list[0]?.codes?.includes(C.lookup(q)));
-  const custom=q&&!exact?btn('choosePaint','Add custom “'+esc(q)+'”','plus','plain',q):'';
+  const custom=!rack&&q&&!exact?btn('choosePaint','Add custom “'+esc(q)+'”','plus','plain',q):'';
   $('#matches').innerHTML='<div class="matchCount"><small>'+list.length+(list.length===1?' match':' matches')+'</small>'+custom+'</div>'+
-    list.slice(0,resultLimit).map(p=>'<button class="potrow" data-act="choosePaint" data-v="'+esc(p.name)+'">'+dot(p.name,true)+'<span class="grow"><strong>'+esc(p.name)+'</strong><small>'+esc(productInfo(p,true))+'</small></span>'+icon('plus',16)+'</button>').join('')+
+    (log&&!rack&&!editing.event?sub('Choose “Add my pot” in the step to save a new paint to your rack.'):'')+
+    list.slice(0,resultLimit).map(p=>paintMatch(p,log)).join('')+
     (list.length>resultLimit?btn('morePaints','Show more','down','wide secondary'):'');
 }
 function updateNote(){
@@ -1225,11 +1250,18 @@ const actions={
     const event={id:C.id(),date:C.now(),note:'Skipped',next:'',photo:'',paints:[],skipped:true};
     for(const m of C.group(d))if(row.waiting.includes(m.id))m.steps.find(s=>s.id===row.id).done=event;
   },'Step skipped'),
-  findPaint:()=>paintSearch(true),returnLog:logForm,
+  findPaint:()=>paintSearch(true),paintSource:switchPaintSource,returnLog:logForm,
   method:v=>setTool(...v.split('|')),morePaints:()=>{resultLimit+=40;matches(true)},
   choosePaint:n=>{
     editing.removed=editing.removed.filter(x=>x!==n);
-    if(!editing.uses.some(u=>u.name===n))editing.uses.push(use(n));
+    if(!editing.uses.some(u=>u.name===n)){
+      const chosen=use(n);
+      if(!editing.event&&!chosen.pot){
+        const pots=C.stock(db,n).pots.filter(p=>C.onRack(p.status));
+        if(pots.length===1)chosen.pot=pots[0].id;
+      }
+      editing.uses.push(chosen);
+    }
     keep();logForm()
   },
   removeUse:i=>{editing.removed.push(editing.uses.splice(Number(i),1)[0].name);keep();$('#uses').innerHTML=usesHTML()},
