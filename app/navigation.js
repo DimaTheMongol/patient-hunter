@@ -2,7 +2,7 @@
 // The address describes the visible section. Other sections retain their own
 // last view in this history entry, without writing to the shared journal.
 const Navigation=(()=>{
-  const paths={bench:'/workbench',units:'/collection',rack:'/paint-rack'};
+  const paths={home:'/',bench:'/workbench',units:'/collection',rack:'/paint-rack'};
   const rackKeys=['colour','maker','type'];
   const positions={};
   function link(key){
@@ -39,7 +39,7 @@ const Navigation=(()=>{
       rackFilters={};
       for(const k of rackKeys)if(text(k))rackFilters[k]=text(k);
       filter=['Restock','Ready','Missing',...C.modes].includes(text('stock'))?text('stock'):'';
-    }else{
+    }else if(key==='bench'){
       const u=db.units.find(item=>item.id===text('unit'));
       if(u&&!draft){
         const ids=text('models').split(',').filter(id=>u.models.some(m=>m.id===id));
@@ -50,7 +50,7 @@ const Navigation=(()=>{
     }
   }
   function restore(initial=false){
-    tab=Object.keys(paths).find(k=>paths[k]===location.pathname.replace(/\/$/,''))||'bench';
+    tab=Object.keys(paths).find(k=>paths[k]===location.pathname.replace(/\/$/,''))||'home';
     if(initial){
       for(const key of Object.keys(paths)){
         const saved=history.state?.pages?.[key];

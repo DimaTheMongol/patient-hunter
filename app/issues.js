@@ -3,7 +3,7 @@
 // The issue form never reads the journal, inventory, photos or backup data.
 const IssueReport = (() => {
   const tracker = 'https://github.com/DimaTheMongol/patient-hunter/issues';
-  const areas = ['Workbench', 'Collection', 'Paint rack', 'Settings & backup', 'Other'];
+  const areas = ['Home', 'Workbench', 'Collection', 'Paint rack', 'Settings & backup', 'Other'];
   const key = 'ph-issue-draft-v1';
   let memory;
   function read() {

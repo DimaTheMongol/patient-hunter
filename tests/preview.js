@@ -33,15 +33,15 @@ for(const mobile of [true,false]){
         const errors=await page.evaluate(()=>Array.from(document.querySelectorAll('.head,.pass,.step,.finish')).filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>el.className));
         if(errors.length)console.log('Overflow at',width,errors);
       }
-      for(const section of ['units','rack']){
-        await page.locator('[data-act=tab][data-v="'+section+'"]').click();
+      for(const section of ['bench','units','rack']){
+        await page.locator('nav [data-act=tab][data-v="'+section+'"]').click();
         await page.waitForTimeout(200);
         await page.screenshot({path:path.join(root,section+'.png')});
       }
     }else{
       for(const width of [320,375,390,430,768]){
         await page.setViewportSize({width,height:750});
-        for(const tab of ['bench','units','rack']){
+        for(const tab of ['home','bench','units','rack']){
           await page.locator('nav [data-act=tab][data-v="'+tab+'"]').click();
           const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
           if(overflow>0)throw Error('Width overflow on '+width+' '+tab+' '+overflow)

@@ -7,6 +7,7 @@
 ### Shared journal · P1
 
 - Anyone can read saved entries, photos, model notes and paint stock.
+- I can open a recent photo or log on Home and jump to its recipe and models.
 - I can refresh or bookmark my current section with its filters, selected models or painting stage.
 - I can use Back and Forward between views without reloading the journal.
 - I can sign in once per device to edit the same journal on my iPhone and desktop.
@@ -56,6 +57,8 @@
 - I can correct a saved log across its original models while preserving its date and paint stock.
 - I can edit planned instructions and reorder steps within a stage for the selected models.
 - I can follow numbered steps from top to bottom and find their current numbers in history.
+- I can see consecutive steps for a component joined together and expand or collapse the entire stage.
+- I can rename a shared step across all its schemes and matching units without rewriting my old logs.
 - I can undo the last save during the current session.
 
 ### Paints and supplies

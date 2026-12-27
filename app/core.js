@@ -199,6 +199,39 @@ const Desk = (() => {
       return m.steps.some(s=>s.id===row.id&&applies(s)&&!s.done&&s.part===row.part&&(s.finish||'')===(row.finish||''));
     }));
   }
+  // A single log can appear on many models and on several steps logged together.
+  function recentLogs(db){
+    const events=new Map();
+    for(const u of db.units)for(const m of u.models)for(const s of m.steps){
+      const d=s.done;
+      if(!d||d.skipped)continue;
+      if(!events.has(d.id))events.set(d.id,{unit:u,step:s,models:new Set(),steps:new Set()});
+      const item=events.get(d.id);
+      item.models.add(m.id);
+      item.steps.add(s.id);
+    }
+    return [...events.values()].sort((a,b)=>b.step.done.date.localeCompare(a.step.done.date));
+  }
+  // Group only adjacent, unambiguous components in the displayed recipe order.
+  function stepRuns(rows){
+    const runs=[];
+    rows.forEach((row,i)=>{
+      const part=!genericPart(row.part,row.pass)&&row.variants.every(v=>v.part===row.part)?row.part:'';
+      const prev=runs.at(-1);
+      if(part&&part===prev?.part&&row.pass===prev.pass)prev.rows.push(row);
+      else runs.push({part,pass:row.pass,start:i,rows:[row]});
+    });
+    return runs;
+  }
+  function titleTargets(db,key){
+    return peers(db,active(db)).flatMap(u=>u.models.flatMap(m=>m.steps.filter(s=>s.id===key)));
+  }
+  function renameStep(db,key,name){
+    const title=name.trim(),targets=titleTargets(db,key);
+    if(!targets.length)throw Error('Reopen the recipe to choose a step.');
+    if(!title)throw Error('Enter a step title.');
+    for(const s of targets)s.title=title;
+  }
   function orderRecipe(db,phase,order){
     const u=active(db);
     reorder(group(db),phase,order);
@@ -515,7 +548,7 @@ const Desk = (() => {
     const {s}=targets[0],d=s.done;
     return {unit:unit.id,event,ids:unique(targets.map(x=>x.m.id)),keys:unique(targets.map(x=>x.s.id)),
       ...(targets.length<all.length?{split:{part:s.part,finish:s.finish||''}}:{}),
-      title:d.action||s.title,part:d.parts||s.part,pass:s.pass,photo:db.photos[event]||'',
+      title:all.every(x=>x.s.id===s.id)?s.title:d.action||s.title,part:d.parts||s.part,pass:s.pass,photo:db.photos[event]||'',
       note:d.note,next:d.next,manualNext:true,removed:[],
       uses:d.paints.map(name=>({name,pot:'',...d.applications?.find(a=>a.name===name)}))};
   }
@@ -737,8 +770,8 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
-          paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
+  return {milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
+          recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

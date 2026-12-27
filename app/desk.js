@@ -11,7 +11,7 @@ for(const name of Object.values(Products.paints)){
   }
 }
 let editor=false,refreshing=false,collectionQuery='',facets={},phase='Priming';
-let db, tab='bench', undo, draft=null, progress=false, search='', filter='', pending, timer;
+let db, tab='home', undo, draft=null, progress=false, search='', filter='', pending, timer;
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const day=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const paths={
@@ -52,7 +52,7 @@ const paths={
 };
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 const editOnly=new Set(['manageParts','editComponent','deleteComponent','renameComponent','removeComponent','scheme','saveScheme','markScheme','reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
-for(const action of ['fixScheme','moveLog','clearLog','confirmLogChange','followStep','editScope','saveScope'])editOnly.add(action);
+for(const action of ['fixScheme','moveLog','clearLog','confirmLogChange','followStep','editScope','saveScope','renameStep','saveStepTitle'])editOnly.add(action);
 const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 const conditionOptions=(value,keys=C.modes)=>keys.map(k=>'<option value="'+k+'" '+(value===k?'selected':'')+'>'+esc(C.potLabels[k])+'</option>').join('');
@@ -75,7 +75,7 @@ function usedSwatch(name,event){
 }
 const labelOf=u=>u.army||u.faction||u.tribe||'Collection';
 const header=$('#header');
-const navs=[['bench','Workbench','dial'],['units','Collection','layers'],['rack','Paint rack','pots']];
+const navs=[['home','Home','book'],['bench','Workbench','dial'],['units','Collection','layers'],['rack','Paint rack','pots']];
 
 function toast(msg){
   const t=$('#toast');t.textContent=msg;t.className='on';clearTimeout(timer);
@@ -263,14 +263,62 @@ function render(top=false,push=false){
   const headKey=editor+'-'+display();
   if(header.dataset.mode!==headKey){
     header.dataset.mode=headKey;
-    header.innerHTML=`<div class="wrap head"><a class="brand" data-act="tab" data-v="bench">${sigil}<span>Patient <b>Hunter</b></span></a>
+    header.innerHTML=`<div class="wrap head"><a class="brand" data-act="tab" data-v="home">${sigil}<span>Patient <b>Hunter</b></span></a>
     <nav aria-label="Journal">${navs.map(([key,title,ico])=>`<a data-act="tab" data-v="${key}">${icon(ico)}${title}</a>`).join('')}</nav>
     <div class="right">${displayButton()}${btn('access',editor?'Owner':'Sign in',editor?'shield':'','mode','',editor?'Owner settings':'Owner sign-in')}${btn('settings','','settings','gear','','Settings and backup')}</div></div>`;
   }
   Navigation.sync(push,top);
-  main.innerHTML=`<div class="wrap">${tab==='bench'?bench():tab==='units'?unitsPage():rackPage()}
+  main.innerHTML=`<div class="wrap">${tab==='home'?journalHome():tab==='bench'?bench():tab==='units'?unitsPage():rackPage()}
   <footer><span id="syncState">${editor?'Saved on the website':'Public journal'}</span><div>${undo?btn('undo','Undo','undo'):''}${btn('issues','Report an issue','flag')}${editor?btn('settings','Backup','save'):''}</div></footer></div>`;
   if(top)window.scrollTo(0,0);
+}
+const journalTitle=item=>item.steps.size>1?item.step.done.action||countSteps(item.steps.size):item.step.title;
+function journalCard(item,featured=false){
+  const {unit:u,step:s,models:members}=item,d=s.done;
+  const paints=d.paints;
+  const colours=paints.map(n=>palette.get(n)).filter(p=>p?.hex&&p.range!=='Tech Pro');
+  const artwork=featured&&colours.length?'<span class="journalSwatches">'+colours.map(p=>
+    '<i style="background:'+p.hex+'">'+(colours.length<=3?'<span>'+esc(p.hex.toUpperCase())+'</span>':'')+'</i>').join('')+'</span>':'';
+  const scope=[u.loreName||u.name,modelCount(members.size),s.finish].filter(Boolean).join(' · ');
+  return `<button class="journalCard ${featured?'latestLog':''}" data-act="journalEntry" data-v="${d.id}">
+    ${artwork}<span class="journalText">
+    <span class="journalMeta"><b>${esc([s.pass,!genericPart(s.part,s.pass)&&s.part].filter(Boolean).join(' · '))}</b><time datetime="${esc(d.date)}">${day(d.date)}</time></span>
+    <strong>${!featured?paints.slice(0,3).map(n=>dot(n)).join(''):''}${esc(journalTitle(item))}</strong><small>${esc(scope)}</small>
+    ${d.note?'<span class="journalNote">'+esc(d.note)+'</span>':''}
+    ${featured&&paints.length?'<span class="paints">'+paints.slice(0,4).map(n=>usedSwatch(n,d)).join('')+(paints.length>4?' +'+(paints.length-4):'')+'</span>':''}
+    ${featured&&d.next?'<span class="reminder"><b>Next time</b>'+esc(d.next)+'</span>':''}
+    </span>${icon('next',18)}</button>`;
+}
+function journalHome(){
+  const logs=C.recentLogs(db);
+  if(!db.units.length)return empty();
+  const photos=logs.filter(x=>x.step.done.photo).slice(0,4);
+  const gallery=photos.length?'<section class="journalGallery"><h2>Recent photos</h2><div>'+photos.map(x=>
+    '<button data-act="journalEntry" data-v="'+x.step.done.id+'"><img src="'+db.photos[x.step.done.photo]+'" alt="'+esc(journalTitle(x))+'"><span>'+esc(x.unit.loreName||x.unit.name)+'</span></button>').join('')+'</div></section>':'';
+  const recent=logs.length?'<div class="recentLogs">'+journalCard(logs[0],true)+
+    (logs.length>1?'<div class="earlierLogs">'+logs.slice(1,4).map(x=>journalCard(x)).join('')+'</div>':'')+'</div>':
+    sub('Saved painting steps and photos will appear here.');
+  return `<div class="journalHome"><div class="pageTitle"><h1>Painting journal</h1></div>${gallery}
+    <section><h2>Recent entries</h2>${recent}</section>
+    <section class="journalLinks"><h2>Shortcuts</h2><div class="actions">
+      ${btn('tab','Workbench','dial','secondary','bench')+btn('tab','Collection','layers','secondary','units')+btn('tab','Paint rack','pots','secondary','rack')}
+      ${btn('newUnit','New unit','plus','secondary')+btn('scan','Bulk scan','barcode','secondary','bulk')}
+    </div></section></div>`;
+}
+function journalEntry(id){
+  const item=C.recentLogs(db).find(x=>x.step.done.id===id);
+  const s=item.step;
+  show(journalTitle(item),sub(unitLabel(item.unit)+' · '+s.pass+' · '+modelCount(item.models.size))+
+    entryHTML({...s,done:{...s.done,applied:undefined}}),btn('openRecipe','Open recipe','dial','primary',id));
+}
+function openRecipe(id){
+  if(draft)return draftBlock();
+  const item=C.recentLogs(db).find(x=>x.step.done.id===id);
+  close();
+  C.focus(db,item.unit,[...item.models]);
+  phase=item.step.pass;tab='bench';render(true,true);
+  for(const el of main.querySelectorAll('.step'))if(item.steps.has(el.dataset.step))el.open=true;
+  $('.step[open]')?.scrollIntoView({block:'start'});
 }
 function empty(){
   return `<section class="empty paper welcome">
@@ -318,8 +366,8 @@ function bench(){
   <div class="board"><div class="sequence"><div class="sectionhead"><h2>${phase}</h2>
   <div class="links">${rows.filter(r=>r.waiting.length).length>1?btn('batch','Log together','layers'):''}${btn('insert','Plan steps','plus')}</div></div>
   ${recent?.next?`<div class="reminder"><b>Next time</b> ${esc(recent.next)}</div>`:''}
-   ${rows.length?'<div class="orderHeading"><small>Recipe order · top to bottom</small>'+(rows.length>1?btn('sortSteps','Reorder','layers'):'')+'</div>':''}
-  <div class="timeline">${rows.map((x,i)=>stepRow(x,i,chosen)).join('')||sub(editor?(phase==='Priming'?'Log the primer, application method and coverage, or plan the steps first.':'Log a step now or add instructions to plan this stage.'):'No entries in this stage yet.')}</div>
+   ${rows.length?'<div class="orderHeading"><small>'+countSteps(rows.length)+'</small><div class="links">'+btn('toggleSteps','Expand all','down')+(rows.length>1?btn('sortSteps','Reorder','layers'):'')+'</div></div>':''}
+  <div class="timeline">${stepList(rows,chosen)||sub(editor?(phase==='Priming'?'Log the primer, application method and coverage, or plan the steps first.':'Log a step now or add instructions to plan this stage.'):'No entries in this stage yet.')}</div>
   <div class="rowActions">${btn('history','View history','circle')}</div>
   </div>
   <aside>
@@ -350,39 +398,76 @@ function recipeBody(x,recipe){
     (d?.note?'<p class="desc">'+esc(d.note)+'</p>':'')+
     (d?.photo?'<img class="thumb" src="'+db.photos[d.photo]+'" alt="Recipe photograph">':'');
 }
-function schemeEntry(group,i,title){
+function schemeEntry(group,i,title,single){
   const {entries,recipe}=group;
   const x=entries[0].v,first=entries.find(e=>!e.v.done)||entries[0];
-  const label=x.finish||(!genericPart(x.part,x.pass)?'Unassigned':'Whole model');
-  const ref=i+':'+first.index;
+  const label=x.finish||(genericPart(x.part,x.pass)?'Whole model':single?x.part:'Unassigned');
+  const ref=single?String(i):i+':'+first.index;
   const view=key=>btn('step',editor?'View / edit':'View','','plain',key);
   const action=first.v.done?(entries.length===1?view(ref):''):
-    btn('logRow',recipe?'Log remaining':'Log','plus','secondary',ref,'Log '+label);
+    btn('logRow',recipe&&entries.length>1?'Log remaining':'Log','plus','secondary',ref,'Log '+label);
   const modelsList=entries.map(({v,index})=>{
-    const key=i+':'+index;
+    const key=single?String(i):i+':'+index;
     const status=v.done?v.done.skipped?'Skipped':'Completed':'Pending';
     const names=v.members.map(id=>modelBy(id).name).join(', ');
     return '<div class="schemeSession"><span class="grow"><strong>'+status+'</strong><small>'+esc(names)+'</small></span>'+
-      (v.done?(entries.length>1?view(key):''):editor?btn('step','Step options','','plain',key):'')+'</div>';
+      (v.done?(entries.length>1?view(key):''):editor&&!single?btn('step','Step options','','plain',key):'')+'</div>';
   }).join('');
-  return '<section class="variantEntry"><div class="variantHeading"><span class="grow"><strong>'+esc(label)+'</strong><small>'+schemeProgress(group)+'</small></span>'+
-    action+'</div>'+(editor?entries.map(({v,index})=>v.done?schemeFix(v,i+':'+index):'').join(''):'')+
-    (title!==x.title?'<b>'+esc(x.title)+'</b>':'')+recipeBody(x,recipe)+
+  const pending=single&&!x.done;
+  const assign=pending&&C.schemes(unit()).some(s=>s.part===x.part);
+  return '<section class="variantEntry"><div class="variantHeading"><span class="grow"><strong>'+esc(label)+'</strong><small>'+schemeProgress(group)+(single&&x.done?' · '+day(x.done.date):'')+'</small></span>'+
+    action+'</div>'+(editor?entries.map(({v,index})=>v.done?schemeFix(v,single?String(i):i+':'+index):'').join(''):'')+
+    (title!==x.title?'<b>'+esc(x.title)+'</b>':'')+recipeBody(x,single&&x.done?x.done:recipe)+
+    (pending&&recipe?sub('Shared recipe · Pending'):'')+
+    (pending?'<div class="links">'+(editor?btn('step','Step options','','plain',i):'')+
+      (assign?btn('finish',x.finish?'Change scheme':'Choose scheme','','plain',x.part)+btn('partRecipes','View recipes','','plain',x.part):'')+'</div>':'')+
     '<details class="variantModels" '+(entries.length>1&&group.members.length<=3?'open':'')+'><summary>Models &amp; logs</summary>'+modelsList+'</details></section>';
 }
 function scopeActions(row){
-  if(!editor||!C.schemes(unit()).some(s=>s.part===row.part))return '';
-  return '<div class="scopeActions">'+btn('followStep','Add '+esc(row.part)+' step','plus','plain',row.id)+
-    btn('editScope','Edit schemes','edit','plain',row.id)+'</div>';
+  if(!editor)return '';
+  const schemes=C.schemes(unit()).some(s=>s.part===row.part);
+  return '<div class="scopeActions">'+btn('renameStep','Rename step','edit','plain',row.id)+
+    (schemes?btn('editScope','Edit schemes','layers','plain',row.id):'')+
+    (!genericPart(row.part,row.pass)?btn('followStep','Add '+esc(row.part)+' step','plus','plain',row.id):'')+'</div>';
 }
-function variantStep(row,i,state){
+const countSteps=n=>n+(n===1?' step':' steps');
+function stepList(rows,chosen){
+  return C.stepRuns(rows).map(run=>{
+    const items=run.rows.map((row,j)=>stepRow(row,run.start+j,chosen)).join('');
+    return run.rows.length===1?items:'<section class="stepRun" aria-label="'+esc(run.part)+' · '+countSteps(run.rows.length)+'">'+items+'</section>';
+  }).join('');
+}
+function stepRow(row,i,chosen){
+  const state=row.done?'done':row===chosen?'current':'future';
   const v=row.variants,parts=C.unique(v.map(x=>x.part)),title=C.unique(v.map(x=>x.title)).length===1?row.title:parts.join(' / ')+' · '+row.pass;
   const count=row.members.length,finished=count-row.waiting.length;
-  const names=C.unique(v.map(x=>x.finish||x.part));
-  return '<details class="variantStep '+state+'"><summary><span class="node">'+String(i+1).padStart(2,'0')+'</span>'+
-    '<span class="grow"><small>'+esc(parts.join(' / '))+' · '+finished+' / '+count+' resolved</small><strong>'+esc(title)+'</strong>'+
-    '<span class="variantNames">'+esc(names.slice(0,3).join(' · '))+(names.length>3?' +'+(names.length-3):'')+'</span></span>'+icon('down',18)+'</summary>'+
-    row.groups.map(group=>schemeEntry(group,i,title)).join('')+scopeActions(row)+btn('reviewDelete','Delete whole step','','plain deleteLink',row.id)+'</details>';
+  const names=C.unique(v.map(x=>x.finish).filter(Boolean));
+  const paints=C.unique(v.flatMap(x=>x.done?.applied??x.done?.paints??x.paints));
+  const photo=row.events.find(d=>d.photo)?.photo;
+  const part=parts.length===1&&genericPart(row.part,row.pass)?'Whole model':parts.join(' / ');
+  const skipped=row.groups.reduce((n,g)=>n+g.skipped,0);
+  const progress=skipped===count?'Skipped':finished===count&&!skipped?'Completed':finished?finished+' / '+count+' resolved':'Pending';
+  const caption=[modelCount(count),names.length>1?names.length+' schemes':names[0],paints.join(' · ')].filter(Boolean).join(' · ');
+  return `<details class="step variantStep ${state}" data-step="${row.id}">
+    <summary title="${esc(title)}"><span class="node">${String(i+1).padStart(2,'0')}</span>
+    <span class="steptext"><span class="stepMeta"><b>${esc(part)}</b><small>${progress}</small></span>
+    <strong>${esc(title)}</strong><span class="stepCaption">${paints.slice(0,5).map(n=>dot(n)).join('')}<span>${esc(caption)}</span></span></span>
+    ${photo?'<img class="thumb" alt="Step photograph" src="'+db.photos[photo]+'">':''}${icon('down',18)}</summary>
+    <div class="stepbody">${scopeActions(row)}
+    ${row.groups.map(group=>schemeEntry(group,i,title,v.length===1)).join('')}
+    ${btn('reviewDelete','Delete whole step','','plain deleteLink',row.id)}</div></details>`;
+}
+function stepToggleLabel(){
+  const button=$('[data-act=toggleSteps]');
+  if(!button)return;
+  const expanded=!$('.timeline .step:not([open])');
+  button.innerHTML=icon('down')+(expanded?'Collapse all':'Expand all');
+  button.classList.toggle('expanded',expanded);
+}
+function toggleSteps(){
+  const expand=!!$('.timeline .step:not([open])');
+  for(const step of main.querySelectorAll('.timeline .step'))step.open=expand;
+  stepToggleLabel();
 }
 function partRecipes(part){
   const rows=C.planned(models(),recipeModels());
@@ -402,21 +487,6 @@ function partRecipes(part){
       return '<section class="history"><small>'+esc(v.pass)+' · Shared recipe</small><h3>'+esc(v.finish)+'</h3><strong>'+esc(v.title)+'</strong>'+recipeBody(v,g.recipe)+'</section>';
     })).join(''):'';
   show(part+' recipes',(content+shared)||sub('No steps for this part yet. Choose this part when logging or planning a step.'));
-}
-function stepRow(x,i,chosen){
-  const state=x.done?'done':x===chosen?'current':'future';
-  const p=x.done?.applied||x.done?.paints||x.paints;
-  if(x.variants.length>1)return variantStep(x,i,state);
-  const schemeName=x.finish;
-  const scope=x.waiting.length===1&&models().length>1?modelBy(x.waiting[0]).name:x.waiting.length>1?x.waiting.length+' models':'';
-  return `<article class="step ${state} ">
-  <span class="node">${String(i+1).padStart(2,'0')}</span>
-  <div class="stepbody"><button class="stepopen" data-act="step" data-v="${i}">
-  <span class="steptext"><small>${genericPart(x.part,x.pass)?'':esc(x.part)+' · '}${x.done?(x.done.skipped?'Skipped':icon('check',14)+' Completed · '+day(x.done.date)):scope?esc(scope):'Planned'}</small><strong>${esc(x.title)}</strong></span>
-  ${x.done?.photo?`<img class="thumb" alt="Step photograph" src="${db.photos[x.done.photo]}">`:''}</button>
-  <div class="paints">${p.map(n=>usedSwatch(n,x.done||x.recipe)).join('')}${schemeName?editor&&!x.done?btn('finish',esc(schemeName)+icon('down',13),'','method',x.part):'<small>'+esc(schemeName)+'</small>':''}</div>
-  ${x.recipe?sub("Shared recipe · Pending"):""}${!x.done&&!x.finish&&C.schemes(unit()).some(s=>s.part===x.part)?btn('finish','Choose scheme','','plain',x.part)+btn('partRecipes','View recipes','','plain',x.part):''}${(x.done||x.recipe)?.note?`<p class="desc">${esc((x.done||x.recipe).note)}</p>`:''}</div>
-  ${x.done?btn('step','View','','plain',i):btn('logRow','Log','plus','secondary',i,'Log '+x.title)}${scopeActions(x)}</article>`
 }
 function batchForm(){
   if(draft)return draftBlock();
@@ -723,10 +793,29 @@ function scopeStep(key){
   if(!s)throw Error('Reopen this stage.');
   return s;
 }
+function renameStep(key){
+  if(draft)return draftBlock();
+  const step=scopeStep(key),targets=C.titleTargets(db,key);
+  const units=C.peers(db,unit()).filter(u=>u.models.some(m=>m.steps.some(s=>s.id===key)));
+  const scope=modelCount(targets.length)+(units.length>1?' across '+units.length+' linked units':' in this unit');
+  show('Rename step',sub([step.pass,genericPart(step.part,step.pass)?'':step.part].filter(Boolean).join(' · '))+
+    field('Step title',input('stepTitle',step.title,'',Math.max(200,step.title.length)))+
+    sub('Renames this step for '+scope+', including all schemes. Saved logs and progress stay unchanged.')+
+    (C.unique(targets.map(s=>s.title)).length>1?sub('These models currently have different titles. Saving will give them all the same title.'):''),
+    primary('saveStepTitle','Save title',key)+btn('close','Cancel'));
+  $('#stepTitle').select();
+}
+async function saveStepTitle(key){
+  const title=requireText(val('stepTitle'));
+  const open=new Set([...main.querySelectorAll('.step[open]')].map(el=>el.dataset.step));
+  await change(d=>C.renameStep(d,key,title),'Step renamed');
+  for(const el of main.querySelectorAll('.step'))el.open=open.has(el.dataset.step);
+  stepToggleLabel();
+}
 function editScope(key){
   if(draft)return draftBlock();
   const step=scopeStep(key);
-  show('Edit step schemes',sub(step.pass+' · '+step.title)+schemeChecks(step.part,step.exceptSchemes)+
+  show('Edit step schemes',sub(step.pass+' · '+step.title)+btn('renameStep','Rename step','edit','plain',key)+schemeChecks(step.part,step.exceptSchemes)+
     sub('Updates this step across matching units. Completed logs stay in your history.'),primary('saveScope','Save schemes',key));
 }
 function saveScope(key){
@@ -1163,9 +1252,10 @@ async function restore(file){
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
+  journalEntry,openRecipe,
   fixScheme:i=>reviewLogChange(i,'sync'),moveLog:i=>reviewLogChange(i,'move'),clearLog:i=>reviewLogChange(i,'clear'),confirmLogChange,
   reviewDelete,confirmDelete:id=>draft?draftBlock():change(d=>C.deleteStep(d,id),'Step deleted'),
-  editLog,editPlan,savePlan,sortSteps,saveOrder,
+  editLog,editPlan,savePlan,sortSteps,saveOrder,toggleSteps,renameStep,saveStepTitle,
   collectionMode:v=>{Formation.switchTo(v);render(false,true)},editRanks:Formation.edit,saveRanks:Formation.save,
   scan:v=>Scanner.open(v),chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
   dropTag:i=>Choices.drop(i),quickTag:v=>Choices.tag(v),quickTribe:Choices.quickTribe,clearKit:Choices.unlink,reuseGroup:Choices.reuse,
@@ -1312,6 +1402,7 @@ document.addEventListener('click',async e=>{
 });
 main.addEventListener('toggle',e=>{
   const group=e.target;
+  if(group.matches('.step'))return stepToggleLabel();
   if(!group.matches('.rackGroup'))return;
   const type=group.dataset.type;
   if(group.open!==closedGroups.has(type))return;

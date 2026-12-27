@@ -50,7 +50,12 @@ async function run(){
     p.on('pageerror',e=>errors.push(e.message));
     p.on('response',r=>{if(r.status()>=400&&r.url().startsWith(url))console.log(name,r.status(),r.url())});
     const snap=label=>p.screenshot({path:path.join(root,name+'-'+label+'.png')});
-    const act=async (a,v,scope='')=>p.locator(scope+'[data-act="'+a+'"]'+(v===undefined?'':'[data-v="'+v+'"]')).first().click();
+    const act=async (a,v,scope='')=>{
+      const target=p.locator(scope+'[data-act="'+a+'"]'+(v===undefined?'':'[data-v="'+v+'"]')).first();
+      const closed=target.locator('xpath=ancestor::details[@data-step and not(@open)]');
+      if(await closed.count())await closed.locator(':scope > summary').click();
+      await target.click();
+    };
     const noModal=()=>p.waitForSelector('dialog[open]',{state:'hidden'});
     const fill=(id,t)=>p.fill('#'+id,t);
     async function login(){
@@ -68,6 +73,8 @@ async function run(){
     await snap('public');await desk.snap('public');
     await phone.login();await snap('empty');
     await desk.login();await desk.snap('empty');
+    assert.equal(new URL(p.url()).pathname,'/');
+    await act('tab','bench');await desk.act('tab','bench');
     const bwip=require('bwip-js');
     // Exercise real video decoding without requesting access to any hardware.
     const fake=await bwip.toBuffer({bcid:'ean13',text:'5011921197736',scale:4,height:16,padding:15,backgroundcolor:'FFFFFF'});
@@ -341,6 +348,17 @@ async function run(){
     await p.reload();await act('pass','Basecoats');
     assert.match(await p.innerText('[data-v=Basecoats].pass'),/5\/9/);
     assert.equal(await p.locator('.timeline .node').count(),2);
+    assert.equal(await p.locator('.stepRun>.step').count(),2);
+    await act('toggleSteps');assert.equal(await p.locator('.timeline .step[open]').count(),2);
+    await snap('group-open');
+    await act('toggleSteps');assert.equal(await p.locator('.timeline .step[open]').count(),0);
+    await p.locator('.stepRun .step>summary').last().click();
+    await act('renameStep',undefined,'.step[open] ');await fill('stepTitle','Upper coat');
+    await act('saveStepTitle');await noModal();
+    assert.match(await p.innerText('.step[open] summary'),/Upper coat/);
+    const renamed=(await get()).db;
+    assert.ok(renamed.units.every(u=>u.models.every(m=>m.steps.some(s=>s.title==='Upper coat'))));
+    await act('undo',undefined,'footer ');await p.waitForSelector('.steptext strong:has-text("Top Coat")');
     assert.match(await p.innerText('.timeline'),/Top Coat/);
     const split=(await get()).db;
     for(const u of split.units)for(const m of u.models){
@@ -418,15 +436,15 @@ async function run(){
     await act('editLog');await fill('logNote','Sprayed from above');await act('complete');await noModal();
     assert.equal((await get()).db.units[0].models[14].steps[2].done.note,'Sprayed from above');
     assert.equal(await p.locator('[data-act=free]').count(),0);
-    await act('step','0');await snap('step-delete');await act('reviewDelete');
+    await act('step','0');await snap('step-delete');await act('reviewDelete',undefined,'#sheet ');
     assert.match(await p.innerText('dialog[open]'),/15 models/);await snap('delete-review');
     await act('close',undefined,'.foot ');await noModal();
     assert.equal((await get()).db.units[0].models[0].steps.length,3);
-    await act('step','0');await act('reviewDelete');await act('confirmDelete');await noModal();
+    await act('step','0');await act('reviewDelete',undefined,'#sheet ');await act('confirmDelete');await noModal();
     assert.deepEqual(await p.locator('.node').allTextContents(),['01','02']);
     assert.ok((await get()).db.units[0].models.every(m=>m.steps.length===2));
     await act('undo',undefined,'footer ');await p.waitForSelector('.step:nth-child(3)');
-    await act('step','1');await act('reviewDelete');await act('confirmDelete');await noModal();
+    await act('step','1');await act('reviewDelete',undefined,'#sheet ');await act('confirmDelete');await noModal();
     assert.ok((await get()).db.units[0].models.every(m=>m.steps.every(s=>s.done)));
     await act('step','0');await act('editLog');await snap('simple-edit');
     assert.equal(await p.locator('.partPicker[open]').count(),0);
@@ -498,6 +516,11 @@ async function run(){
     assert.ok(saved.units[0].models.every(m=>m.steps[0].pass==='Priming'));
     assert.equal((await fetch(url+draft.photo)).status,200);
     await p.reload();await p.waitForSelector('.thumb');
+    await act('tab','home');await p.waitForSelector('.journalGallery img');
+    assert.equal(await p.locator('.recentLogs .journalCard').count(),1);
+    await snap('journal-photo');await p.click('.latestLog');
+    await act('openRecipe');await p.waitForSelector('.step[open] .variantEntry');
+    assert.equal(new URL(p.url()).pathname,'/workbench');
     await act('step','0');await act('editLog');
     assert.equal(await p.inputValue(tool(0,'nozzleMm')),'0.35');
     await p.fill(tool(0,'psi'),'21');await p.selectOption(tool(1,'consistency'),'Thin');
@@ -643,6 +666,8 @@ async function run(){
     await act('tab','bench');await act('pass','Priming');
     await p.waitForSelector('img.thumb');
     assert.equal(await p.locator('[data-act=log],[data-act=addPot],[data-act=editModel]').count(),0);
+    await act('toggleSteps');
+    assert.equal(await p.locator('.timeline .step:not([open]),[data-act=renameStep]').count(),0);
     assert.match(await p.innerText('body'),/size 00/);
     await act('tab','units');assert.equal(await p.locator('[data-apply],[data-act=editUnit],[data-act=editRanks]').count(),0);
     assert.deepEqual(errors,[]);

@@ -1,7 +1,7 @@
 {
   "name": "Patient Hunter · Painting journal",
   "short_name": "Patient Hunter",
-  "start_url": "./index.html",
+  "start_url": "/",
   "scope": "./",
   "display": "standalone",
   "background_color": "#091726",

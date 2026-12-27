@@ -7,6 +7,46 @@ const L=require('../app/storage.js');
 const vm=require('node:vm');
 const rows=vm.runInNewContext(require('node:fs').readFileSync('app/paints.js','utf8')+';paintSource');
 const list=D.catalogue(Array.from(rows));
+t('Only consecutive steps on the same explicit component within one pass are connected',()=>{
+  const row=(part,pass='Basecoats')=>({part,pass,variants:[{part}]});
+  const rows=[row('Fur'),row('Fur'),row('Fur'),row('Armour'),row('Fur'),row('Fur','Washes'),
+    row('General'),row('General'),row('Fur'),row('Fur')];
+  rows.at(-1).variants.push({part:'Armour'});
+  const runs=D.stepRuns(rows);
+  assert.deepEqual(runs.map(r=>r.rows.length),[3,1,1,1,1,1,1,1]);
+  assert.deepEqual(runs.flatMap(r=>r.rows),rows);
+  assert.equal(runs[1].start,3);
+});
+t('Rename affects the same step across schemes and linked units without changing recorded sessions',()=>{
+  const db=dbWithRiders(3),u=D.active(db),[a,b]=u.models;
+  const step=a.steps.find(s=>s.part==='Fur');
+  D.changeFinish(a,'Fur','Grey');D.changeFinish(b,'Fur','White');
+  const log=D.finishLog(db,{ids:[a.id],keys:[step.id],part:'Fur',title:step.title,note:'Drybrush',uses:[{name:'White Scar'}],next:''});
+  const linked=D.unit('Test riders',2),other=D.unit('Separate',1);
+  db.units.push(linked,other);D.syncUnits(db);
+  other.models[0].steps.push(structuredClone(step));
+  const before=structuredClone(db);
+  assert.throws(()=>D.renameStep(db,step.id,'  '));
+  assert.throws(()=>D.renameStep(db,'missing','Title'));
+  D.renameStep(db,step.id,' Dry brush ');D.syncUnits(db);
+  const affected=D.titleTargets(db,step.id);
+  assert.equal(affected.length,5);
+  assert.ok(affected.every(s=>s.title==='Dry brush'));
+  assert.equal(D.editDraft(db,log.id).title,'Dry brush');
+  for(const s of D.titleTargets(before,step.id))s.title='Dry brush';
+  assert.deepEqual(db,before);
+});
+t('Journal lists a shared session once, newest first, and ignores skips and plans',()=>{
+  const db=dbWithRiders(3),u=D.active(db),ids=u.models.map(m=>m.id);
+  const [a,b,c]=u.models[0].steps;
+  const both=D.finishLog(db,{ids,keys:[a.id,b.id],part:'Clothes',title:'Base colours',note:'Shared',next:'',uses:[]});
+  for(const m of u.models)for(const s of m.steps)if(s.done)s.done.date='2025-01-01T00:00:00Z';
+  const last=D.finishLog(db,{ids:ids.slice(0,1),keys:[c.id],part:'Fur',title:'Grey',note:'Grey coat',next:'',uses:[]});
+  u.models[1].steps[2].done={...last,id:D.id(),skipped:true};
+  const result=D.recentLogs(db);
+  assert.deepEqual(result.map(x=>x.step.done.id),[last.id,both.id]);
+  assert.equal(result[1].models.size,3);assert.equal(result[1].steps.size,2);
+});
 t('Scheme and part edits preserve completed history and keep other assignments intact',()=>{
   const db=dbWithRiders(2),u=D.active(db),[a,b]=u.models;
   D.changeFinish(a,'Fur','Grey');D.changeFinish(b,'Fur','Red');
