@@ -14,14 +14,20 @@ const Desk = (() => {
   const modes=Object.keys(potLabels);
   const inUse=status=>['Open','Fresh','Half','Low'].includes(status);
   const afterUse=status=>status==='Sealed'?'Fresh':inUse(status)||['Dry','Empty','Expired'].includes(status)?status:'Open';
-  function colourFamily(hex){
-    if(!/^#[\da-f]{6}$/i.test(hex))return 'Unclassified';
+  function swatchValues(hex){
+    if(!/^#[\da-f]{6}$/i.test(hex))return null;
     const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
     const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
+    const h=d===0?0:((max===r?(g-b)/d:max===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360;
+    return {r,g,b,max,min,d,h};
+  }
+  function colourFamily(hex){
+    const values=swatchValues(hex);
+    if(!values)return 'Unclassified';
+    const {max,min,d,h}=values;
     if(max<0.1)return 'Black';
     if(min>0.88)return 'White';
     if(d<0.065||d/max<0.11)return 'Grey';
-    const h=((max===r?(g-b)/d:max===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360;
     if(h>=12&&h<53&&max<0.76)return 'Brown';
     if(h>=20&&h<60&&d/max<0.45)return 'Tan & cream';
     if(h<15||h>=345)return 'Red';
@@ -32,6 +38,24 @@ const Desk = (() => {
     if(h<255)return 'Blue';
     if(h<300)return 'Purple';
     return 'Pink';
+  }
+  const rackOrders={colour:'Colour wheel',light:'Light to dark',dark:'Dark to light',name:'Name A–Z',hex:'Hex code'};
+  function sortSwatches(names,palette,order){
+    const linear=v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4;
+    // Compute once per paint. Nearby hues form shade runs, with reds spanning 0°.
+    const rows=names.map(name=>{
+      const p=palette.get(name),row={name,title:p?.title||name,band:0,value:0};
+      if(order==='name')return row;
+      const rgb=swatchValues(p?.hex);
+      if(!rgb||p.range==='Tech Pro')return {...row,band:25};
+      if(order==='hex')return {...row,value:parseInt(p.hex.slice(1),16)};
+      const {r,g,b,h,d,max}=rgb;
+      const luminance=0.2126*linear(r)+0.7152*linear(g)+0.0722*linear(b);
+      if(order==='colour')row.band=d<0.065||d/max<0.11?24:Math.round(h/15)%24;
+      row.value=order==='light'?-luminance:luminance;
+      return row;
+    });
+    return rows.sort((a,b)=>a.band-b.band||a.value-b.value||a.title.localeCompare(b.title,'en')||a.name.localeCompare(b.name,'en')).map(row=>row.name);
   }
   function paintGroup(p){
     if(!p)return {maker:'Personal',type:'Personal',colour:'Unclassified'};
@@ -709,7 +733,7 @@ const Desk = (() => {
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
-          paintGroup,colourFamily,potLabels,inUse,afterUse,addPots,methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
+          paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,afterUse,addPots,methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

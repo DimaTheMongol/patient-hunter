@@ -20,6 +20,7 @@ const Navigation=(()=>{
       set('q',search);
       for(const k of rackKeys)set(k,rackFilters[k]);
       if(filter!=='All stock')set('stock',filter);
+      if(rackSort!=='colour')set('sort',rackSort);
       for(const type of closedGroups)q.append('closed',type);
     }
     return paths[key]+(q.toString()?'?'+q:'');
@@ -33,6 +34,7 @@ const Navigation=(()=>{
       for(const k of groupFields)if(text(k)&&groupOptions(k).includes(text(k)))facets[k]=text(k);
     }else if(key==='rack'){
       search=text('q');
+      rackSort=Object.hasOwn(C.rackOrders,text('sort'))?text('sort'):'colour';
       closedGroups=new Set(q.getAll('closed'));
       rackFilters={};
       for(const k of rackKeys)if(text(k))rackFilters[k]=text(k);

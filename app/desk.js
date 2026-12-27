@@ -467,17 +467,20 @@ function collectionResults(){
   }).join('');
   return count?sub(count+(count===1?' model':' models'))+'<div class="unitgrid">'+cards+'</div>':sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
 }
-let rackFilters={},closedGroups=new Set();
-const rackNames=()=>C.unique(db.pots.map(x=>x.name).concat(db.units.flatMap(u=>C.supplies(u.models)))).sort();
+let rackFilters={},closedGroups=new Set(),rackSort='colour';
+const rackNames=()=>C.unique(db.pots.map(x=>x.name).concat(db.units.flatMap(u=>C.supplies(u.models))));
 function rackPage(){
   const choices=rackNames().map(n=>C.paintGroup(palette.get(n)));
+  const {count,content}=rackList();
   const facet=(key,label)=>'<select data-rack="'+key+'" aria-label="'+label+'"><option value="">All '+label+'</option>'+
     opts(C.unique([...choices.map(x=>x[key]),rackFilters[key]].filter(Boolean)).sort(),rackFilters[key])+'</select>';
   return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','plain')+btn('addPot','Add paint','plus','secondary')}</div></div>
     <div class="rackTools">${btn('scan','Scan one','barcode','secondary','rack')+btn('scan','Bulk scan','camera','primary','bulk')}</div>
     <div class="rackSearchBar">${input('rackSearch',search,'Search paints and supplies…')}${btn('clearRack','Clear')}</div>
     <div class="rackFilters">${facet('colour','colours')+facet('maker','makers')+facet('type','types')}<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Restock','Ready','Check','Missing'],filter)}<optgroup label="Pot condition">${conditionOptions(filter,C.modes.filter(k=>k!=='Check'))}</optgroup></select></div>
-    <div id="potlist">${rackList()}</div>`
+    <div class="rackOrder"><small><span id="rackCount" aria-live="polite">${count}</span> · includes planned paints</small>
+      <label>Sort<select id="rackSort" aria-label="Sort within each paint type">${Object.entries(C.rackOrders).map(([value,label])=>`<option value="${value}" ${value===rackSort?'selected':''}>${label}</option>`).join('')}</select></label></div>
+    <div id="potlist">${content}</div>`
 }
 function rackTile(name){
   const p=palette.get(name),{state,pots,counts,restock,warnings}=C.stock(db,name);
@@ -511,8 +514,14 @@ function rackList(){
     types.get(type).push(name);
   }
   const sections=[...types].sort(([a],[b])=>a.localeCompare(b)).map(([type,items])=>
-    '<details '+(closedGroups.has(type)?'':'open')+' class="rackGroup" data-type="'+esc(type)+'"><summary>'+esc(type)+' · '+items.length+'</summary><div class="rackgrid">'+items.map(rackTile).join('')+'</div></details>').join('');
-  return '<p class="tip">'+names.length+' colours and supplies · includes planned paints</p>'+(sections||sub('No matching paints. Try clearing the filters.'));
+    '<details '+(closedGroups.has(type)?'':'open')+' class="rackGroup" data-type="'+esc(type)+'"><summary>'+esc(type)+' · '+items.length+'</summary><div class="rackgrid">'+C.sortSwatches(items,palette,rackSort).map(rackTile).join('')+'</div></details>').join('');
+  return {count:names.length+(names.length===1?' item':' items'),content:sections||sub('No matching paints. Try clearing the filters.')};
+}
+function refreshRack(){
+  const {count,content}=rackList();
+  $('#rackCount').textContent=count;
+  $('#potlist').innerHTML=content;
+  Navigation.sync();
 }
 function modelBy(id){return db.units.flatMap(u=>u.models).find(m=>m.id===id)}
 function openUnit(id,one){
@@ -1282,7 +1291,7 @@ document.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='name'&&$('#unitSuggestions'))Choices.suggest();
   if(el.id==='collectionQuery'){collectionQuery=el.value;$('#collectionResults').innerHTML=collectionResults();Navigation.sync()}
-  if(el.id==='rackSearch'){search=el.value;$('#potlist').innerHTML=rackList();Navigation.sync()}
+  if(el.id==='rackSearch'){search=el.value;refreshRack()}
   if(el.id==='paintQuery')matches();
   if(el.hasAttribute('data-setting')){
     const u=editing.uses[el.dataset.tool],key=el.dataset.setting;
@@ -1321,10 +1330,10 @@ document.addEventListener('change',async e=>{
     if(el.id==='photoInput')await photo(el.files[0]);
     if(el.id==='restore')await restore(el.files[0]);
     if(el.id==='csv'&&el.files[0])$('#paste').value=await el.files[0].text();
-    if(el.dataset.facet){facets[el.dataset.facet]=el.value;$('#collectionResults').innerHTML=collectionResults()}
-    if(el.id==='stockFilter'){filter=el.value;$('#potlist').innerHTML=rackList()}
-    if(el.dataset.rack){rackFilters[el.dataset.rack]=el.value;$('#potlist').innerHTML=rackList()}
-    if(el.dataset.facet||el.id==='stockFilter'||el.dataset.rack)Navigation.sync();
+    if(el.dataset.facet){facets[el.dataset.facet]=el.value;$('#collectionResults').innerHTML=collectionResults();Navigation.sync()}
+    if(el.id==='stockFilter'){filter=el.value;refreshRack()}
+    if(el.id==='rackSort'){rackSort=el.value;refreshRack()}
+    if(el.dataset.rack){rackFilters[el.dataset.rack]=el.value;refreshRack()}
     if(el.hasAttribute('data-pot')){const u=editing.uses[el.dataset.pot];u.pot=el.value;u.status='';u.manualStatus=false;u.auto=false;$('#uses').innerHTML=usesHTML();keep()}
     if(el.hasAttribute('data-condition')){const u=editing.uses[el.dataset.condition];u.status=el.value;u.manualStatus=true;u.auto=false;el.closest('.use').querySelector('.useAdvice').innerHTML=useWarning(u);keep()}
   }catch(err){error(err)}

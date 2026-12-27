@@ -81,6 +81,8 @@ Open a stage on the workbench. **Used** lists paints actually logged on the sele
 
 The rack groups paints by type. Combine colour family, maker, type and stock filters with a text search. Games Workshop includes Citadel and Warhammer. Colour families are estimates from the catalogue swatches. Paints without swatches appear under Unclassified. Tap a type heading to collapse it or **Clear** to reset the filters.
 
+Use **Sort** to order the tiles within every paint type. **Colour wheel** groups nearby hues, then runs from dark to light within each group. Neutrals follow the colours. You can also sort by lightness in either direction, displayed name or numeric hex code. Clear mediums and missing swatches come last in colour-based sorts. Clearing filters keeps your chosen order, which is included in the rack link.
+
 Each tile shows a swatch, pot count and stock summary. Tap a tile for the full product name, detailed warnings, individual levels and optional public labels such as “Desk” and “Spare”. Use **Add more** for extra pots with a shared starting condition. Older “Open” entries keep their unknown level. Each pot keeps separate check and use dates. When several pots are in use, choose one during logging to update its level.
 
 Use **Restock** to find colours running low or needing replacement. A usable spare keeps a colour off that list. **Dried out** still flags a possible recovery even when another pot is ready. Filter by **Empty** or **Dried out** to find individual problem pots across the rack.

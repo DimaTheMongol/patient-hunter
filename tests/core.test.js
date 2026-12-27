@@ -425,6 +425,21 @@ t('Rack filters group ranges across brands without confusing primer, wash and ai
   assert.equal(D.colourFamily('#ffffff'),'White');
   assert.equal(D.colourFamily('#2244aa'),'Blue');
 });
+t('Swatch order keeps reds together across zero hue, separates neutrals and puts missing samples last',()=>{
+  const palette=new Map(Object.entries({blue:'#0000FF',pinkRed:'#ff0004',deepRed:'#760200',white:'#ffffff',black:'#000000',green:'#00ff00',grey:'#808080'}).map(([name,hex])=>[name,{hex}]));
+  palette.set('clear',{hex:'#808080',range:'Tech Pro'});
+  const names=['absent',...palette.keys()];
+  const sorted=mode=>D.sortSwatches(names,palette,mode);
+  assert.deepEqual(sorted('colour'),['deepRed','pinkRed','green','blue','black','grey','white','absent','clear']);
+  assert.deepEqual(sorted('hex'),['black','blue','green','deepRed','grey','pinkRed','white','absent','clear']);
+  assert.deepEqual(sorted('dark').slice(0,-2),sorted('light').slice(0,-2).reverse());
+  assert.equal(sorted('light')[0],'white');
+  assert.equal(sorted('dark')[0],'black');
+  assert.equal(names[0],'absent');
+  assert.equal(sorted('name')[0],'absent');
+  const same=new Map([['A',{title:'Zinc',hex:'#010101'}],['B',{title:'Ash',hex:'#010101'}]]);
+  for(const order of Object.keys(D.rackOrders))assert.deepEqual(D.sortSwatches(['A','B'],same,order),['B','A']);
+});
 t('List comparison and physical pot condition',()=>{
   const db=D.fresh();
   const str='Name,Quantity\nKhorne Red,2\nAgrax Earthshade,1';

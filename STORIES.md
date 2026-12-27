@@ -70,6 +70,7 @@
 - I can see which colours need replacing and which dried pots might be recovered, even with a spare.
 - I can confirm or add a pot as I log a step, or record a borrowed paint.
 - I can browse by paint type and combine colour family, maker, type, stock and text filters.
+- I can sort each type by colour wheel, lightness, paint name or hex code and bookmark the result.
 - I can see stock warnings for logged and planned paints in each stage.
 - I can keep scanning new colours hands-free, add spares with a tap, undo additions and match unknown codes before leaving the batch.
 - I can scan a barcode with the camera, choose a photo or type the digits to identify a paint.

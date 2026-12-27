@@ -49,10 +49,26 @@ async function check(mobile){
       if(width===390||width===1330)console.log(width,sizes.columns,sizes.dimensions);
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
+    const tileNames=type=>p.locator('.rackGroup[data-type="'+type+'"] .potrow').evaluateAll(rows=>rows.map(r=>r.dataset.v));
+    assert.equal(await p.inputValue('#rackSort'),'colour');
+    const byColour=await tileNames('Base');
+    await p.selectOption('#rackSort','name');
+    const az=await tileNames('Base');
+    assert.notDeepEqual(az,byColour);
+    assert.deepEqual(az,byColour.slice().sort((a,b)=>a.localeCompare(b,'en')));
     await p.click('.rackGroup[data-type=Base] summary');
     await p.waitForURL(/closed=Base/);
+    await p.selectOption('#rackSort','hex');
+    const hexByName=new Map(list.map(p=>[p.name,parseInt(p.hex.slice(1),16)]));
+    for(const type of ['Base','Contrast','Primer','Tone Pro']){
+      const values=(await tileNames(type)).map(n=>hexByName.get(n));
+      assert.equal(values.length,18);
+      assert.deepEqual(values,values.slice().sort((a,b)=>a-b));
+    }
+    assert.equal(new URL(p.url()).searchParams.get('sort'),'hex');
     await p.evaluate(()=>window.scrollTo(0,350));
     await p.reload();await p.waitForSelector('.rackGroup[data-type=Base]:not([open])');
+    assert.equal(await p.inputValue('#rackSort'),'hex');
     await p.waitForFunction(()=>window.scrollY>=340);
     // Click the visible navigation without Playwright first scrolling the header into view.
     for(const key of ['units','rack']){
@@ -64,6 +80,10 @@ async function check(mobile){
     }
     assert.ok(await p.evaluate(()=>window.scrollY>=340));
     await p.click('[data-act=clearRack]');
+    assert.equal(await p.inputValue('#rackSort'),'hex');
+    await p.selectOption('#rackSort','colour');
+    assert.deepEqual(await tileNames('Base'),byColour);
+    assert.equal(new URL(p.url()).searchParams.has('sort'),false);
     await p.fill('#rackSearch','red');await p.selectOption('[data-rack=maker]','Games Workshop');
     const rack=p.url();
     await p.reload();assert.equal(await p.inputValue('#rackSearch'),'red');
