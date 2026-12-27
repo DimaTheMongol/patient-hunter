@@ -115,7 +115,7 @@ export class Journal extends DurableObject {
     if(payload.rev!==row.rev)return fail('Another device saved a change. Reload to see it before editing again.',409);
     const rev=row.rev+1;
     if(p==='/api/draft'){
-      if(payload.draft!==null && !Library.validDraft(payload.draft,JSON.parse(row.data)))return fail('Invalid draft.');
+      if(payload.draft!==null && !Library.validDraft(payload.draft,JSON.parse(row.data),Desk))return fail('Invalid draft.');
       if(payload.draft?.photo&&!this.first('SELECT hash FROM photos WHERE hash=?',payload.draft.photo.slice(11)))return fail('Attach the draft photo again.');
       this.sql.exec('UPDATE current SET rev=?, draft=? WHERE id=1',rev,payload.draft?JSON.stringify(payload.draft):null);
       return reply({rev});
@@ -132,7 +132,7 @@ export class Journal extends DurableObject {
     }
     db.rev=rev;
     const draft=payload.clear?null:row.draft;
-    if(draft&&!Library.validDraft(JSON.parse(draft),db))return fail('Finish or discard the draft first.',409);
+    if(draft&&!Library.validDraft(JSON.parse(draft),db,Desk))return fail('Finish or discard the draft first.',409);
     this.ctx.storage.transactionSync(()=>{
       this.sql.exec('INSERT INTO snapshots VALUES (?,?,?)',row.rev,new Date().toISOString(),row.data);
       this.sql.exec('DELETE FROM snapshots WHERE rev IN (SELECT rev FROM snapshots ORDER BY rev DESC LIMIT -1 OFFSET 20)');

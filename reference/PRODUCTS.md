@@ -17,3 +17,13 @@ The [product index](../app/products.js) contains product identifiers and short l
 Retain separate names for products with the same colour in different ranges. Some paint codes have no swatch in the original 481-colour list. The plain grey marker is a fallback. Check the physical label and save corrections. Retain existing identifiers when adding a replacement packaging code. Run the barcode integrity tests before a release.
 
 The [ZXing JavaScript library](https://github.com/zxing-js/library) is pinned in the lockfile. The browser loads the retail decoder on demand from the journal domain. Package builds include the Apache and MIT notices. Supported inputs are EAN-13, EAN-8 and UPC-A. No live retailer queries, OCR or paid recognition calls are used.
+
+## Paint catalogue
+
+The build uses [Miniature Painter Pro](https://github.com/Arcturus5404/miniature-paints/tree/3dbce76eb67dc99f17b1970ceb386f8a2c816cb9/paints) under the [MIT licence](PAINT-LICENSE.txt). The original Citadel identifiers stay unchanged. The additional snapshots are [Vallejo](Vallejo.md), [AK](AK.md), [AK Real Colors](AKRC.md) and [AMMO by MIG](Mig.md). The build combines duplicate range entries with the same brand and code, preserving the first swatch when values differ, including Vallejo Viking Grey 72.483. A name shared by different codes stays separate.
+
+The [Vallejo primer chart](https://www.sunwardhobbies.ca/vallejo-primers-paint-chart/) lists size-specific codes. The search recognises the 73 and 74 prefixes alongside 70 for Surface Primer 600 through 613. They share one colour entry. Track each physical bottle as a separate pot.
+
+The [supplemental pigment table](pigments.txt) adds 29 [Vallejo](https://acrylicosvallejo.com/wp-content/uploads/2025/10/Catalogo_2026-R02.pdf#page=132), 22 [AK](https://ak-interactive.com/product-category/paints/paints-pigments/) and 30 [AMMO by MIG](https://www.migjimenez.com/img/cms/PDF/A.MIG-8305-2024.pdf#page=35) entries. It records the source of each illustrative hex value. Railwaymates colour references cover 64 entries across [Vallejo](https://www.railwaymates.com/colors/vallejo-pigments--830), [AK](https://www.railwaymates.com/colors/ak-interactive--677) and [AMMO](https://www.railwaymates.com/colors/ammo-by-mig-jimenez--682). The other 17 use estimates based on the product descriptions and chart colours and are marked “est.” or “Estimated” in the journal. All colours are approximate and can vary with application, substrate and lighting.
+
+Run `node tools/package.js` to regenerate the client catalogue from these files. The result includes 481 Citadel, 1,377 Vallejo, 1,246 AK and 465 AMMO by MIG products. Reference products do not add stock or imply a known retail barcode.

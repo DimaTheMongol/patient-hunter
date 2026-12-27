@@ -5,12 +5,14 @@ const Library=(()=>{
   const strings=a=>Array.isArray(a)&&a.every(string);
   const media=s=>string(s)&&/^\/api\/photo\/[a-f0-9]{64}$/.test(s);
   const check=ok=>{if(!ok)throw Error('Invalid journal backup. No changes made.')};
-  function validDraft(d,db){
+  const validMethod=(a,core)=>a&&string(a.name)&&(!a.method||core.methods.includes(a.method))&&
+    (a.brushSize===undefined||string(a.brushSize)&&a.brushSize.length<=24&&a.method==='Paintbrush');
+  function validDraft(d,db,core=Desk){
     if(!d||!Array.isArray(d.ids)||!d.ids.length||!d.ids.every(id)||!strings(d.keys)||!strings(d.removed))return false;
     const unit=db.units.find(u=>u.id===d.unit);
     return !!unit && d.ids.every(i=>unit.models.some(m=>m.id===i)) &&
       [d.title,d.pass,d.part,d.note,d.next].every(string) && (!d.photo||media(d.photo)) &&
-      Array.isArray(d.uses)&&d.uses.every(p=>p && string(p.name)&&string(p.pot));
+      Array.isArray(d.uses)&&d.uses.every(p=>validMethod(p,core)&&string(p.pot));
   }
   function validate(db,core=Desk,archive=false){
     const group=g=>['game','faction','army','tribe'].every(k=>g[k]==null||string(g[k]))&&strings(g.tags||[]);
@@ -27,6 +29,10 @@ const Library=(()=>{
     for(const u of db.units){
       register(u.id);
       if(u.barcode)check(core.barcode(u.barcode)===u.barcode);
+      if(u.formation!==undefined){
+        const f=u.formation;
+        check(f&&core.bases.includes(f.base)&&core.thresholds.includes(f.goal)&&Number.isInteger(f.wide)&&f.wide>=1&&f.wide<=50);
+      }
       check(string(u.name)&&u.type==='blank'&&group(u)&&Array.isArray(u.models)&&u.models.length);
       for(const m of u.models){
         register(m.id);
@@ -35,6 +41,7 @@ const Library=(()=>{
         for(const s of m.steps){
           check([s.title,s.part,s.detail].every(string)&&id(s.id)&&strings(s.paints)&&core.passes.includes(s.pass));
           if(s.done)check(id(s.done.id)&&[s.done.note,s.done.date,s.done.next].every(string)&&strings(s.done.paints)&&
+            (s.done.applications===undefined||Array.isArray(s.done.applications)&&s.done.applications.every(a=>validMethod(a,core)&&a.method&&s.done.paints.includes(a.name)))&&
             (!s.done.applied||strings(s.done.applied))&&(s.done.photo===''||
              (s.done.photo===s.done.id&&Object.hasOwn(db.photos,s.done.id))));
         }

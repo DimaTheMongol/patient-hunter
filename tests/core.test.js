@@ -47,8 +47,8 @@ function log(db,s,uses=[]) {
   return D.finishLog(db,{ids:D.eligible(db,s.id).map(m=>m.id),step:s.id,note:'Done',photo:'',next:'',uses});
 }
 t('Distinct products, matching, and future actions',()=>{
-  assert.equal(rows.length,481);
-  assert.equal(new Set(list.map(p=>p.name)).size,481);
+  assert.equal(list.filter(p=>p.brand==='Citadel').length,481);
+  assert.equal(new Set(list.map(p=>p.name)).size,rows.length);
   assert.equal(list.find(p=>p.name==='Khorne Red').range,'Base');
   assert.deepEqual(D.detect('Used Corn Red. Next Agrax Earthshade',list).names,['Khorne Red']);
   assert.deepEqual(D.detect('Agrax Earth shade. Pot is low. Next use Khorne Red',list).names,['Agrax Earthshade']);
@@ -126,5 +126,58 @@ t('Different paints from the same session stay attached to their respective comp
   for(const row of D.planned(D.group(saved)).filter(r=>r.done)){
     assert.deepEqual(row.done.applied,row.paints);
     assert.equal(row.done.paints.length,2);
+  }
+});
+t('Brand and category filters keep primers, pigments and like-named paints distinct',()=>{
+  const search=(q,brand,category)=>D.searchPaints(list,q,brand,category);
+  assert.equal(list.length,3569);
+  assert.equal(search('','','Primers').length,53);
+  assert.equal(search('','','Pigments').length,81);
+  assert.equal(list.filter(p=>p.source==='Estimate').length,17);
+  const black='Vallejo 70.602 · Black';
+  for(const code of ['70.602','73602','Vallejo 74.602','Vallejo black primer']){
+    assert.equal(search(code,'Vallejo','Primers')[0]?.name,black);
+    assert.deepEqual(D.detect('Used '+code+'. Next AK11242',list).names,[black]);
+  }
+  assert.equal(search('AK 11242','AK','Primers')[0].name,'AK11242 · Black Primer');
+  assert.equal(search('AMIG3002','AMMO by MIG','Pigments')[0].name,'A.MIG-3002 · Light Dust');
+  assert.equal(search('AK042','Vallejo').length,0);
+  assert.deepEqual(D.detect('A.MIG-3002, AK 042, 74.602 and 70.602',list).names,
+    ['A.MIG-3002 · Light Dust','AK042 · European Earth',black]);
+  assert.deepEqual(D.preview('74602,2\nVallejo 70.602,1\nAK 042,1',list,D.fresh()),[
+    {name:black,count:3,existing:0,add:3},{name:'AK042 · European Earth',count:1,existing:0,add:1}
+  ]);
+});
+t('Applications remain attached to the right paint in a backup, without adding stock',()=>{
+  const db=dbWithRiders(1),m=D.current(db);
+  log(db,D.next(m),[{name:'Vallejo 70.602 · Black',method:'Airbrush'},
+    {name:'Khorne Red',method:'Paintbrush',brushSize:' 00 '},{name:'Water'}]);
+  const restored=L.validate(structuredClone(db)),apps=D.current(restored).steps[0].done.applications;
+  assert.deepEqual(apps,[{name:'Vallejo 70.602 · Black',method:'Airbrush'},
+    {name:'Khorne Red',method:'Paintbrush',brushSize:'00'}]);
+  assert.equal(restored.pots.length,0);
+  apps[1].method='Sponge';assert.throws(()=>L.validate(restored));
+  apps[1].method='Invalid';delete apps[1].brushSize;assert.throws(()=>L.validate(restored));
+});
+t('Formation progress uses existing model IDs, unit goals and model-weighted totals',()=>{
+  const db=dbWithRiders(20),u=D.active(db),singlet=D.unit('Commander',1,{game:'40K'});
+  db.units.push(singlet);
+  assert.equal(D.layout(singlet).base,'32 mm round');
+  assert.deepEqual(D.layout(u),{base:'25 mm square',wide:5,goal:'Painted'});
+  const ranks=D.ranks(u);
+  assert.deepEqual(ranks.map(r=>r.length),[5,5,5,5]);
+  for(const m of ranks[0])m.stage='Painted';
+  for(const m of ranks[1])m.stage='Based';
+  singlet.models[0].stage='Game-ready';
+  const pairs=u.models.map(m=>[u,m]);
+  assert.deepEqual(D.totals(pairs),{done:10,all:20,percent:50});
+  assert.deepEqual(D.totals([...pairs,[singlet,singlet.models[0]]]),{done:11,all:21,percent:52});
+  u.formation={wide:7,base:'25×50 mm rectangle',goal:'Based'};
+  assert.deepEqual(D.ranks(u).map(r=>r.length),[7,7,6]);
+  assert.deepEqual(D.totals(pairs),{done:5,all:20,percent:25});
+  assert.deepEqual(D.ranks(u).flat(),u.models);
+  L.validate(db);
+  for(const invalid of [{wide:0},{wide:1.5},{wide:51},{goal:'anything'},{base:'invalid'}]){
+    const bad=structuredClone(db);Object.assign(bad.units[0].formation,invalid);assert.throws(()=>L.validate(bad));
   }
 });

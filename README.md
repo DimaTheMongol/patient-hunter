@@ -7,13 +7,25 @@ One shared painting journal lives on Cloudflare. Everyone can read saved models,
 ## First session
 
 1. Open **Sign in** and paste your private owner code. Do this once in each browser. The cookie lasts up to 180 days unless you sign out, clear browser data or rotate the code. Anyone with the code can edit. Store it in a password manager and keep it out of screenshots, notes and issues.
-2. Choose **New unit → Scan box barcode** or type a few letters in **Unit name** and tap a suggestion. Check the count, which defaults to one. Picking an army fills in game and faction. Choose a tribe, clan or sept if applicable. Tap tags to add or remove them, or use **All tags**. Each model inherits unit details. Use the pencil in **Collection** for individual overrides. Filter or search by name, game, notes, stage or #tag.
+2. Choose **New unit → Scan box barcode** or type a few letters in **Unit name** and tap a suggestion. Check the count, which defaults to one. Picking an army fills in game and faction. Choose a tribe, clan or sept if applicable. Tap tags to add or remove them, or use **All tags**. Each model inherits unit details. Use the pencil in **Collection → Model list** for individual overrides. Filter or search by name, game, notes, stage or #tag.
 3. Select the models you are working on. In **Priming**, choose **Log step**. Enter paints, method, coverage and a photo. Check the suggested supplies and leave a reminder. Choose **Save & next** to publish the entry.
 4. Switch freely between priming, basecoats, washes, highlights, varnish and basing. Use **Add steps** for planned work, **Log together** for multiple parts or **Separate note** for unplanned work. A character can have extra instructions alongside common steps. **History** shows the most recent work first.
 5. To pause, wait for **Private draft saved**. Choose **Resume draft** to continue on either device. Finish or discard this draft before switching models. Open idle pages check for changes every 30 seconds and on return. If two devices make changes at once, the older save is blocked. Copy unsaved text before reloading.
 6. Choose **Paint rack → Check a list** to paste or import paint names and quantities. Only the missing quantities are proposed. Confirm physical condition while logging a step using **Add my pot** or an existing pot. **Log only / borrowed** leaves stock unchanged.
 
 The header colour control switches between Sa’cea, Hologram and Night watch. This preference stays in the browser. Journal changes need a connection.
+
+## Track an army
+
+Open **Collection → Formations**. Filter by faction, army, tribe, game or tag. Each numbered base represents an existing model. The first rank is at the top. Use the unit pencil or **New unit → Formation & base size** to choose a square, rectangular, round or oval base, the models per rank and the completion milestone. A formation starts five wide. The default is 32 mm round for 40K and Age of Sigmar and 25 mm square otherwise. These are editable display defaults. Check your actual bases.
+
+Tap individual bases or rank labels, then open **Workbench** for those models or choose a milestone and apply it to the selection. Set the first two ranks of a 20-model unit five wide to **Painted** to see 10 / 20 and 50%. The default threshold is **Painted** or later. You can raise it to **Based**, **Game-ready** or **Showcase-ready**. Each matching model contributes once to the totals, even when units have different goals. Dimmed bases stay in their original positions and are excluded from the filtered totals and rank selection.
+
+## Choose colours and tools
+
+**Paint rack → Add paint** and **Log step → Add paint** search 3,569 reference products by brand, name, product number and hex value. Filter for primers or pigments. A product code in a note can also add the corresponding paint. Try `74.602` for Vallejo Black Surface Primer, `AK042` for European Earth or `A.MIG-3002` for Light Dust. Verify the suggested product, especially when two paints have similar names. A barcode can be linked after checking the label on the first scan.
+
+Choose **Airbrush** or **Paintbrush** on each paint in the step. Tap a selected tool again to clear it. Brush sizes accept text such as `00` or `3/0`. **More** includes spray can, sponge and other. Tool choices follow the paint through drafts, history and exports. **Component schemes** identify a variation for a specific part, such as grey fur. Use **Varnish** for the protective coat and its sheen.
 
 ## Save a clan or other choice
 
@@ -46,7 +58,7 @@ Choose **Report an issue**. Select a bug or suggestion, check the area and enter
 
 ## Development
 
-Use Node.js 22 or later. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 19 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
+Use Node.js 22 or later. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 20 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
 
 Run this fixture locally with Wrangler 4, Playwright, WebKit and Chrome. The example code below works only in the isolated local test instance. Never use it as a production credential.
 
@@ -64,4 +76,4 @@ Pushing code does not deploy it. After testing, check `npx wrangler@4 deploy --c
 
 ## Credits
 
-[Miniature Painter Pro’s Citadel list](https://github.com/Arcturus5404/miniature-paints/blob/main/paints/Citadel_Colour.md) supplies 481 entries including variants and discontinued paints under the [MIT licence](reference/PAINT-LICENSE.txt). Swatches are approximate. [Oxanium](https://fontsource.org/fonts/oxanium) is distributed under the [SIL Open Font License](app/Oxanium-OFL.txt).
+[Miniature Painter Pro](https://github.com/Arcturus5404/miniature-paints) supplies 3,488 distinct entries across four brands under the [MIT licence](reference/PAINT-LICENSE.txt). The [source notes](reference/PRODUCTS.md) cover 81 additional pigments and swatch accuracy. [Oxanium](https://fontsource.org/fonts/oxanium) is distributed under the [SIL Open Font License](app/Oxanium-OFL.txt).

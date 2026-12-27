@@ -110,9 +110,9 @@ const Scanner=(()=>{
     const query=$s('#identify');
     query.oninput=()=>{
       const q=query.value.trim();
-      const all=Ranges.unique([...listPaints().map(c=>c.name),...Object.values(Products.paints)]);
-      choices=all.filter(n=>Ranges.match(n,q)).slice(0,12);
-      if(q&&!all.some(n=>Ranges.key(n)===Ranges.key(q)))choices.push(q);
+      const extras=Object.values(Products.paints).filter(name=>!palette.has(name)).map(name=>({name}));
+      choices=Ranges.unique(C.searchPaints(listPaints().concat(extras),q).map(p=>p.name)).slice(0,12);
+      if(q&&!choices.some(n=>Ranges.key(n)===Ranges.key(q)))choices.push(q);
       $s('#identifyList').innerHTML=choices.map((n,i)=>button('paint'+i,swatch(n)+icon('next'),'pickOption')).join('');
     };
     query.oninput();query.focus();

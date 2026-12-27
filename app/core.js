@@ -13,6 +13,21 @@ const Desk = (() => {
   const passes=['Priming','Basecoats','Washes','Highlights','Varnish','Basing'];
   const pass=s=>passes.includes(s.pass)?s.pass:'Basecoats';
   const stages=['On sprue','Assembled','Unpainted','Primed','Painting','Painted','Based','Game-ready','Showcase-ready'];
+  const thresholds=stages.slice(stages.indexOf('Painted'));
+  const methods=['Airbrush','Paintbrush','Spray can','Sponge','Other'];
+  const sizes={Square:['20','25','30','40','50','60'],Rectangle:['25×50','30×60','40×60','50×75','50×100','60×100','100×150'],
+    Round:['25','28','28.5','32','40','50','60','80','100','130','160'],Oval:['35×60','42×75','52×90','70×105','92×120','105×170']};
+  const bases=Object.entries(sizes).flatMap(([shape,list])=>list.map(s=>s+' mm '+shape.toLowerCase()));
+  const layout=u=>u.formation||{base:u.game==='40K'||u.game==='Age of Sigmar'?'32 mm round':'25 mm square',wide:5,goal:'Painted'};
+  const complete=(u,m)=>stages.indexOf(m.stage)>=stages.indexOf(layout(u).goal);
+  function ranks(u){
+    const width=layout(u).wide;
+    return Array.from({length:Math.ceil(u.models.length/width)},(_,i)=>u.models.slice(i*width,(i+1)*width));
+  }
+  function totals(pairs){
+    const done=pairs.filter(([u,m])=>complete(u,m)).length,all=pairs.length;
+    return {all,done,percent:all?Math.round(done*100/all):0};
+  }
   function tags(value) {
     const seen=new Set();
     return String(value).split(/[,;\n]/).map(tag=>tag.trim().replace(/^#+/,'').replace(/\s+/g,' '))
@@ -103,6 +118,9 @@ const Desk = (() => {
     if(keys.length&&(targets.some(t=>!t.length)||keys.some(k=>!targets.some(t=>t.some(s=>s.id===k)))))
       throw Error('The chosen steps have changed. Reopen the pass.');
     const event={id:id(),action:d.title||'',parts:d.part||'',date:now(),note:d.note,photo:'',paints:d.uses.map(p=>p.name),next:d.next};
+    const applications=d.uses.filter(u=>u.method).map(u=>({name:u.name,method:u.method,
+      ...(u.method==='Paintbrush'&&u.brushSize?.trim()?{brushSize:u.brushSize.trim()}:{})}));
+    if(applications.length)event.applications=applications;
     if(d.photo) {
       db.photos[event.id]=d.photo;
       event.photo=event.id;
@@ -141,41 +159,99 @@ const Desk = (() => {
     }
     return event;
   }
-  // Match distinct products, prefer the familiar range when a name is shared.
+  // Existing Citadel records retain their original keys. Other products have a brand and code.
+  const lookup=s=>normal(s).replace(/\b(7[0-9]) (\d{3})\b/g,'$1$2')
+    .replace(/\b(?:a ?mig|mig) ?(\d{4})\b/g,'amig$1')
+    .replace(/\b(ak|rc|ionic) (\d+)\b/g,'$1$2').replace(/\bgray\b/g,'grey')
+    .replace(/\bcorn red\b/g,'khorne red').replace(/\bagrax earth shade\b/g,'agrax earthshade');
   function catalogue(rows) {
     const rank=['Base','Layer','Shade','Contrast','Technical','Dry','Spray','Air'];
     const score=s=>rank.includes(s)?rank.indexOf(s):99;
     const used=new Set();
-    return rows.slice().sort((a,b)=>score(a[1])-score(b[1])).map(([n,range,hex])=>{
-      const name=used.has(n)?n+' ('+range+')':n; used.add(n);
-      return {name,range,hex};
-    }).sort((a,b)=>a.name.localeCompare(b.name));
+    return rows.slice().sort((a,b)=>score(a[1])-score(b[1])).map(([title,range,hex,brand='Citadel',code='',source='Miniature Painter Pro'])=>{
+      const name=code?((brand==='Vallejo'?'Vallejo ':brand==='AMMO by MIG'&&code.startsWith('IONIC')?'MIG ':'')+code+' · '+title):
+        used.has(title)?title+' ('+range+')':title;
+      if(used.has(name))throw Error('Duplicate product '+name);
+      used.add(name);
+      const category=/primer/i.test(range)?'Primers':range==='Pigments'?'Pigments':/wash|shade/i.test(range)?'Washes':'Paints';
+      const codes=code?[lookup(code)]:[];
+      if(brand==='Vallejo'&&range==='Surface Primer'&&/^70\.6(?:0\d|1[0-3])$/.test(code)){
+        codes.push('73'+code.slice(-3),'74'+code.slice(-3));
+      }
+      const product={name,title,range,brand,hex,code,source,category,codes};
+      product.search=lookup([name,range,brand,category,hex,...codes,brand==='AK'?'Interactive':''].join(' '));
+      return product;
+    }).sort((a,b)=>a.title.localeCompare(b.title)||a.name.localeCompare(b.name));
   }
-  const alias=s=>normal(s).replace(/\bcorn red\b/g,'khorne red').replace(/\bagrax earth shade\b/g,'agrax earthshade');
-  function detect(note,list) {
-    const [done,...plan]=note.split(/\b(?:next|tomorrow|plan to|later|will use)\b/i);
-    let words=' '+alias(done)+' ';
-    const names=[];
-    for (const v of [...list].sort((a,b)=>b.name.length-a.name.length)) {
-      const token=' '+normal(v.name)+' ';
-      if(token.trim() && words.includes(token)) {
-        names.push(v.name);
-        words=words.replaceAll(token,' ');
+  function searchPaints(list,q,brand='',category=''){
+    const search=lookup(q),tokens=search.split(' ').filter(Boolean);
+    const ranked=[];
+    for(const p of list){
+      if(brand&&p.brand!==brand||category&&p.category!==category)continue;
+      const ref=p.search||lookup(p.name);
+      if(!tokens.every(t=>ref.includes(t)))continue;
+      const score=!search?0:p.codes?.includes(search)?-4:lookup(p.name)===search?-3:
+        lookup(p.title||p.name)===search?-2:lookup(p.title||p.name).startsWith(search)?-1:0;
+      ranked.push({score,p});
+    }
+    return ranked.sort((a,b)=>a.score-b.score).map(x=>x.p);
+  }
+  const indexes=new WeakMap();
+  function paintIndex(list){
+    if(indexes.has(list))return indexes.get(list);
+    const terms=new Map();
+    function put(term,p){
+      const word=lookup(term);
+      if(!word)return;
+      if(!terms.has(word))terms.set(word,p);
+      else if(terms.get(word)!==p)terms.set(word,null);
+    }
+    for(const p of list){
+      put(p.name,p);
+      if(!p.code)continue;
+      const brand=p.brand==='AMMO by MIG'?'MIG':p.brand;
+      for(const code of p.codes)put(code,p);
+      put(brand+' '+p.title,p);
+      for(const range of p.range.split(' / '))put(brand+' '+range+' '+p.title,p);
+      const type=p.category==='Primers'?'primer':p.category==='Pigments'?'pigment':'';
+      if(type){
+        put(brand+' '+p.title+' '+type,p);put(brand+' '+type+' '+p.title,p);
+        if(type==='primer')put(brand+' '+p.title+' surface primer',p);
       }
     }
-    return {names,next:plan.join(' ').replace(/^[ ,.:]+/,'').trim(),low:/\b(?:nearly empty|running low|almost empty|pot is low)\b/i.test(done)};
+    const first=new Map();
+    for(const [term,p] of terms){
+      if(!p)continue;
+      const words=term.split(' ');
+      if(!first.has(words[0]))first.set(words[0],[]);
+      first.get(words[0]).push([words,p]);
+    }
+    for(const matches of first.values())matches.sort((a,b)=>b[0].length-a[0].length);
+    const index={terms,first};indexes.set(list,index);return index;
+  }
+  function detect(note,list) {
+    const [done,...plan]=note.split(/\b(?:next|tomorrow|plan to|later|will use)\b/i);
+    const words=lookup(done).split(' '),{first}=paintIndex(list);
+    const names=new Set();
+    for(let i=0;i<words.length;i++){
+      for(const [match,p] of first.get(words[i])||[]){
+        if(!match.every((w,j)=>w===words[i+j]))continue;
+        names.add(p.name);i+=match.length-1;break;
+      }
+    }
+    return {names:[...names],next:plan.join(' ').replace(/^[ ,.:]+/,'').trim(),low:/\b(?:nearly empty|running low|almost empty|pot is low)\b/i.test(done)};
   }
   function preview(text,list,db) {
     const counts=new Map();
     for(const raw of text.split(/\r?\n/)) {
       let s=raw.trim().replaceAll('"','');
       if(!s || /^(paint|name)[,;\t]/i.test(s))continue;
-      const prefix=s.match(/^(\d+)\s*(?:x\s*|[,;\t]\s*|\s+)(.+)$/i);
+      const prefix=s.match(/^((?!7\d{4}\b)\d+)\s*(?:x\s*|[,;\t]\s*|\s+)(.+)$/i);
       const suffix=s.match(/^(.+?)(?:\s*[,;\t]\s*|\s+x\s*)(\d+)$/i);
       const count=Number(prefix?.[1]||suffix?.[2]||1);
       s=(prefix?.[2]||suffix?.[1]||s).trim();
       if(!s || count>100 || count<1 || s.length>100) throw Error('Use a paint name and a count from 1 to 100 per line.');
-      const product=list.find(p=>normal(p.name)===alias(s));
+      const product=paintIndex(list).terms.get(lookup(s))||list.find(p=>p.codes?.some(c=>lookup(s)===lookup(p.brand+' '+c)));
       const name=product?.name||s;
       counts.set(name,(counts.get(name)||0)+count);
     }
@@ -188,6 +264,7 @@ const Desk = (() => {
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
-          changeFinish,insert,stock,supplies,finishLog,catalogue,detect,preview,fresh,tags,groupsOf,matchModel};
+          methods,bases,thresholds,layout,complete,ranks,totals,
+          changeFinish,insert,stock,supplies,finishLog,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

@@ -6,6 +6,10 @@ let db, tab='bench', undo, draft=null, progress=false, search='', filter='', pen
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const day=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const paths={
+  formation:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  airbrush:'M2 10h15l3 2-3 2H2m4-4L4 4h7l-2 6m2 4 2 6h3l-1-6m5-6 2-1m-1 5h2m-3 4 2 1',
+  spraycan:'M8 8h9l1 3v10H7V11l1-3Zm2-1V4h5v3M7 12h11M3 5H1m3-2L2 2m2 5L2 8',
+  sponge:'M3 8Q3 4 7 4h10q4 0 4 4v8q0 4-4 4H7q-4 0-4-4Zm5 1h1m5 5h1m0-5h1m-8 6h1',
   barcode:'M3 8V3H8M16 3h5v5M21 16v5h-5M8 21H3v-5M6 7v10M9 7v10M13 7v10M15 7v10M18 7v10',
   brush:'M14 8 20 2l2 2-6 7-5 5-4-4 7-4ZM7 14c-5 0-2 5-5 7 6 1 9-1 8-5',
   wash:'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13ZM9 14c-.5 2 .5 4 2 4',
@@ -42,7 +46,17 @@ const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
 const dot=(name,large=false)=>`<i class="daub ${large?'big':''}" style="--paint:${palette.get(name)?.hex||'#a29d8c'}"></i>`;
-const swatch=name=>`<span class="colour">${dot(name)}${esc(name)}</span>`;
+const methodIcon=m=>({'Airbrush':'airbrush','Paintbrush':'brush','Spray can':'spraycan','Sponge':'sponge','Other':'more'})[m];
+const swatch=name=>{
+  const p=palette.get(name);
+  const kind=p?.category==='Primers'&&!/primer/i.test(name)?' · Primer':p?.category==='Pigments'?' · Pigment':'';
+  return '<span class="colour" title="'+esc([p?.range,p?.hex,p?.source==='Estimate'?'Estimated':''].filter(Boolean).join(' · '))+'">'+dot(name)+esc(name+kind)+(p?.source==='Estimate'?' <small>est.</small>':'')+'</span>';
+};
+function usedSwatch(name,event){
+  const a=event?.applications?.find(x=>x.name===name);
+  if(!a)return swatch(name);
+  return '<span class="usedPaint">'+swatch(name)+'<small>'+icon(methodIcon(a.method),16)+esc(a.method)+(a.brushSize?' · size '+esc(a.brushSize):'')+'</small></span>';
+}
 const labelOf=u=>u.army||u.faction||u.tribe||'Collection';
 const header=$('#header');
 const navs=[['bench','Workbench','dial'],['units','Collection','layers'],['rack','Paint rack','pots']];
@@ -71,7 +85,14 @@ function close(){
 }
 
 const unit=()=>C.active(db), models=()=>C.group(db), lead=()=>C.current(db);
-const listPaints=()=>catalogue.concat(C.unique(db.pots.map(p=>p.name)).filter(n=>!palette.has(n)).map(name=>({name,range:'Personal'})));
+let paintDB,paintList;
+function listPaints(){
+  if(paintDB!==db){
+    paintDB=db;
+    paintList=catalogue.concat(C.unique(db.pots.map(p=>p.name)).filter(n=>!palette.has(n)).map(name=>({name,range:'Personal',brand:'Personal'})));
+  }
+  return paintList;
+}
 function summary(){
   const g=models();
   return g.length===1?g[0].name:g.length===unit().models.length?'All '+g.length+' models':g.length+' of '+unit().models.length+' models';
@@ -275,11 +296,11 @@ function bench(){
   </div>
   <aside>
   ${g.length===1&&m.notes?`<section class="paper"><h2>${esc(m.name)}</h2>${sub(m.notes)}</section>`:''}
-  <section class="paper"><div class="sectionhead"><h2>${icon("layers",19)}Finishes</h2>${btn('finishes','Add finish','plus')}</div>
+  <section class="paper"><div class="sectionhead"><h2>${icon("layers",19)}Component schemes</h2>${btn('finishes','Add','plus')}</div>
     ${Object.entries(m.choices).map(([part,finish])=>{
       const mixed=g.some(z=>z.choices[part]!==finish);
       return `<button class="finish" data-act="finish" data-v="${esc(part)}" ${editor?'':'disabled'}>${icon("layers",17)}<span>${esc(part)}</span><span>${mixed?'Mixed':esc(finish)}</span>${icon('down',15)}</button>`
-    }).join('')||'<p class="tip">No component finishes recorded.</p>'}
+    }).join('')||'<p class="tip">Name the colours or method for a part, such as boots or fur.</p>'}
   </section>
   <section class="paper"><div class="sectionhead"><h2>${icon("pots",19)}Supplies</h2>${btn('supplies','See all')}</div>
   ${supplies.slice(0,5).map(n=>paintRow(n)).join('')||'<p class="tip">No paints planned.</p>'}</section>
@@ -296,7 +317,7 @@ function stepRow(x,i,chosen){
   <div class="stepbody"><button class="stepopen" data-act="step" data-v="${i}">
   <span class="steptext"><small>${esc(x.part)}${x.done?' · '+(x.done.skipped?'Skipped':day(x.done.date)):scope?' · '+esc(scope):''}</small><strong>${esc(x.title)}</strong></span>
   ${x.done?.photo?`<img class="thumb" alt="Step photograph" src="${db.photos[x.done.photo]}">`:''}</button>
-  <div class="paints">${p.map(swatch).join('')}${!x.done&&x.finish?editor?btn('finish',esc(x.finish)+icon('down',13),'','method',x.part):'<small>'+esc(x.finish)+'</small>':''}</div>
+  <div class="paints">${p.map(n=>usedSwatch(n,x.done)).join('')}${!x.done&&x.finish?editor?btn('finish',esc(x.finish)+icon('down',13),'','method',x.part):'<small>'+esc(x.finish)+'</small>':''}</div>
   ${x.done?.note?`<p class="desc">${esc(x.done.note)}</p>`:''}</div>
   ${x.done?btn('step','View','','plain',i):btn('logRow','Log','plus','secondary',i,'Log '+x.title)}</article>`
 }
@@ -309,7 +330,7 @@ function batchForm(){
 function paintRow(n){
   const {pots,state}=C.stock(db,n);
   const p=palette.get(n);
-  return `<button class="potrow" data-act="pot" data-v="${esc(n)}">${dot(n,true)}<span class="grow"><strong>${esc(n)}</strong><small>${esc(p?.range||'Personal')}${pots.length?' · '+pots.length+' pot'+(pots.length===1?'':'s'):''}</small></span>${badge(state)}</button>`
+  return `<button class="potrow" data-act="pot" data-v="${esc(n)}">${dot(n,true)}<span class="grow"><strong>${esc(n)}</strong><small>${esc(productInfo(p))}${pots.length?' · '+pots.length+' pot'+(pots.length===1?'':'s'):''}</small></span>${badge(state)}</button>`
 }
 
 
@@ -331,9 +352,10 @@ function unitsPage(){
   const filters=groupFields.map(k=>`<select data-facet="${k}" aria-label="Filter by ${k}"><option value="">All ${k==='army'?'armies':k+'s'}</option>${opts(groupOptions(k),facets[k])}</select>`).join('');
   return `<div class="pageTitle"><h1>Collection</h1>${btn('newUnit','New unit','plus','primary')}</div>
     ${db.units.length?`<div class="collectionFilters"><input type="search" id="collectionQuery" placeholder="Find models, units or tags…" aria-label="Search collection" value="${esc(collectionQuery)}">${filters}${btn('resetFilters','Clear')}</div>`:''}
-    <div id="collectionResults">${collectionResults()}</div>`
+    ${db.units.length?Formation.tabs():''}<div id="collectionResults">${collectionResults()}</div>`
 }
 function collectionResults(){
+  if(Formation.active())return Formation.board();
   let count=0;
   const cards=db.units.map(u=>{
     const rows=u.models.filter(m=>C.matchModel(u,m,collectionQuery,facets));
@@ -354,7 +376,7 @@ function rackPage(){
 }
 function rackList(){
   const names=C.unique(db.pots.map(x=>x.name).concat(db.units.flatMap(u=>C.supplies(u.models)))).sort()
-   .filter(n=>C.normal(n).includes(C.normal(search))&&(!filter||filter==='All stock'||C.stock(db,n).state===filter));
+   .filter(n=>(!search||C.searchPaints([palette.get(n)||{name:n}],search).length)&&(!filter||filter==='All stock'||C.stock(db,n).state===filter));
   return `<p class="tip">${names.length} colours and supplies · includes planned paints</p><div class="rackgrid">${names.map(paintRow).join('')||'Nothing here yet.'}</div>`
 }
 function modelBy(id){return db.units.flatMap(u=>u.models).find(m=>m.id===id)}
@@ -379,18 +401,18 @@ function newUnit(){
   if(draft)return draftBlock();
   show('New unit','<div class="newHeader">'+btn('scan','Scan box barcode','barcode','secondary','kit')+'<small>or enter a name</small></div>'+
     '<div class="nameAndCount">'+field('Unit name',input('name','','Search or name a unit'))+field('Models','<input id="count" inputmode="numeric" type="number" min="1" max="50" value="1">')+'</div><div id="unitSuggestions"></div>'+
-    organisation()+sub('Choose an army to fill in the game and faction. You can override these for individual models.'),primary('create','Create unit'));
+    organisation()+Formation.fields()+sub('Choose an army to fill in the game and faction. You can override these for individual models.'),primary('create','Create unit'));
 }
 function editUnit(id){
   const u=db.units.find(u=>u.id===id);
-  show('Unit details',field('Unit name',input('name',u.name))+'<div id="unitSuggestions"></div>'+organisation(u)+sub('Unit details apply to every model unless you give it an override.'),primary('updateUnit','Save unit',id));
+  show('Unit details',field('Unit name',input('name',u.name))+Formation.fields(u)+'<div id="unitSuggestions"></div>'+organisation(u)+sub('Unit details apply to every model unless you give it an override.'),primary('updateUnit','Save unit',id));
 }
 function finishForm(part=''){
   if(draft)return draftBlock();
-  show('Component finish',sub('Name a finish for '+summary()+'. Past entries keep their original finish.')+
+  show('Component scheme',sub('Name the colours or method for a part of '+summary()+'. Completed work keeps its original scheme.')+
     field('Component',input('part',part,'Component name'))+
-    field('Finish',input('finishName',Object.hasOwn(lead().choices,part)?lead().choices[part]:'','Colour or method')),
-    primary('applyFinish','Save finish'));
+    field('Scheme',input('finishName',Object.hasOwn(lead().choices,part)?lead().choices[part]:'','Colour or method')),
+    primary('applyFinish','Save scheme'));
 }
 const defaultPart=()=>({Priming:'Primer',Varnish:'Varnish',Basing:'Base'})[phase]||'General';
 function insertForm(){
@@ -406,7 +428,7 @@ function entryHTML(x){
   return `<small>${esc(x.part)}${x.finish?' · '+esc(x.finish):''}</small>
   <p>${esc(x.detail)}</p>
   ${d?`<p class="entry">${esc(d.note)}</p><small>${day(d.date)} · ${new Date(d.date).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · ${d.skipped?'Skipped':'Completed'}</small>`:''}
-  <div class="paints">${(d?.applied||d?.paints||x.paints).map(swatch).join('')}</div>
+  <div class="paints">${(d?.applied||d?.paints||x.paints).map(n=>usedSwatch(n,d)).join('')}</div>
   ${d?.photo?`<img class="fullphoto" alt="Step photograph" src="${db.photos[d.photo]}">`:''}
   ${d?.next?sub('Next time · '+d.next):''}`
 }
@@ -478,7 +500,7 @@ function logForm(){
   <div id="photo">${photoHTML()}</div>
   ${field('What did you do?',`<textarea id="logNote" rows="3" placeholder="Type or dictate a note, including paints and results…">${esc(e.note)}</textarea>`)}
   <div class="sectionhead"><b>Paints & materials</b><div class="links">${btn('scan','Scan','barcode','plain','log')+btn('findPaint','Add paint','plus')}</div></div>
-  <div id="uses">${usesHTML()}</div>
+  <datalist id="brushSizes">${opts(['10/0','5/0','3/0','000','00','0','1','2','3','4','5','6','8','10','12'])}</datalist><div id="uses">${usesHTML()}</div>
   ${field('Next time (optional)',input('logNext',e.next,'What should you do next?',500))}
   <div class="rowActions">${btn('discard','Discard draft')}<small id="draftStatus">${dirtyDraft?'Saving draft…':draft?'Private draft saved':'Saved steps are public'}</small></div>`,
   primary('complete','Save & next'));
@@ -487,11 +509,26 @@ function photoHTML(){
   return editing.photo?`<div class="photoBox"><img alt="Attached photo" src="${editing.photo}">${btn('removePhoto','Remove','close')}</div>`:
    `<label class="addPhoto">${icon('camera',21)} Add photo<input id="photoInput" type="file" accept="image/*"></label>`;
 }
+function applicationHTML(u,i){
+  const methods=['Airbrush','Paintbrush'].map(m=>'<button type="button" class="toolChoice" data-act="method" data-v="'+i+'|'+m+'" aria-pressed="'+(u.method===m)+'">'+icon(methodIcon(m),18)+m+'</button>').join('');
+  const more='<select data-method="'+i+'" aria-label="Other method for '+esc(u.name)+'"><option value="">'+(C.methods.slice(2).includes(u.method)?'Clear':'More…')+'</option>'+opts(C.methods.slice(2),u.method)+'</select>';
+  const size=u.method==='Paintbrush'?'<label class="sizeLine"><span>Brush size</span><input data-size="'+i+'" value="'+esc(u.brushSize)+'" maxlength="24" list="brushSizes" placeholder="e.g. 00 or 2" autocomplete="off"></label>':'';
+  return '<div class="toolOptions" role="group" aria-label="Application for '+esc(u.name)+'">'+methods+more+'</div>'+size;
+}
+function setTool(i,method){
+  const u=editing.uses[i];
+  if(!u)return;
+  u.method=u.method===method?'':method;
+  if(u.method!=='Paintbrush')delete u.brushSize;
+  u.auto=false;
+  $('#uses').innerHTML=usesHTML();keep();
+}
 function usesHTML(){
   return editing.uses.map((u,i)=>{
     const {pots}=C.stock(db,u.name), found=pots.find(p=>p.id===u.pot);
     return `<div class="use">
     <div class="sectionhead"><strong>${swatch(u.name)}</strong>${btn('removeUse','','close','round',i,'Remove '+u.name)}</div>
+    ${applicationHTML(u,i)}
     <div class="potselect"><select aria-label="Pot for ${esc(u.name)}" data-pot="${i}">
     <option value="">Log only / borrowed</option>
     ${pots.map((p,j)=>`<option value="${p.id}" ${p.id===u.pot?'selected':''}>Pot ${j+1} · ${p.status}</option>`).join('')}
@@ -499,15 +536,26 @@ function usesHTML(){
     ${u.pot?`<select aria-label="Condition of ${esc(u.name)}" data-condition="${i}">${opts(['Open','Low','Empty'],u.status|| (found?.status==='Low'?'Low':'Open'))}</select>`:''}</div></div>`
   }).join('')||sub('No paint selected. Add a name to the note or pick a paint.');
 }
-function paintSearch(){
-  show('Choose a paint',field('Citadel or personal paint',input('paintQuery','','Type a colour or material'))+'<div id="matches"></div>',btn('returnLog','Back to step','back'));
+function productInfo(p,withHex=false){
+  return p?[p.brand,p.range,withHex&&p.hex,p.source==='Estimate'&&'Estimated'].filter(Boolean).join(' · '):'Personal';
+}
+let resultLimit=24;
+function paintSearch(log=true){
+  const controls='<div class="paintFilters"><select id="brand" aria-label="Paint brand"><option value="">All brands</option>'+opts(['Citadel','Vallejo','AK','AMMO by MIG','Personal'])+'</select>'+
+    '<select id="category" aria-label="Product type"><option value="">All products</option>'+opts(['Primers','Pigments','Washes','Paints'])+'</select></div>';
+  show(log?'Choose a paint':'Add paint',(log?'':btn('scan','Scan a barcode','barcode','secondary','rack'))+
+    field('Paint or material',input('paintQuery','','Name, brand, code or hex'))+controls+'<div id="matches"></div>',log?btn('returnLog','Back to step','back'):'');
   matches();$('#paintQuery').focus();
 }
-function matches(){
-  const q=$('#paintQuery').value.trim(), n=C.normal(q);
-  const list=listPaints().filter(p=>C.normal(p.name).includes(n));
-  $('#matches').innerHTML=(q&&!list.some(p=>C.normal(p.name)===n)?btn('choosePaint','Use “'+esc(q)+'”','plus','plain',q):'')+
-    list.slice(0,12).map(p=>`<button class="potrow" data-act="choosePaint" data-v="${esc(p.name)}">${dot(p.name,true)}<strong class="grow">${esc(p.name)}</strong><small>${esc(p.range)}</small></button>`).join('');
+function matches(more=false){
+  if(!more)resultLimit=24;
+  const q=$('#paintQuery').value.trim();
+  const list=C.searchPaints(listPaints(),q,$('#brand').value,$('#category').value);
+  const exact=q&&(list.some(p=>C.normal(p.name)===C.normal(q))||list[0]?.codes?.includes(C.lookup(q)));
+  const custom=q&&!exact?btn('choosePaint','Add custom “'+esc(q)+'”','plus','plain',q):'';
+  $('#matches').innerHTML='<div class="matchCount"><small>'+list.length+(list.length===1?' match':' matches')+'</small>'+custom+'</div>'+
+    list.slice(0,resultLimit).map(p=>'<button class="potrow" data-act="choosePaint" data-v="'+esc(p.name)+'">'+dot(p.name,true)+'<span class="grow"><strong>'+esc(p.name)+'</strong><small>'+esc(productInfo(p,true))+'</small></span>'+icon('plus',16)+'</button>').join('')+
+    (list.length>resultLimit?btn('morePaints','Show more','down','wide secondary'):'');
 }
 function updateNote(){
   const e=editing, note=$('#logNote').value;
@@ -543,12 +591,12 @@ function showPot(name){
   if(!editor){
     const p=palette.get(name);
     const pots=C.stock(db,name).pots;
-    return show(name,swatch(name)+sub([p?.range,p?.hex].filter(Boolean).join(' · '))+
+    return show(name,swatch(name)+sub(productInfo(p,true))+
       (pots.map((v,i)=>sub('Pot '+(i+1)+' · '+v.status+' · checked '+day(v.checked)+(v.used?' · used '+day(v.used):''))).join('')||sub('No pot recorded.')));
   }
   const p=palette.get(name);
   const {pots}=C.stock(db,name);
-  show(name,`<div class="sectionhead"><strong>${swatch(name)}</strong><small>${esc(p?.range||'Personal')} ${esc(p?.hex||'')}</small></div>
+  show(name,`<div class="sectionhead"><strong>${swatch(name)}</strong><small>${esc(productInfo(p,true))}</small></div>
   ${pots.length?'':sub('No pot recorded. Add one if you have it at home.')}
   ${pots.map((v,i)=>field('Pot '+(i+1)+' · checked '+day(v.checked)+(v.used?' · used '+day(v.used):''),`<select data-potid="${v.id}">${opts(C.modes,v.status)}</select>`)).join('')}
   ${field('Additional pot',`<select id="plusPot">${opts(['None',...C.modes],pots.length?'None':'Open')}</select>`)}
@@ -577,7 +625,7 @@ function settings(){
     ${btn('snapshots','Restore an earlier version','circle','wide secondary')}
     <div class="links">${btn('backup','Export backup','save','primary')+btn('restore','Import backup','file','secondary')}</div>`:''}
     <h3>About Patient Hunter</h3>${sub('An independent painting journal inspired by Sa’cea. Colour swatches are approximate. This project is unaffiliated with Games Workshop.')}
-    <p class="tip">Barcode scanning uses <a href="/zxing-licenses.txt" target="_blank" rel="noopener">ZXing JS</a>. Photos are decoded on this device. Product matches are suggestions.</p><details><summary>Paint catalogue & credits</summary><p>Miniature Painter Pro · Citadel Colour table</p><pre>${esc(paintLicence)}</pre></details>`);
+    <p class="tip">Barcode scanning uses <a href="/zxing-licenses.txt" target="_blank" rel="noopener">ZXing JS</a>. Photos are decoded on this device. Product matches are suggestions.</p><details><summary>Paint catalogue & credits</summary><p>Miniature Painter Pro · Citadel, Vallejo, AK Interactive, Real Colors and AMMO by MIG. Supplementary pigment swatches use Railwaymates references or estimates marked “est.”</p><pre>${esc(paintLicence)}</pre></details>`);
 }
 async function snapshots(){
   if(draft)return draftBlock();
@@ -619,6 +667,7 @@ async function restore(file){
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
+  collectionMode:Formation.switchTo,
   scan:v=>Scanner.open(v),chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
   dropTag:i=>Choices.drop(i),quickTag:v=>Choices.tag(v),quickTribe:Choices.quickTribe,clearKit:Choices.unlink,reuseGroup:Choices.reuse,
   display:displayForm,
@@ -641,18 +690,20 @@ const actions={
     const count=Number(val('count'));
     if(!Number.isInteger(count)||count<1||count>50)throw Error('Choose between 1 and 50 models.');
     const u=C.unit(requireText(val('name')),count,readGroup());
+    u.formation=Formation.read(u);
     return change(d=>{d.units.push(u);C.focus(d,u)},'Unit created',{tab:'bench',top:true});
   },
   editUnit,updateUnit:v=>change(d=>{
     const u=d.units.find(u=>u.id===v);delete u.barcode;
     Object.assign(u,{name:requireText(val('name')),...readGroup()});
+    u.formation=Formation.read(u);
   },'Unit saved'),
   editModel:v=>modelForm(modelBy(v)),
   updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),
   finishes:()=>finishForm(),finish:finishForm,
   applyFinish:()=>{
     const part=requireText(val('part')),name=requireText(val('finishName'));
-    return change(d=>C.group(d).forEach(m=>C.changeFinish(m,part,name)),'Finish saved');
+    return change(d=>C.group(d).forEach(m=>C.changeFinish(m,part,name)),'Scheme saved');
   },
   insert:insertForm,
   addSteps:()=>{
@@ -682,7 +733,8 @@ const actions={
     const event={id:C.id(),date:C.now(),note:'Skipped',next:'',photo:'',paints:[],skipped:true};
     for(const m of C.group(d))if(row.waiting.includes(m.id))m.steps.find(s=>s.id===row.id).done=event;
   },'Step skipped'),
-  findPaint:paintSearch,returnLog:logForm,
+  findPaint:()=>paintSearch(true),returnLog:logForm,
+  method:v=>setTool(...v.split('|')),morePaints:()=>{resultLimit+=40;matches(true)},
   choosePaint:n=>{
     editing.removed=editing.removed.filter(x=>x!==n);
     if(!editing.uses.some(u=>u.name===n))editing.uses.push(use(n));
@@ -704,7 +756,7 @@ const actions={
     }
     if(val('plusPot')!=='None')d.pots.push(C.paint(n,val('plusPot')));
   },'Rack updated'),
-  addPot:()=>show('Add paint',btn('scan','Scan a barcode','barcode','secondary','rack')+field('Paint or material',input('paintQuery','','Start typing…'))+'<div id="matches"></div>'),
+  addPot:()=>paintSearch(false),
   import:importList,preview,
   importSave:()=>change(d=>{
     for(const el of document.querySelectorAll('[data-count]:checked')){
@@ -731,6 +783,7 @@ document.addEventListener('input',e=>{
   if(el.id==='collectionQuery'){collectionQuery=el.value;$('#collectionResults').innerHTML=collectionResults()}
   if(el.id==='rackSearch'){search=el.value;$('#potlist').innerHTML=rackList()}
   if(el.id==='paintQuery')matches();
+  if(el.hasAttribute('data-size')){editing.uses[el.dataset.size].brushSize=el.value;keep()}
   if(el.id==='logNote')updateNote();
   if(['logPart','logTitle','logNext'].includes(el.id)){
     editing[el.id.slice(3).toLowerCase()]=el.value;
@@ -741,6 +794,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const el=e.target;
   try{
+    if(el.id==='brand'||el.id==='category')matches();
+    if(el.hasAttribute('data-method'))setTool(el.dataset.method,el.value);
     if(el.id==='photoInput')await photo(el.files[0]);
     if(el.id==='restore')await restore(el.files[0]);
     if(el.id==='csv'&&el.files[0])$('#paste').value=await el.files[0].text();

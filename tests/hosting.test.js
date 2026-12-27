@@ -31,7 +31,7 @@ test('The Worker serves only the owner’s domain and binds its journal database
 test('Only the journal, its catalogue, font, icons and credits are packaged',()=>{
   const expected=['core.js','desk.css','desk.js','Oxanium.woff2','index.html','manifest.webmanifest',
     'mark-192.png','mark-512.png','mark.svg','Oxanium-OFL.txt','paints.js','storage.js','issues.js',
-    'products.js','ranges.js','choices.js','scan.js','zxing.js','zxing-licenses.txt'];
+    'products.js','ranges.js','choices.js','scan.js','formation.js','zxing.js','zxing-licenses.txt'];
   assert.deepEqual(fs.readdirSync(folder).sort(),expected.sort());
   for(const name of expected){
     const file=path.join(folder,name);

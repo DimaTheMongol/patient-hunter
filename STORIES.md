@@ -24,13 +24,17 @@
 - I can combine filters with searches across names, stages, notes and tags.
 - I can give models names, stories and nine milestones from on sprue to showcase-ready.
 - I can work on one model, a subset or a whole unit.
+- I can view each unit from above, choose base shape and size and set the models per rank.
+- I can choose the milestone that lights up a completed base for each unit.
+- I can select individual bases or whole ranks to log work or update milestones together.
+- I can see how many models meet their targets by faction and army, including a filtered total.
 
 ### Painting
 
 - I can log priming, basecoats, washes, highlights, varnish and basing in any order.
 - Logging primer marks early-stage models as primed and keeps later milestones intact.
 - I can add instructions one per line, skip an instruction or record an unplanned step.
-- I can name separate component finishes per model and keep the finish used on completed steps.
+- I can name a colour scheme for each component and keep the scheme used on completed steps.
 - I can add steps for a character and return to the shared plan.
 - I can log multiple parts or models together and keep each part’s paint list.
 - I can dictate or type notes, attach a photo and leave a reminder.
@@ -39,7 +43,9 @@
 
 ### Paints and supplies
 
-- I can match paint names to approximate swatches using 481 reference entries.
+- I can search 3,569 Citadel, Vallejo, AK and AMMO by MIG products by name, code, brand or approximate hex colour.
+- I can filter the catalogue for primers and pigments and recognise product numbers in notes.
+- I can record a tool for each paint in a step, including a paintbrush size, and see it in the saved recipe.
 - I can enter personal paints, tools and basing materials.
 - I can import a paint list and review the difference from the stock already recorded.
 - I can track a pot’s condition, last check and last use.

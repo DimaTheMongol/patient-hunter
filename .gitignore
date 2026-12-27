@@ -4,6 +4,11 @@
 /patient-hunter-site/
 /reference/*
 !/reference/Citadel_Colour.md
+!/reference/Vallejo.md
+!/reference/Mig.md
+!/reference/AK.md
+!/reference/AKRC.md
+!/reference/pigments.txt
 !/reference/PAINT-LICENSE.txt
 !/reference/PRODUCTS.md
 /app/hunters.*
