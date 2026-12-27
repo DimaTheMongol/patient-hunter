@@ -58,6 +58,8 @@ Change **Models** to resize a unit from 1 to 50 models. Increasing the count add
 
 Select one base in **Collection → Formations**, choose **Edit model** and tick **Character**. For an entire unit use **Edit unit → Character unit**. Gold stars and borders identify characters. Search for `#character` to find them.
 
+Use **Edit model → Special role** for a unit commander, champion, musician, banner bearer or specialist. Choose **Add a role** to enter a custom name. Roles in use are available across the collection. The formation shows a mint badge and a key below the bases. A character can have a special role and keep its gold star. Search for `#special` or a role such as `#musician`. Choose **Regular model** to clear just the role.
+
 **Shared recipe** appears when product, game, faction, army, tribe and tags match. Capitalisation, tag order, lore names, counts and base sizes do not affect the match. Matching units share their scheme library and new whole-unit steps in both directions. Assign the relevant schemes locally and open a pending step to reuse the recipe. Save only after painting. Changing the match fields stops future sharing with the previous group. Existing steps stay in the journal. Deleting a whole step applies to the selected models in the current unit.
 
 ## Choose colours and tools

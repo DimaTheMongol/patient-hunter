@@ -636,11 +636,17 @@ footer,footer div{flex-wrap:wrap}
 .roleField:has(:checked){border-color:var(--gold)}
 .rank .baseCell.characterBase{border:2px solid var(--gold)}
 .rank .baseCell.characterBase:before{content:'★';position:absolute;top:-5px;left:-4px;padding:0 2px;background:var(--panel);color:var(--gold);font-size:12px;line-height:14px;border-radius:50%}
+.specialBadge{display:inline-flex;align-items:center;gap:5px;color:var(--good);font:600 13px/1.4 var(--ui);letter-spacing:.2px;overflow-wrap:anywhere}
+.specialBadge svg,.roleMark svg{flex:none;stroke-width:2.4}
+.rankRoles{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:10px}
+.modelrow:has(.specialBadge):not(:has(.characterBadge)){box-shadow:inset 3px 0 var(--good)}
+.rank .baseCell.specialBase:not(.characterBase){border:2px solid var(--good)}
+.rank .roleMark{position:absolute;right:-4px;top:-9px;display:grid;place-items:center;width:17px;height:17px;border-radius:4px;color:var(--panel);background:var(--good);box-shadow:0 0 0 1px var(--panel);pointer-events:none}
 .rankTools [hidden],#splitFields[hidden],#unitFields[hidden],#resizeReview[hidden]{display:none}
 .rankPreview{display:block;font:600 14px/1.45 var(--mono);color:var(--cyan)}
 .resizeRow{padding:10px 9px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .resizeRow .grow{font-size:14px}
-.resizeRow .grow>span:not(.characterBadge){color:var(--cyan)}
+.resizeRow .grow>span:not(.characterBadge,.specialBadge){color:var(--cyan)}
 .resizeRow:has(:checked){background:var(--focusbg);box-shadow:inset 3px 0 var(--hot)}
 .resizeRow:has(:disabled){cursor:default;opacity:.68}
 .deleteWarning{color:var(--danger);font-size:15px}
@@ -774,6 +780,8 @@ footer,footer div{flex-wrap:wrap}
 .rank .baseCell.complete{color:#102331;background:var(--milestone);box-shadow:inset 0 0 0 2px var(--panel)}
 .rank .baseCell[aria-pressed=true]{outline:2px solid var(--hot);outline-offset:1px}
 .rank .baseCell[aria-pressed=true]:after{content:'';position:absolute;right:-3px;top:-3px;width:8px;height:8px;background:var(--hot);border-radius:50%;border:1px solid var(--bg)}
+.rank .baseCell.specialBase[aria-pressed=true]:after{top:auto;bottom:-3px}
+.rank .baseCell.specialBase{padding-top:4px}
 .rank button:disabled{opacity:.28}
 .rankHint .tip{margin:9px 0}
 .rankTools{margin:5px 0 6px;padding-top:12px;border-top:1px solid var(--edge)}

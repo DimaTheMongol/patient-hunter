@@ -139,9 +139,25 @@ const Desk = (() => {
     result.tags=tags([...(u.tags||[]),...(m?.tags||[])].join(','));
     return result;
   }
+  // Roles belong to individual models, independently of character status and shared recipes.
+  const defaultRoles=['Unit commander','Champion','Musician','Banner bearer','Special weapon','Heavy weapon','Medic','Special model'];
+  function specialRoles(db){
+    const assigned=db.units.flatMap(u=>u.models.map(m=>m.specialRole).filter(Boolean));
+    return unique([...defaultRoles,...assigned]);
+  }
+  function setSpecialRole(db,m,value){
+    const role=value.trim().replace(/\s+/g,' ');
+    if(!role){delete m.specialRole;return}
+    if(role.length>36)throw Error('Use up to 36 characters for the role.');
+    m.specialRole=specialRoles(db).find(r=>r.toLowerCase()===role.toLowerCase())||role;
+  }
   function matchModel(u,m,term='',filter={}){
     const g=groupsOf(u,m);
     if(u.character||m.character)g.tags.push('Character');
+    if(m.specialRole){
+      g.tags.push('Special',m.specialRole);
+      if(m.specialRole==='Banner bearer')g.tags.push('Standard bearer');
+    }
     if(Object.entries(filter).some(([k,t])=>t&&(k==='tag'?!g.tags.some(v=>v.toLowerCase()===t.toLowerCase()):g[k]!==t)))return false;
     const fold=s=>s.toLowerCase().normalize('NFKD').replace(/['’\u0300-\u036f]/g,'');
     const text=fold([u.name,u.loreName,m.name,m.notes,m.stage,milestone(m),g.game,g.faction,g.army,g.tribe,...g.tags].join(' '));
@@ -857,7 +873,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
           recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();

@@ -199,6 +199,33 @@ function dbWithRiders(count=6){
     paints:pass==='Washes'?[part==='Trousers'?'Nuln Oil':'Agrax Earthshade']:[]})),pass);
   return db;
 }
+t('Special roles are searchable and move with the model without changing recipe links or character status',()=>{
+  const db=dbWithRiders(4),u=D.active(db),[boss,flag,musician,other]=u.models;
+  const peer=D.unit(u.name,2);
+  db.units.push(peer);D.syncUnits(db);boss.character=true;
+  const recipe=structuredClone(boss.steps);
+  D.setSpecialRole(db,boss,' champion ');
+  D.setSpecialRole(db,flag,'Banner bearer');
+  D.setSpecialRole(db,musician,'Musician');
+  D.syncUnits(db);
+  assert.equal(boss.specialRole,'Champion');assert.ok(boss.character);
+  assert.deepEqual(boss.steps,recipe);assert.equal(D.peers(db,u).length,2);
+  assert.equal(u.models.filter(m=>D.matchModel(u,m,'#special')).length,3);
+  assert.ok(D.matchModel(u,flag,'standard bearer'));assert.ok(D.matchModel(u,flag,'#banner'));
+  assert.ok(!D.matchModel(u,flag,'#character'));assert.ok(D.matchModel(u,boss,'#champion #character'));
+  assert.ok(peer.models.every(m=>!m.specialRole));
+  D.setSpecialRole(db,other,'Vox   operator');D.setSpecialRole(db,boss,'vox operator');
+  assert.equal(boss.specialRole,'Vox operator');
+  assert.equal(D.specialRoles(db).filter(r=>r==='Vox operator').length,1);
+  D.setSpecialRole(db,boss,'');assert.ok(boss.character&&!boss.specialRole);
+  D.resizeUnit(db,u,3,[flag.id],peer.id);
+  assert.equal(peer.models.at(-1).specialRole,'Banner bearer');
+  D.resizeUnit(db,u,5);assert.ok(!u.models.at(-1).specialRole);
+  L.validate(structuredClone(db));
+  for(const bad of [true,{},'   ','x'.repeat(37)]){
+    other.specialRole=bad;assert.throws(()=>L.validate(db));
+  }
+});
 t('Resize selects exact identities, preserves rank widths and releases only unused photos',()=>{
   const db=dbWithRiders(15),u=D.active(db),[a,b,c]=u.models;
   const peer=D.unit(u.name,5);

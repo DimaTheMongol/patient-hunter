@@ -53,6 +53,7 @@ const Library=(()=>{
       }
       for(const m of u.models){
         register(m.id);
+        if(m.specialRole!==undefined)check(string(m.specialRole)&&m.specialRole.trim()&&m.specialRole.length<=36);
         check(group(m)&&[m.name,m.notes,m.stage].every(string)&&m.choices&&typeof m.choices==='object'&&
           !Array.isArray(m.choices)&&Object.values(m.choices).every(string)&&Array.isArray(m.steps));
         for(const s of m.steps){

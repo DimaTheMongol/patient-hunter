@@ -359,8 +359,34 @@ async function run(){
     assert.deepEqual((await get()).db.units.map(u=>u.models.length),[10,5]);
     await act('undo',undefined,'footer ');await p.waitForSelector('[data-model="'+source.models[14].id+'"]');
     await p.locator('.baseCell').first().click();await p.click('[data-edit-model]:visible');
-    await p.check('#character');await act('updateModel');await noModal();
+    await p.check('#character');await p.selectOption('#specialRole','Champion');await act('updateModel');await noModal();
     assert.equal(await p.locator('.characterBase').count(),1);
+    assert.match(await p.getAttribute('.characterBase.specialBase','aria-label'),/Character · Champion/);
+    for(const [i,role] of ['Musician','Banner bearer','Unit commander'].entries()){
+      await p.locator('.baseCell').nth(i+1).click();await p.click('[data-edit-model]:visible');
+      assert.ok(!await p.isChecked('#character'));
+      await p.selectOption('#specialRole',role);await act('updateModel');await noModal();
+    }
+    const marked=p.locator('.formationCard:first-child');
+    await marked.locator('.rankBoard').scrollIntoViewIfNeeded();
+    assert.equal(await marked.locator('.roleMark').count(),4);
+    assert.equal(await marked.locator('.rankRoles .specialBadge').count(),4);
+    await snap('special-roles');
+    await fill('collectionQuery','#special');
+    assert.equal(await p.locator('.baseCell:enabled').count(),4);
+    await act('resetFilters');
+    await p.locator('.characterBase').click();assert.match(await p.innerText('.rankSelection'),/Champion/);
+    await p.click('[data-edit-model]:visible');
+    assert.equal(await p.inputValue('#specialRole'),'Champion');
+    await p.selectOption('#specialRole',{index:0});await act('updateModel');await noModal();
+    assert.equal(await p.locator('.characterBase:not(.specialBase)').count(),1);
+    await p.locator('.baseCell').nth(4).click();await p.click('[data-edit-model]:visible');
+    await p.selectOption('#specialRole',{label:'+ Add a role…'});await fill('roleName','Vox operator');
+    await act('updateModel');await noModal();
+    await act('collectionMode','list');
+    assert.equal(await p.locator('.modelrow .specialBadge').count(),4);
+    await act('editModel');assert.equal(await p.locator('#specialRole option[value="Vox operator"]').count(),1);
+    await act('close');await act('collectionMode','formations');
     await act('editUnit',source.id);await p.check('#character');await act('updateUnit');await noModal();
     assert.match(await p.innerText('.formationCard:first-child .characterBadge'),/Character unit/);
     await snap('characters');await act('tab','bench');

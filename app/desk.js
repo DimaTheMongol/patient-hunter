@@ -46,6 +46,10 @@ const paths={
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
   more:'M5 7h14M5 12h14M5 17h14',
   flag:'M5 22V3c4-3 10 3 15 0v11c-5 3-11-3-15 0',
+  commander:'M3 11l9-7 9 7M3 19l9-7 9 7',
+  champion:'M3 21l5-5m-4-4 8 8m-5-6L17 4l4-1-1 5L10 17',
+  music:'M9 17V6l12-3v11M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0m12-3a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0',
+  specialist:'M12 2l10 10-10 10L2 12zM9 12h6m-3-3v6',
   circle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
   file:'M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6',
   settings:'M3 7h3m4 0h11M3 17h10m4 0h4M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m7 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
@@ -107,9 +111,15 @@ const unitLabel=u=>[u.loreName,u.name].filter(Boolean).join(' · ');
 const modelLabel=(m,u=unit())=>u.models.some(other=>other!==m&&other.name===m.name)?
   '#'+(u.models.indexOf(m)+1)+' · '+m.name:m.name;
 const characterBadge=(label='Character')=>'<span class="characterBadge">★ '+label+'</span>';
+const roleIcons=new Map([['Unit commander','commander'],['Champion','champion'],['Musician','music'],['Banner bearer','flag']]);
+const roleIcon=role=>icon(roleIcons.get(role)||'specialist',15);
+const specialBadge=role=>'<span class="specialBadge">'+roleIcon(role)+esc(role)+'</span>';
+const modelBadges=m=>(m.character?characterBadge():'')+(m.specialRole?specialBadge(m.specialRole):'');
 function unitBadge(u){
   const n=u.models.filter(m=>m.character).length;
-  return u.character?characterBadge('Character unit'):n?characterBadge(n+(n===1?' character':' characters')):'';
+  const special=u.models.filter(m=>m.specialRole);
+  return (u.character?characterBadge('Character unit'):n?characterBadge(n+(n===1?' character':' characters')):'')+
+    (special.length?specialBadge(special.length===1?special[0].specialRole:special.length+' special models'):'');
 }
 const unitTitle=u=>'<strong class="cardTitle">'+esc(u.loreName||u.name)+'</strong>'+unitBadge(u)+(u.loreName?'<small>Product · '+esc(u.name)+'</small>':'');
 const characterField=(item,whole=false)=>'<label class="checkrow roleField"><input type="checkbox" id="character" '+(item?.character?'checked':'')+'>'+characterBadge(whole?'Character unit':'Character')+'</label>';
@@ -543,7 +553,7 @@ function collectionResults(){
     return `<article class="paper tile">${art(u)}
       <div class="cardHead"><button class="unitCard" data-act="pick" data-v="${u.id}"><span class="grow"><small>${rows.length===u.models.length?rows.length:rows.length+' of '+u.models.length} ${u.models.length===1?'model':'models'}</small>${unitTitle(u)}${chips(u)}</span></button>
       ${btn('editUnit','Edit unit','edit','plain',u.id)}</div>
-      ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(modelLabel(m,u))}</strong>${m.character?characterBadge():''}<small>${esc(C.milestone(m))} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
+      ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(modelLabel(m,u))}</strong>${modelBadges(m)}<small>${esc(C.milestone(m))} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
       ${btn('editModel','','edit','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`
   }).join('');
   return count?sub(count+(count===1?' model':' models'))+'<div class="unitgrid">'+cards+'</div>':sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
@@ -613,14 +623,22 @@ function openUnit(id,one){
 function selection(){
   if(draft)return draftBlock();
   show('Choose models',`<div class="sectionhead"><b>${esc(unit().name)}</b>${btn('all','Select all')}</div>
-  ${unit().models.map(m=>`<label class="checkrow"><input type="checkbox" class="choose" value="${m.id}" ${db.selection.includes(m.id)?'checked':''}><span class="grow"><strong>${esc(modelLabel(m))}</strong>${m.character?characterBadge():''}<small>${esc(C.next(m)?.title||'No planned steps')}${chips(m)}</small></span></label>`).join('')}`,primary('setSelection','Apply selection'));
+  ${unit().models.map(m=>`<label class="checkrow"><input type="checkbox" class="choose" value="${m.id}" ${db.selection.includes(m.id)?'checked':''}><span class="grow"><strong>${esc(modelLabel(m))}</strong>${modelBadges(m)}<small>${esc(C.next(m)?.title||'No planned steps')}${chips(m)}</small></span></label>`).join('')}`,primary('setSelection','Apply selection'));
 }
 function modelForm(m){
   const parent=db.units.find(u=>u.models.includes(m));
+  const role=field('Special role','<select id="specialRole"><option value="">Regular model</option>'+
+    opts(C.specialRoles(db),m.specialRole)+'<option data-custom value="">+ Add a role…</option></select>')+
+    '<div id="roleCustom" hidden>'+field('New role',input('roleName','','e.g. Vox operator',36))+'</div>';
   show('Model details',field('Name',input('mname',m.name))+field('Current milestone',`<select id="mstage">${opts(C.stages,m.stage)}</select>`)+
-    characterField(m)+field('Story and notes (public)',`<textarea id="mnotes" rows="3">${esc(m.notes)}</textarea>`)+
+    role+characterField(m)+field('Story and notes (public)',`<textarea id="mnotes" rows="3">${esc(m.notes)}</textarea>`)+
     sub('Leave a field blank to follow the unit. Model tags are added to unit tags.')+chips(parent)+organisation(m,parent),
     primary('updateModel','Save model',m.id));
+  $('#specialRole').onchange=e=>{
+    const custom=e.target.selectedOptions[0].hasAttribute('data-custom');
+    $('#roleCustom').hidden=!custom;
+    if(custom)$('#roleName').focus();
+  };
 }
 const loreField=u=>field('In-game / lore name (optional)',input('loreName',u?.loreName||'','Your name for this unit'));
 function newUnit(){
@@ -644,7 +662,7 @@ function modelSummary(u,m){
   const logs=new Set(entries.map(s=>s.done.id)).size;
   const details=[C.milestone(m),logs+(logs===1?' log':' logs'),entries.some(s=>s.done.photo)?'Photo':'',m.notes?'Notes':''].filter(Boolean);
   const schemes=Object.entries(m.choices).map(([p,s])=>p+' · '+s).join(' / ');
-  return '<span class="grow"><strong>#'+(u.models.indexOf(m)+1)+' · '+esc(m.name)+'</strong>'+(m.character?characterBadge():'')+
+  return '<span class="grow"><strong>#'+(u.models.indexOf(m)+1)+' · '+esc(m.name)+'</strong>'+modelBadges(m)+
     (schemes?'<span>'+esc(schemes)+'</span>':'')+'<small>'+esc(details.join(' · '))+'</small></span>';
 }
 function resizeOptions(u){
@@ -1388,6 +1406,7 @@ const actions={
   updateModel:v=>change(d=>{
     const m=d.units.flatMap(u=>u.models).find(m=>m.id===v);
     Object.assign(m,{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()});
+    C.setSpecialRole(d,m,$('#roleCustom').hidden?val('specialRole'):requireText(val('roleName')));
     saveCharacter(m);
   },'Model saved'),
   partRecipes,manageParts,partSpacing:setPartSpacing,editComponent:key=>componentForm(key,false),deleteComponent:key=>componentForm(key,true),

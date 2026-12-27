@@ -157,11 +157,15 @@ const Formation=(()=>{
       .map(([pass,n])=>n+' '+pass).join(' · ');
     const stages=parts.map(([stage,count])=>'<span><i style="background:'+colour(stage)+'"></i>'+count+' '+esc(stage)+'</span>').join('');
     const size=w*8/5;
+    const roles=C.unique(matches.map(m=>m.specialRole).filter(Boolean));
     const grid=C.ranks(u).map((rank,i)=>{
       const active=rank.some(m=>visible.has(m));
       const cells=rank.map(m=>{
-        const stage=C.milestone(m),number=numbers.get(m),info='#'+number+' · '+m.name+' · '+stage+(m.character?' · Character':'');
-        return '<button type="button" style="--milestone:'+colour(stage)+'" class="baseCell '+shape+(C.complete(m)?' complete':'')+(m.character?' characterBase':'')+'" data-model="'+m.id+'" title="'+esc(info)+'" aria-label="'+esc(info)+'" aria-pressed="false" '+(visible.has(m)?'':'disabled')+'>'+number+'</button>';
+        const stage=C.milestone(m),number=numbers.get(m);
+        const info=['#'+number,m.name,stage,m.character?'Character':'',m.specialRole].filter(Boolean).join(' · ');
+        const marker=m.specialRole?'<span class="roleMark">'+roleIcon(m.specialRole)+'</span>':'';
+        const classes=[shape,C.complete(m)&&'complete',m.character&&'characterBase',m.specialRole&&'specialBase'].filter(Boolean).join(' ');
+        return '<button type="button" style="--milestone:'+colour(stage)+'" class="baseCell '+classes+'" data-model="'+m.id+'" title="'+esc(info)+'" aria-label="'+esc(info)+'" aria-pressed="false" '+(visible.has(m)?'':'disabled')+'>'+number+marker+'</button>';
       }).join('');
       return '<div class="rank"><button class="rankToggle" data-rank="'+i+'" aria-label="Select rank '+(i+1)+'" '+(active?'':'disabled')+'>R'+(i+1)+'</button>'+cells+'</div>';
     }).join('');
@@ -172,6 +176,7 @@ const Formation=(()=>{
       '<div class="formationBody"><div class="rankInfo"><span>'+f.widths.length+(f.widths.length===1?' rank':' ranks')+' · '+widthLabel+'</span><b>'+percent(stats)+'</b></div>'+
       '<div class="unitMeter" style="background:'+fill+'"></div><div class="rankLegend"><span>Front</span><span>Grid · 5 × 5 mm</span></div>'+
       '<div class="rankScroll"><div class="rankBoard" style="--unit-size:'+size+'px;--ratio:'+w+'/'+h+';--cols:'+columns+'">'+grid+'</div></div>'+
+      (roles.length?'<div class="rankRoles">'+roles.map(specialBadge).join('')+'</div>':'')+
       '<div class="rankStages">'+stages+'</div>'+
       (next?sub('Next planned · '+next):'')+
       (stats.all!==u.models.length?sub('Dimmed bases are outside the filter and excluded from totals.'):'')+
@@ -190,7 +195,8 @@ const Formation=(()=>{
     root.querySelector('.rankTools').hidden=!picked.length;
     if(editor)root.querySelector('[data-edit-model]').hidden=picked.length!==1;
     const next=picked.length===1&&C.next(picked[0]);
-    const summary=picked.length===1?picked[0].name+' · '+C.milestone(picked[0])+(next?' · Next planned · '+next.pass+' / '+next.title:''):picked.length+' selected · '+C.totals(picked).done+' painted or later';
+    const summary=picked.length===1?[picked[0].name,C.milestone(picked[0]),picked[0].character?'Character':'',picked[0].specialRole,
+      next?'Next planned · '+next.pass+' / '+next.title:''].filter(Boolean).join(' · '):picked.length+' selected · '+C.totals(picked).done+' painted or later';
     root.querySelector('.rankSelection').textContent=summary;
   }
   document.addEventListener('click',e=>{
