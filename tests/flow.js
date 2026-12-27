@@ -297,6 +297,26 @@ async function run(){
     await act('finish','Fur');await act('scheme','0','dialog[open] ');await act('markScheme','yes');await act('saveScheme');await noModal();
     await act('logRow');assert.equal(await p.inputValue('#logNote'),'Used Nuln Oil');
     await act('complete');await noModal();
+    const beforeTop=(await get()).db;
+    await p.locator('.schemeCluster>summary').first().click();await act('scheme','3');
+    await p.locator('[data-scheme-model]').nth(1).check();await act('saveScheme');await noModal();
+    await act('followStep');await fill('steps','Top Coat');
+    await p.locator('[data-scope][value="White wolf"]').uncheck();await snap('top-coat');
+    await act('addSteps');await noModal();
+    await p.reload();await act('pass','Basecoats');
+    assert.match(await p.innerText('[data-v=Basecoats].pass'),/5\/9/);
+    assert.equal(await p.locator('.timeline .node').count(),2);
+    assert.match(await p.innerText('.timeline'),/Top Coat/);
+    const split=(await get()).db;
+    for(const u of split.units)for(const m of u.models){
+      const coats=m.steps.filter(s=>s.pass==='Basecoats');
+      assert.equal(coats[1].title,'Top Coat');
+      assert.deepEqual(coats[1].exceptSchemes,['White wolf']);
+    }
+    await act('editScope',split.units[1].models[0].steps.find(s=>s.title==='Top Coat').id);
+    await p.locator('[data-scope][value="White wolf"]').check();await act('saveScope');await noModal();
+    assert.match(await p.innerText('[data-v=Basecoats].pass'),/5\/10/);
+    assert.ok((await put((await get()).db.rev,beforeTop)).ok);await p.reload();
     await act('pass','Highlights');await act('log');await fill('logTitle','Edge highlight');
     await fill('logNote','Khorne Red on edges');await act('complete');await noModal();
     await p.reload();await act('pickUnit');await act('pick',linkedUnits[0].id);await act('pass','Highlights');

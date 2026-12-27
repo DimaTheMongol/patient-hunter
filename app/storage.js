@@ -54,6 +54,7 @@ const Library=(()=>{
         check(group(m)&&[m.name,m.notes,m.stage].every(string)&&m.choices&&typeof m.choices==='object'&&
           !Array.isArray(m.choices)&&Object.values(m.choices).every(string)&&Array.isArray(m.steps));
         for(const s of m.steps){
+          if(s.exceptSchemes!==undefined)check(strings(s.exceptSchemes)&&s.exceptSchemes.every(n=>n.trim()));
           check([s.title,s.part,s.detail].every(string)&&id(s.id)&&strings(s.paints)&&core.passes.includes(s.pass));
           if(s.done)check(id(s.done.id)&&[s.done.note,s.done.date,s.done.next].every(string)&&strings(s.done.paints)&&
             (s.done.applications===undefined||Array.isArray(s.done.applications)&&s.done.applications.every(a=>validMethod(a,core)&&a.method&&s.done.paints.includes(a.name)))&&

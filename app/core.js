@@ -104,7 +104,8 @@ const Desk = (() => {
         for(const s of u.models[0].steps){
           if(plan.has(s.id)||!u.models.every(m=>m.steps.some(x=>x.id===s.id&&x.part===s.part&&x.pass===s.pass)))continue;
           plan.set(s.id,{source:u.models[0].steps,template:{id:s.id,part:s.part,pass:s.pass,title:s.title,detail:s.detail,
-            paints:s.finish||s.id===s.done?.id?[]:[...s.paints]}});
+            ...(s.exceptSchemes?{exceptSchemes:[...s.exceptSchemes]}:{}),
+            paints:!s.extra&&(s.finish||s.id===s.done?.id)?[]:[...s.paints]}});
         }
       }
       for(const u of units){
@@ -129,7 +130,7 @@ const Desk = (() => {
     const u=active(db),whole=db.selection.length===u.models.length;
     return (whole?peers(db,u):[u]).flatMap(v=>v.models.filter(m=>{
       if(v===u)return row.waiting.includes(m.id);
-      return m.steps.some(s=>s.id===row.id&&!s.done&&s.part===row.part&&(s.finish||'')===(row.finish||''));
+      return m.steps.some(s=>s.id===row.id&&applies(s)&&!s.done&&s.part===row.part&&(s.finish||'')===(row.finish||''));
     }));
   }
   function orderRecipe(db,phase,order){
@@ -154,10 +155,21 @@ const Desk = (() => {
     }
     return index;
   }
+  // Keep the rule on every model so a reassignment can activate a pending step.
+  const applies=s=>!!s.done||!s.exceptSchemes?.length||!!s.finish&&!s.exceptSchemes.some(n=>schemeKey(n)===schemeKey(s.finish));
+  function setScope(db,key,part,except){
+    for(const u of peers(db,active(db)))for(const m of u.models){
+      const s=m.steps.find(x=>x.id===key&&x.part===part);
+      if(!s)continue;
+      if(except.length)s.exceptSchemes=[...except];else delete s.exceptSchemes;
+    }
+  }
   function planned(group,unitModels=group) {
     const recipes=recipeIndex(unitModels);
     const map=new Map();
     for(const m of group)for(const step of m.steps){
+      if(!map.has(step.id))map.set(step.id,null);
+      if(!applies(step))continue;
       let row=map.get(step.id);
       if(!row){
         row={...step,members:[],waiting:[],events:[],variants:[]};
@@ -176,7 +188,7 @@ const Desk = (() => {
       if(!step.done)row.waiting.push(m.id);
       else if(!row.events.some(e=>e.id===step.done.id))row.events.push(step.done);
     }
-    return [...map.values()].map(r=>{
+    return [...map.values()].filter(Boolean).map(r=>{
       const groups=new Map();
       r.variants.forEach((v,index)=>{
         const key=v.finish?recipeKey(v):v.variantKey;
@@ -206,7 +218,7 @@ const Desk = (() => {
   }
   const active=db=>db.units.find(u=>u.id===db.unit);
   const group=db=>db.selection.map(i=>active(db)?.models.find(m=>m.id===i)).filter(Boolean);
-  const next=m=>m.steps.find(s=>!s.done);
+  const next=m=>m.steps.find(s=>!s.done&&applies(s));
   const current=db=>group(db).find(m=>next(m)) || group(db)[0];
   const eligible=(db,key)=>group(db).filter(m=>next(m)?.id===key);
   function focus(db,u,ids=u.models.map(m=>m.id)) {
@@ -243,7 +255,13 @@ const Desk = (() => {
       if(!name)throw Error('Enter a scheme name.');
       if(list.some(x=>x!==s&&x.part===s.part&&schemeKey(x.name)===schemeKey(name)))throw Error('That scheme already exists.');
     }
-    for(const m of u.models)if(assigned(m,s))changeFinish(m,s.part,name);
+    for(const m of u.models){
+      if(assigned(m,s))changeFinish(m,s.part,name);
+      for(const step of m.steps)if(step.part===s.part&&step.exceptSchemes){
+        step.exceptSchemes=step.exceptSchemes.map(n=>schemeKey(n)===schemeKey(s.name)?name:n).filter(Boolean);
+        if(!step.exceptSchemes.length)delete step.exceptSchemes;
+      }
+    }
     if(name===null)list.splice(index,1);
     else s.name=name;
     u.schemes=list;
@@ -273,7 +291,7 @@ const Desk = (() => {
       }
       for(const step of m.steps)if(!step.done&&step.part===part){
         step.part=name||'General';
-        if(!name)delete step.finish;
+        if(!name){delete step.finish;delete step.exceptSchemes}
       }
     }
   }
@@ -286,10 +304,11 @@ const Desk = (() => {
       else if(assigned(m,s))changeFinish(m,s.part,'');
     }
   }
-  function insert(models,items,atPass) {
+  function insert(models,items,atPass,after='') {
     const steps=items.map(s=>({...s,id:id(),extra:true}));
     for(const m of models) {
-      const at=m.steps.findIndex(s=>!s.done&&(!atPass||pass(s)===atPass));
+      const anchor=after?m.steps.findIndex(s=>s.id===after):-1;
+      const at=after?(anchor<0?-1:anchor+1):m.steps.findIndex(s=>!s.done&&applies(s)&&(!atPass||pass(s)===atPass));
       const copies=structuredClone(steps);
       for(const step of copies) if(Object.hasOwn(m.choices,step.part))step.finish=m.choices[step.part];
       m.steps.splice(at<0?m.steps.length:at,0,...copies);
@@ -313,11 +332,11 @@ const Desk = (() => {
     (db.paintCodes??={})[barcode(code)]=name;
   }
   function supplies(models) {
-    return unique(models.flatMap(m=>m.steps.filter(s=>!s.done).flatMap(s=>s.paints)));
+    return unique(models.flatMap(m=>m.steps.filter(s=>!s.done&&applies(s)).flatMap(s=>s.paints)));
   }
   function stageSupplies(models,phase,unitModels=models){
     const recipes=recipeIndex(unitModels);
-    const steps=models.flatMap(m=>m.steps.filter(s=>s.pass===phase&&!s.done?.skipped));
+    const steps=models.flatMap(m=>m.steps.filter(s=>s.pass===phase&&applies(s)&&!s.done?.skipped));
     const used=unique(steps.flatMap(s=>s.done?.applied??s.done?.paints??[]));
     const planned=unique(steps.flatMap(s=>{
       const recipe=recipes.get(recipeKey(s));
@@ -333,7 +352,7 @@ const Desk = (() => {
     const source=[],pending=new Map(),sync=[];
     for(const m of group(db)){
       const s=m.steps.find(x=>x.id===row.id&&x.part===row.part);
-      if(!s)continue;
+      if(!s||!applies(s))continue;
       const name=currentFinish(m,s);
       if(row.members.includes(m.id)&&s.done&&s.done.id===row.done?.id&&s.finish===row.finish){
         source.push({m,s});
@@ -400,9 +419,10 @@ const Desk = (() => {
     if(positions.size!==order.length||order.length!==expected.length||expected.some(s=>!positions.has(s.id)))
       throw Error('The recipe changed. Reopen the stage.');
     for(const model of models){
-      const sorted=model.steps.filter(s=>s.pass===phase).sort((a,b)=>positions.get(a.id)-positions.get(b.id));
+      const included=s=>s.pass===phase&&positions.has(s.id);
+      const sorted=model.steps.filter(included).sort((a,b)=>positions.get(a.id)-positions.get(b.id));
       let i=0;
-      model.steps=model.steps.map(s=>s.pass===phase?sorted[i++]:s);
+      model.steps=model.steps.map(s=>included(s)?sorted[i++]:s);
     }
   }
   function logTargets(unit,event){
@@ -477,7 +497,7 @@ const Desk = (() => {
     const ids=d.variantIds||d.ids;
     const models=u.models.filter(m=>ids.includes(m.id));
     if(!models.length || models.length!==ids.length||ids.some(id=>!d.ids.includes(id))) throw Error('The selection has changed.');
-    const targets=models.map(m=>m.steps.filter(s=>keys.includes(s.id)&&!s.done&&
+    const targets=models.map(m=>m.steps.filter(s=>keys.includes(s.id)&&!s.done&&applies(s)&&
       (!d.targets||d.targets.some(t=>t.id===s.id&&t.ids.includes(m.id)))));
     if(keys.length&&(targets.some(t=>!t.length)||keys.some(k=>!targets.some(t=>t.some(s=>s.id===k)))))
       throw Error('The chosen steps have changed. Reopen the pass.');
@@ -635,7 +655,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {peers,matchingBase,syncUnits,planTargets,orderRecipe,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
           methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();

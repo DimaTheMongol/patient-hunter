@@ -42,6 +42,7 @@
 - I can rename or delete a component or a single scheme for my unit without losing completed logs.
 - I can view schemes grouped under component headings and adjust spacing independently on each device.
 - I can expand a component to see assignment counts and review its recipes across stages.
+- I can add another coat to a component and exclude schemes that only need one coat from progress and supplies.
 - I can reuse one scheme recipe on pending models while keeping each session’s progress, notes and photos separate.
 - I can correct a past scheme label, transfer a log to pending models or remove one log without deleting the shared step.
 - I can log different paints, settings, notes and photos for each scheme under one step number and see only the applicable recipe on a single model.

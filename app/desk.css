@@ -180,6 +180,12 @@ aside .paper+.paper,aside .reference{margin-top:18px}
 .schemeSession small{display:block;overflow-wrap:anywhere;margin-top:3px}
 .schemeSession button{flex:none}
 .variantStep>.deleteLink{margin:0 12px 8px;color:var(--danger);font-size:13px}
+.scopeActions{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;border-top:1px solid var(--edge)}
+.variantStep>.scopeActions{padding:4px 14px}
+.scopeActions .plain{font-size:13px;padding:0 5px;min-height:44px}
+.schemeChecks{margin:18px 0 6px;border:1px solid var(--edge);border-radius:8px;padding:0 12px;min-width:0}
+.schemeChecks legend{padding:0 6px;color:var(--cyan);font-weight:600}
+.schemeChecks .checkrow{padding:9px 2px}
 .schemeCluster .schemeRow{padding:var(--row-pad) 14px var(--row-pad) 26px;min-height:46px}
 .schemeCluster .schemeRow strong{line-height:1.4}
 .schemeRow span:nth-of-type(2){white-space:nowrap}

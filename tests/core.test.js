@@ -280,6 +280,38 @@ t('Shared step insertion, pending edits and reordering work from either matching
   assert.equal(D.planTargets(db,D.planned(D.group(db))[0]).length,1);
   L.validate(structuredClone(db));
 });
+t('A second fur coat excludes White in both rider units and tracks later assignments',()=>{
+  const db=D.fresh(),a=D.unit('Riders',5),b=D.unit('Riders',15);
+  db.units.push(a,b);D.focus(db,a);
+  for(const u of db.units)u.models.forEach((m,i)=>D.changeFinish(m,'Fur',i===0?'White':'Grey'));
+  const step={part:'Fur',pass:'Basecoats',title:'Bottom Coat',paints:[],detail:''};
+  D.insert(a.models,[step],step.pass);
+  const bottom=a.models[0].steps[0].id;
+  const log={ids:db.selection,part:'Fur',keys:[bottom],title:step.title,note:'First',next:'',uses:[]};
+  D.finishLog(db,log);
+  D.insert(a.models,[{...step,title:'Top Coat',paints:['Grey'],exceptSchemes:['White']}],step.pass,bottom);
+  D.syncUnits(db);
+  const [white,grey]=a.models,top=grey.steps[1].id;
+  assert.deepEqual(D.planned(a.models).map(r=>r.members.length),[5,4]);
+  assert.deepEqual(D.planned(b.models).map(r=>r.members.length),[15,14]);
+  assert.equal(D.next(white),undefined);
+  assert.deepEqual(D.stageSupplies([white],step.pass).planned,[]);
+  assert.deepEqual(D.supplies([white]),[]);
+  assert.throws(()=>D.finishLog(db,{...log,keys:[top],ids:[white.id]}));
+  D.changeFinish(white,'Grey part','White');
+  D.changeFinish(white,'Fur','Grey');assert.equal(D.next(white).id,top);
+  D.changeFinish(white,'Fur','White');
+  D.updateScheme(a,D.schemes(a).findIndex(s=>s.part==='Fur'&&s.name==='White'),'Snow');
+  assert.equal(D.next(white),undefined);
+  D.finishLog(db,{...log,keys:[top],ids:[grey.id],note:'Upper fur'});
+  D.setScope(db,top,'Fur',['Grey']);
+  assert.equal(D.next(white).id,top);
+  assert.equal(D.planned([grey])[1].done.note,'Upper fur');
+  assert.equal(D.planned(b.models)[1].members.length,1);
+  D.reorder([b.models[1]],step.pass,[bottom]);
+  assert.equal(b.models[1].steps[1].id,top);
+  L.validate(structuredClone(db));
+});
 t('New journals contain zero entries, even for old demo callers',()=>{
   assert.deepEqual(D.fresh(true,'wolf'),{units:[],pots:[],photos:{},selection:[],unit:'',rev:0});
   const db=D.fresh(),unit=D.unit('Mine',1);
