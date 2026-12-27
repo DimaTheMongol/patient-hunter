@@ -234,6 +234,27 @@ async function run(){
     await act('history');assert.match(await p.innerText('.historyPosition'),/Priming · Step 3/);
     await act('editLog');await fill('logNote','Sprayed from above');await act('complete');await noModal();
     assert.equal((await get()).db.units[0].models[14].steps[2].done.note,'Sprayed from above');
+    assert.equal(await p.locator('[data-act=free]').count(),0);
+    await act('step','0');await snap('step-delete');await act('reviewDelete');
+    assert.match(await p.innerText('dialog[open]'),/15 models/);await snap('delete-review');
+    await act('close',undefined,'.foot ');await noModal();
+    assert.equal((await get()).db.units[0].models[0].steps.length,3);
+    await act('step','0');await act('reviewDelete');await act('confirmDelete');await noModal();
+    assert.deepEqual(await p.locator('.node').allTextContents(),['01','02']);
+    assert.ok((await get()).db.units[0].models.every(m=>m.steps.length===2));
+    await act('undo',undefined,'footer ');await p.waitForSelector('.step:nth-child(3)');
+    await act('step','1');await act('reviewDelete');await act('confirmDelete');await noModal();
+    assert.ok((await get()).db.units[0].models.every(m=>m.steps.every(s=>s.done)));
+    await act('step','0');await act('editLog');await snap('simple-edit');
+    assert.equal(await p.locator('.partPicker[open]').count(),0);
+    await p.click('.partPicker summary');await p.selectOption('#logPartChoice','__new__');
+    await fill('logPartText','Wolf saddle');await p.locator('#logPartText').blur();
+    await p.locator('[data-act=complete]').scrollIntoViewIfNeeded();
+    await act('complete');await noModal();
+    await act('insert');await p.click('.partPicker summary');await p.selectOption('#partChoice','Wolf saddle');
+    await fill('steps','Prime buckle');await act('addSteps');await noModal();
+    await act('log');await act('free');await fill('logNote','Extra pass');await act('complete');await noModal();
+    assert.ok((await get()).db.units[0].models.every(m=>m.steps.some(s=>s.title==='Prime buckle'&&!s.done)));
     assert.ok((await put((await get()).db.rev,afterAdd)).ok);
     await p.reload();await p.waitForSelector('body[data-access=owner]');
     await act('newUnit');await fill('name','QA unit');await fill('count','2');
@@ -334,6 +355,7 @@ async function run(){
     assert.deepEqual(errors,[]);
     console.log('Passed: empty start, reader permissions, owner login, tags, inventory-driven ranks, uneven layouts, cross-device formation progress, mixed paint tools, inheritance, search, private photo draft, box and paint scanning, retakes, code reuse, cross-device priming, paint logging, rollback, reporting and sign-out.');
   }catch(e){
+    console.log('Form error',await phone?.p.locator('#err').allTextContents());
     console.error(errors,e);
     for(const item of [phone,desk])if(item)await item.snap('failure').catch(()=>{});
     throw e;

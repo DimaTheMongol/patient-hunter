@@ -41,7 +41,7 @@ const paths={
   settings:'M3 7h3m4 0h11M3 17h10m4 0h4M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m7 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
 };
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const editOnly=new Set(['editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
+const editOnly=new Set(['reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
 const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
@@ -63,7 +63,7 @@ const navs=[['bench','Workbench','dial'],['units','Collection','layers'],['rack'
 
 function toast(msg){
   const t=$('#toast');t.textContent=msg;t.className='on';clearTimeout(timer);
-  if(undo&&msg==='Saved to journal')t.insertAdjacentHTML('beforeend',btn('undo','Undo','undo'));
+  if(undo&&['Saved to journal','Step deleted'].includes(msg))t.insertAdjacentHTML('beforeend',btn('undo','Undo','undo'));
   timer=setTimeout(()=>t.className='',3300);
 }
 function error(e){
@@ -284,16 +284,16 @@ function bench(){
     <div class="intro">
     <div class="eyebrow"><i></i> ${esc(labelOf(u))} &nbsp; / &nbsp; ${u.models.length} ${u.models.length===1?'model':'models'}</div>
     <button class="unitSwitch" data-act="pickUnit"><h1>${esc(u.name)}</h1>${icon('down',21)}</button>
-    <div class="actions">${btn(draft?'draft':'log',draft?'Resume draft':'Log step',draft?'edit':'plus','primary') + btn('select',esc(summary())+icon('down',14),'models','secondary') +btn('history','History','circle','plain','','Painting history')}</div>
+    <div class="actions">${btn(draft?'draft':'log',draft?'Resume draft':chosen?'Log next':'Log step',draft?'edit':'plus','primary') + btn('select',esc(summary())+icon('down',14),'models','secondary') +btn('history','History','circle','plain','','Painting history')}</div>
     </div>
   </section>
   <div class="passbar" aria-label="Painting passes">${tabs}</div>
   <div class="board"><div class="sequence"><div class="sectionhead"><h2>${phase}</h2>
-  <div class="links">${rows.filter(r=>r.waiting.length).length>1?btn('batch','Log together','layers'):''}${btn('insert','Add steps','plus')}</div></div>
+  <div class="links">${rows.filter(r=>r.waiting.length).length>1?btn('batch','Log together','layers'):''}${btn('insert','Plan steps','plus')}</div></div>
   ${recent?.next?`<div class="reminder"><b>Next time</b> ${esc(recent.next)}</div>`:''}
    ${rows.length?'<div class="orderHeading"><small>Recipe order · top to bottom</small>'+(rows.length>1?btn('sortSteps','Reorder','layers'):'')+'</div>':''}
   <div class="timeline">${rows.map((x,i)=>stepRow(x,i,chosen)).join('')||sub(editor?(phase==='Priming'?'Log the primer, application method and coverage, or plan the steps first.':'Log a step now or add instructions to plan this stage.'):'No entries in this stage yet.')}</div>
-  <div class="rowActions">${btn('free','Separate note','plus')+btn('history','View history','circle')}</div>
+  <div class="rowActions">${btn('history','View history','circle')}</div>
   </div>
   <aside>
   ${g.length===1&&m.notes?`<section class="paper"><h2>${esc(m.name)}</h2>${sub(m.notes)}</section>`:''}
@@ -316,7 +316,7 @@ function stepRow(x,i,chosen){
   return `<article class="step ${state} ">
   <span class="node">${String(i+1).padStart(2,'0')}</span>
   <div class="stepbody"><button class="stepopen" data-act="step" data-v="${i}">
-  <span class="steptext"><small>${esc(x.part)}${x.done?' · '+(x.done.skipped?'Skipped':icon('check',14)+' Completed · '+day(x.done.date)):scope?' · '+esc(scope):''}</small><strong>${esc(x.title)}</strong></span>
+  <span class="steptext"><small>${genericPart(x.part,x.pass)?'':esc(x.part)+' · '}${x.done?(x.done.skipped?'Skipped':icon('check',14)+' Completed · '+day(x.done.date)):scope?esc(scope):'Planned'}</small><strong>${esc(x.title)}</strong></span>
   ${x.done?.photo?`<img class="thumb" alt="Step photograph" src="${db.photos[x.done.photo]}">`:''}</button>
   <div class="paints">${p.map(n=>usedSwatch(n,x.done)).join('')}${!x.done&&x.finish?editor?btn('finish',esc(x.finish)+icon('down',13),'','method',x.part):'<small>'+esc(x.finish)+'</small>':''}</div>
   ${x.done?.note?`<p class="desc">${esc(x.done.note)}</p>`:''}</div>
@@ -408,25 +408,59 @@ function editUnit(id){
   const u=db.units.find(u=>u.id===id);
   show('Unit details',field('Unit name',input('name',u.name))+'<div id="unitSuggestions"></div>'+organisation(u)+sub('Unit details apply to every model unless you give it an override.'),primary('updateUnit','Save unit',id));
 }
+const genericPart=(part,pass)=>!part||part==='General'||part===pass||part===({Priming:'Primer',Basing:'Base'})[pass];
+function partNames(){
+  const names=db.units.flatMap(u=>u.models.flatMap(m=>[
+    ...Object.keys(m.choices),...m.steps.filter(s=>!genericPart(s.part,s.pass)).map(s=>s.part)
+  ]));
+  return C.unique(names).sort((a,b)=>a.localeCompare(b));
+}
+function partPicker(id,part,pass,required=false){
+  const specific=required?part:genericPart(part,pass)?'':part;
+  const choices=C.unique([specific,...partNames(),'Armour','Boots','Cloak','Fur','Mount','Rider','Shield','Skin','Weapon'].filter(Boolean));
+  const selector='<select id="'+id+'Choice" data-part-choice="'+id+'"><option value="">'+(required?'Choose a part':'Whole model')+'</option>'+
+    opts(choices,specific)+'<option value="__new__">+ Add a part</option></select>';
+  const contents=field('Model part',selector)+'<div hidden id="'+id+'New">'+field('New part',input(id+'Text','','e.g. Saddle'))+'</div>';
+  return required?contents:'<details class="partPicker" '+(specific?'open':'')+'><summary>Specific part (optional)</summary>'+contents+'</details>';
+}
+function readPart(id,pass,required=false){
+  const choice=val(id+'Choice');
+  if(choice==='__new__'){
+    const raw=val(id+'Text').replace(/\s+/g,' ');
+    return partNames().find(n=>n.toLowerCase()===raw.toLowerCase())||raw;
+  }
+  return choice||(required?'':defaultPart(pass));
+}
+function reviewDelete(id){
+  if(draft)return draftBlock();
+  const x=currentRows().find(s=>s.id===id);
+  if(!x)throw Error('Reopen the step.');
+  const count=x.members.length,scope=count===1?modelBy(x.members[0]).name:count+' models';
+  const shared=x.events.some(event=>unit().models.some(m=>m.steps.some(s=>s.done?.id===event.id&&(s.id!==id||!x.members.includes(m.id)))));
+  show('Delete step?', '<strong>'+esc(x.title)+'</strong>'+
+    sub('Remove this step and its recorded work from '+scope+' in '+unit().name+'? The other steps will be renumbered.')+
+    (shared?sub('Shared log details will remain on the other steps or models.'):'')+
+    sub('Paint stock and model milestones stay unchanged.'),
+    btn('close','Cancel')+btn('confirmDelete','Delete step','','primary destructive',id));
+}
 function finishForm(part=''){
   if(draft)return draftBlock();
   show('Component scheme',sub('Name the colours or method for a part of '+summary()+'. Completed work keeps its original scheme.')+
-    field('Component',input('part',part,'Component name'))+
+    partPicker('part',part,phase,true)+
     field('Scheme',input('finishName',Object.hasOwn(lead().choices,part)?lead().choices[part]:'','Colour or method')),
     primary('applyFinish','Save scheme'));
 }
-const defaultPart=()=>({Priming:'Primer',Varnish:'Varnish',Basing:'Base'})[phase]||'General';
+const defaultPart=(pass=phase)=>({Priming:'Primer',Varnish:'Varnish',Basing:'Base'})[pass]||'General';
 function insertForm(){
   if(draft)return draftBlock();
-  const s=currentRow();
-  show('Add steps · '+phase,field('Which models?',`<select id="target"><option value="">${esc(summary())}</option>${models().length===1?'':models().map(m=>`<option value="${m.id}">${esc(m.name)} only</option>`).join('')}</select>`)+
-  field('Component',input('part',s?.part||defaultPart()))+
+  show('Plan steps · '+phase,sub('Write instructions for later. Use Log step to record work you have already done.')+field('Which models?',`<select id="target"><option value="">${esc(summary())}</option>${models().length===1?'':models().map(m=>`<option value="${m.id}">${esc(m.name)} only</option>`).join('')}</select>`)+
+  partPicker('part','',phase)+
   field('One instruction per line','<textarea id="steps" rows="4" placeholder="Describe the method and name any paints used"></textarea>')+
-  sub('Recognised paints appear when you log the step.'),primary('addSteps','Add steps'));
+  sub('Recognised paints appear when you log the step.'),primary('addSteps','Save plan'));
 }
 function entryHTML(x){
   const d=x.done;
-  return `<small>${esc(x.part)}${x.finish?' · '+esc(x.finish):''}</small>
+  return `<small>${[genericPart(x.part,x.pass)?'':x.part,x.finish].filter(Boolean).map(esc).join(' · ')}</small>
   <p>${esc(x.detail)}</p>
   ${d?`<p class="entry">${esc(d.note)}</p><small>${day(d.date)} · ${new Date(d.date).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · ${d.skipped?'Skipped':'Completed'}</small>`:''}
   <div class="paints">${(d?.applied||d?.paints||x.paints).map(n=>usedSwatch(n,d)).join('')}</div>
@@ -437,17 +471,17 @@ function viewStep(i){
   const x=currentRows()[i];
   const edits=editor?x.events.filter(d=>!d.skipped).map(d=>btn('editLog','Edit log'+(x.events.length>1?' · '+day(d.date)+' · '+esc(d.note.slice(0,30)):''),'edit','secondary',d.id)).join(''):'';
   show('Step '+(Number(i)+1)+' · '+x.title,entryHTML(x)+edits+(x.waiting.length?btn('editPlan','Edit planned step','edit','plain',i):''),
-    x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i));
+    btn('reviewDelete','Delete step','','plain deleteLink',x.id)+(x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i)));
 }
 function editPlan(i){
   if(draft)return draftBlock();
   const x=currentRows()[i];
   show('Edit planned step',sub('Applies to '+x.waiting.length+' pending model(s).')+
-    field('Component',input('planPart',x.part))+field('Instruction','<textarea id="planTitle" rows="3">'+esc(x.title)+'</textarea>'),
+    partPicker('planPart',x.part,x.pass)+field('Instruction','<textarea id="planTitle" rows="3">'+esc(x.title)+'</textarea>'),
     primary('savePlan','Save changes',i));
 }
 function savePlan(i){
-  const row=currentRows()[i],part=requireText(val('planPart')),title=requireText(val('planTitle'));
+  const row=currentRows()[i],part=requireText(readPart('planPart',row.pass)),title=requireText(val('planTitle'));
   const paints=C.detect(title,listPaints()).names;
   return change(d=>{
     for(const m of C.group(d))if(row.waiting.includes(m.id)){
@@ -464,7 +498,7 @@ function savePlan(i){
 function sortSteps(){
   if(draft)return draftBlock();
   show('Reorder · '+phase,sub(summary()+' · Move steps into recipe order. History keeps the original dates.')+
-    '<div class="orderList">'+currentRows().map(x=>'<div class="orderItem" data-key="'+x.id+'"><div class="grow"><small>'+esc(x.part)+'</small><strong>'+esc(x.title)+'</strong>'+
+    '<div class="orderList">'+currentRows().map(x=>'<div class="orderItem" data-key="'+x.id+'"><div class="grow"><small>'+esc(genericPart(x.part,x.pass)?(x.done?x.done.skipped?'Skipped':'Completed':'Planned'):x.part)+'</small><strong>'+esc(x.title)+'</strong>'+
       (x.done?.note?'<span>'+esc(x.done.note)+'</span>':'')+'</div>'+
       btn('moveStep','','back','round earlier','up','Move earlier')+btn('moveStep','','next','round later','down','Move later')+'</div>').join('')+'</div>',
     primary('saveOrder','Save order'));
@@ -558,7 +592,8 @@ function logForm(){
   const who=e.ids.length<=3?e.ids.map(i=>esc(modelBy(i).name)).join(', '):e.ids.length+' models';
   show(e.event?'Edit log':e.pass==='Priming'?'Log priming':'Log step',`<div class="context"><strong>${action}</strong><p>${who} · ${esc(unit().name)}</p></div>
   ${e.event?sub('Changes apply to the original '+e.ids.length+' model'+(e.ids.length===1?'':'s')+'. Stock and the log date stay unchanged.'+(e.keys.length>1?' This shared log covers '+e.keys.length+' parts. Each part keeps its own instruction.':'')):''}
-  ${!e.step?field('Component',input('logPart',e.part))+field('Title',input('logTitle',e.title,'Painting note')):sub(e.part+' · '+(e.pass||phase)+'. Remove any paints you did not use.'+(e.keys?.length>1?' Each part keeps its selected colours. New colours apply to all selected parts.':''))}
+  ${!e.step?(e.keys?.length>1?'':partPicker('logPart',e.part,e.pass))+field('Title',input('logTitle',e.title,'Painting note')):sub((genericPart(e.part,e.pass)?'':e.part+' · ')+(e.pass||phase)+'. Remove any paints you did not use.'+(e.keys?.length>1?' Each part keeps its selected colours. New colours apply to all selected parts.':''))}
+  ${e.step&&!draft?btn('free','Log a different step','plus','plain'):''}
   <div id="photo">${photoHTML()}</div>
   ${field('What did you do?',`<textarea id="logNote" rows="3" placeholder="Type or dictate a note, including paints and results…">${esc(e.note)}</textarea>`)}
   <div class="sectionhead"><b>Paints & materials</b><div class="links">${(e.event?'':btn('scan','Scan','barcode','plain','log'))+btn('findPaint','Add paint','plus')}</div></div>
@@ -645,6 +680,7 @@ async function photo(file){
 }
 async function complete(){
   if(photoReading)throw Error('Your photo is still loading.');
+  if($('#logPartChoice'))editing.part=requireText(readPart('logPart',editing.pass));
   if(editing.event){
     editing.title=requireText(editing.title.trim());
     editing.part=requireText(editing.part.trim());
@@ -734,6 +770,7 @@ async function restore(file){
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
+  reviewDelete,confirmDelete:id=>draft?draftBlock():change(d=>C.deleteStep(d,id),'Step deleted'),
   editLog,editPlan,savePlan,sortSteps,saveOrder,
   collectionMode:Formation.switchTo,editRanks:Formation.edit,saveRanks:Formation.save,
   scan:v=>Scanner.open(v),chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
@@ -769,12 +806,12 @@ const actions={
   updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),
   finishes:()=>finishForm(),finish:finishForm,
   applyFinish:()=>{
-    const part=requireText(val('part')),name=requireText(val('finishName'));
+    const part=requireText(readPart('part',phase,true)),name=requireText(val('finishName'));
     return change(d=>C.group(d).forEach(m=>C.changeFinish(m,part,name)),'Scheme saved');
   },
   insert:insertForm,
   addSteps:()=>{
-    const part=requireText(val('part')),target=val('target');
+    const part=requireText(readPart('part',phase)),target=val('target');
     const steps=val('steps').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(title=>({title,part,paints:C.detect(title,listPaints()).names,detail:''}));
     if(!steps.length)throw Error('Enter at least one step.');
     return change(d=>{if(target)d.selection=[target,...d.selection.filter(id=>id!==target)];C.insert(C.group(d).filter(m=>!target||m.id===target),steps.map(s=>({...s,pass:phase})),phase)},'Steps added',{top:true});
@@ -853,7 +890,15 @@ document.addEventListener('input',e=>{
   if(el.id==='paintQuery')matches();
   if(el.hasAttribute('data-size')){editing.uses[el.dataset.size].brushSize=el.value;keep()}
   if(el.id==='logNote')updateNote();
-  if(['logPart','logTitle','logNext'].includes(el.id)){
+  if(el.dataset.partChoice){
+    const custom=$('#'+el.dataset.partChoice+'New');
+    custom.hidden=el.value!=='__new__';
+    if(!custom.hidden)custom.querySelector('input').focus();
+  }
+  if(el.id==='logPartText'||el.id==='logPartChoice'){
+    editing.part=readPart('logPart',editing.pass);keep();
+  }
+  if(['logTitle','logNext'].includes(el.id)){
     editing[el.id.slice(3).toLowerCase()]=el.value;
     if(el.id==='logNext')editing.manualNext=true;
     keep()

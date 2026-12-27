@@ -7,6 +7,26 @@ const L=require('../app/storage.js');
 const vm=require('node:vm');
 const rows=vm.runInNewContext(require('node:fs').readFileSync('app/paints.js','utf8')+';paintSource');
 const list=D.catalogue(Array.from(rows));
+t('Step deletion follows the selection and only removes a photo after its last use',()=>{
+  const db=dbWithRiders(3),u=D.active(db),photo='/api/photo/'+'d'.repeat(64);
+  const event=D.finishLog(db,{ids:u.models.map(m=>m.id),pass:'Priming',title:'Primer',part:'Primer',
+    note:'Thin coat',photo,next:'Dry',uses:[{name:'Black',pot:'new'}]});
+  const stock=structuredClone(db.pots),other=structuredClone(u.models[1]);
+  D.deleteStep(db,event.id);
+  assert.equal(u.models[0].steps.some(s=>s.id===event.id),false);
+  assert.equal(u.models[0].stage,'Primed');assert.deepEqual(u.models[1],other);
+  assert.equal(db.photos[event.id],photo);L.validate(db);
+  assert.throws(()=>D.deleteStep(db,event.id));
+  D.focus(db,u);D.deleteStep(db,event.id);
+  assert.equal(db.photos[event.id],undefined);assert.deepEqual(db.pots,stock);L.validate(db);
+});
+t('Removing a step from a shared log leaves its other part intact',()=>{
+  const db=dbWithRiders(1),m=D.current(db),keys=m.steps.slice(0,2).map(s=>s.id);
+  const event=D.finishLog(db,{ids:[m.id],keys,part:'Shirt, Boots',title:'Basecoat',note:'Blue',
+    photo:'/api/photo/'+'c'.repeat(64),next:'',uses:[]});
+  D.deleteStep(db,keys[0]);assert.equal(m.steps[0].id,keys[1]);
+  assert.equal(m.steps[0].done.id,event.id);assert.ok(db.photos[event.id]);L.validate(db);
+});
 t('Shared corrections preserve dates, media and inventory and stay scoped to the saved event',()=>{
   const db=dbWithRiders(3),u=D.active(db),photo='/api/photo/'+'a'.repeat(64);
   const event=D.finishLog(db,{ids:u.models.slice(0,2).map(m=>m.id),pass:'Priming',title:'Undercoat',part:'All',
@@ -14,8 +34,10 @@ t('Shared corrections preserve dates, media and inventory and stay scoped to the
   const stock=structuredClone(db.pots),other=structuredClone(u.models[2]);
   const draft=D.editDraft(db,event.id);
   assert.ok(L.validDraft(draft,db));assert.equal(draft.photo,photo);
+  draft.part='Fur';u.models[0].choices.Fur='Grey';
   draft.note='Revised';draft.uses[0].method='Paintbrush';draft.uses[0].brushSize='2';
   D.revise(db,draft);L.validate(db);
+  assert.equal(u.models[0].steps[0].finish,'Grey');assert.equal(u.models[1].steps[0].finish,undefined);
   for(const m of u.models.slice(0,2)){
     const d=m.steps[0].done;
     assert.equal(d.id,event.id);assert.equal(d.date,event.date);assert.equal(d.note,'Revised');

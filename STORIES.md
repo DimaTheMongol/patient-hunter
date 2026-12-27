@@ -34,6 +34,8 @@
 - I can log priming, basecoats, washes, highlights, varnish and basing in any order.
 - Logging primer marks early-stage models as primed and keeps later milestones intact.
 - I can add instructions one per line, skip an instruction or record an unplanned step.
+- I can choose a saved model part or add one when a step applies to a specific area.
+- I can review and remove a step from selected models and undo the deletion.
 - I can name a colour scheme for each component and keep the scheme used on completed steps.
 - I can add steps for a character and return to the shared plan.
 - I can log multiple parts or models together and keep each part’s paint list.

@@ -9,13 +9,17 @@ One shared painting journal lives on Cloudflare. Everyone can read saved models,
 1. Open **Sign in** and paste your private owner code. Do this once in each browser. The cookie lasts up to 180 days unless you sign out, clear browser data or rotate the code. Anyone with the code can edit. Store it in a password manager and keep it out of screenshots, notes and issues.
 2. Choose **New unit → Scan box barcode** or type a few letters in **Unit name** and tap a suggestion. Check the count, which defaults to one. Picking an army fills in game and faction. Choose a tribe, clan or sept if applicable. Tap tags to add or remove them, or use **All tags**. Each model inherits unit details. Use the pencil in **Collection → Model list** for individual overrides. Filter or search by name, game, notes, stage or #tag.
 3. Select the models you are working on. In **Priming**, choose **Log step**. Enter paints, method, coverage and a photo. Check the suggested supplies and leave a reminder. Choose **Save & next** to publish the entry.
-4. Switch freely between priming, basecoats, washes, highlights, varnish and basing. Use **Add steps** for planned work, **Log together** for multiple parts or **Separate note** for unplanned work. A character can have extra instructions alongside common steps. **History** shows the most recent work first.
+4. Switch freely between priming, basecoats, washes, highlights, varnish and basing. **Plan steps** lists work for later. **Log next** opens the next pending instruction. Choose **Log a different step** there to record extra work while leaving that instruction pending. **Log together** covers multiple parts. **History** shows the most recent work first.
 5. To pause, wait for **Private draft saved**. Choose **Resume draft** to continue on either device. Finish or discard this draft before switching models. Open idle pages check for changes every 30 seconds and on return. If two devices make changes at once, the older save is blocked. Copy unsaved text before reloading.
 6. Choose **Paint rack → Check a list** to paste or import paint names and quantities. Only the missing quantities are proposed. Confirm physical condition while logging a step using **Add my pot** or an existing pot. **Log only / borrowed** leaves stock unchanged.
 
 The header colour control switches between Sa’cea, Hologram and Night watch. This preference stays in the browser. Journal changes need a connection.
 
 ## Correct a recipe
+
+For a whole-model step, leave **Specific part** closed. For a detail such as a saddle, open it and choose a model part or add one. The picker reuses parts from saved steps and component schemes.
+
+To remove a planned, completed or skipped step, select the intended models, tap the step title and choose **Delete step**. Review the scope before confirming. Other models, paint stock and milestones stay unchanged. Shared photos remain available while another step references them. Use **Undo** before your next change or restore a previous version in Settings.
 
 Read each stage from top to bottom. Every step keeps a visible position alongside its status. Open **View → Edit log** on a completed step, or use **History → Edit log**. Check the number of affected models before saving. An edit changes the original shared entry for those models, even if you are viewing only one of them. It preserves the original timestamp and leaves stock untouched. For a planned step, tap its title and choose **Edit planned step**.
 

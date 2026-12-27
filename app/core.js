@@ -133,6 +133,19 @@ const Desk = (() => {
   function supplies(models) {
     return unique(models.flatMap(m=>m.steps.filter(s=>!s.done).flatMap(s=>s.paints)));
   }
+  function deleteStep(db,key){
+    const affected=group(db).filter(m=>m.steps.some(s=>s.id===key));
+    if(!affected.length)throw Error('This step has changed. Reopen the recipe.');
+    const photos=new Set();
+    for(const model of affected){
+      const index=model.steps.findIndex(s=>s.id===key);
+      const [step]=model.steps.splice(index,1);
+      if(step.done?.photo)photos.add(step.done.photo);
+    }
+    for(const id of photos){
+      if(!db.units.some(u=>u.models.some(m=>m.steps.some(s=>s.done?.photo===id))))delete db.photos[id];
+    }
+  }
   function reorder(models,phase,order){
     const positions=new Map(order.map((id,i)=>[id,i]));
     const expected=planned(models).filter(s=>s.pass===phase);
@@ -165,12 +178,16 @@ const Desk = (() => {
     if(!targets?.length||targets.some(({m,s})=>!d.ids.includes(m.id)||!d.keys.includes(s.id)))
       throw Error('The log changed. Reopen the entry.');
     const paints=unique(d.uses.map(u=>u.name)),tools=applications(d);
-    for(const {s} of targets){
+    for(const {m,s} of targets){
       const old=s.done;
       const updated={...old,note:d.note,next:d.next,action:d.title,parts:d.part,paints,photo:d.photo?d.event:''};
       if(tools.length)updated.applications=tools;else delete updated.applications;
       if(old.applied)updated.applied=paints.filter(n=>old.applied.includes(n)||!old.paints.includes(n));
       if(d.keys.length===1){
+        if(s.part!==d.part){
+          delete s.finish;
+          if(Object.hasOwn(m.choices,d.part))s.finish=m.choices[d.part];
+        }
         s.title=d.title;s.part=d.part;
         if(s.id===d.event)s.paints=paints;
       }
@@ -333,6 +350,6 @@ const Desk = (() => {
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
           methods,bases,rankWidths,validWidths,layout,complete,ranks,totals,
-          changeFinish,insert,stock,supplies,finishLog,editDraft,revise,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
+          changeFinish,insert,stock,supplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;
