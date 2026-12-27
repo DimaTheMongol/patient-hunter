@@ -1,138 +1,132 @@
 'use strict';
+// Run only against the local Wrangler fixture. Never seed the real site.
 const {chromium,webkit,devices}=require('playwright');
-const path=require('node:path');
+const path=require('node:path'),fs=require('node:fs');
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const {pathToFileURL}=require('node:url');
-const root=process.env.PH_QA || 'test-output';
+const root=process.env.PH_QA||'test-output';
 fs.mkdirSync(root,{recursive:true});
-const url=pathToFileURL(path.resolve('output/Patient Hunter.html')).href;
-async function test(mobile){
-  const mode=mobile?'ios':'chrome',errors=[];
-  const browser=await (mobile?webkit:chromium).launch(mobile?{}:{channel:'chrome'});
-  const context=await browser.newContext({...mobile?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1280,height:940}},acceptDownloads:true});
-  // On Windows, WebKit's offline switch blocks even file:// navigation.
-  // Block all network routes explicitly and also allow only the remote model reference in the request log.
-  await context.route(/^https?:/,route=>route.abort());
-  if (!mobile) await context.setOffline(true);
-  let page;
-  async function open(){
-    page=await context.newPage();page.setDefaultTimeout(3600);
-    page.on('pageerror',e=>errors.push(e.message));
-    page.on('request',r=>{if(r.url().startsWith('http')&&!r.url().startsWith('https://assets.warhammer-community.com/'))errors.push(r.url())});
-    await page.goto(url);await page.waitForSelector('[data-act=space]');
-  }
-  const snap=n=>page.screenshot({path:path.join(root,mode+'-'+n+'.png')});
-  const act=(a,v)=>page.locator('[data-act="'+a+'"]'+(v===undefined?'':'[data-v="'+v+'"]')).first().click();
-  const dialog=a=>page.locator('dialog [data-act="'+a+'"]').first().click();
-  const fill=(id,s)=>page.locator('#'+id).fill(s);
-  const state=()=>page.evaluate(()=>db);
-  const wait=async()=>{await page.locator('dialog').waitFor({state:'hidden'});await page.waitForTimeout(90)};
-  try{
-    await open();
-    await snap('start');
-    const initialState=await state();
-    // Exercise both entry points without sending a test issue to GitHub.
-    await act('settings');await dialog('issues');
-    await page.locator('#issueForm [value=Idea]').check();
-    await page.fill('#issueForm [name=summary]','Record a primer & colour');
-    await page.fill('#issueForm textarea','Add a primer choice before the first coat.');
-    await snap('issue');
-    await dialog('close');await wait();await act('issues');
-    assert.equal(await page.inputValue('#issueForm [name=summary]'),'Record a primer & colour');
-    assert.ok(await page.isChecked('#issueForm [value=Idea]'));
-    const request=context.waitForEvent('request',{predicate:r=>r.url().startsWith('https://github.com/'),timeout:5000});
-    await page.click('#sendIssue');
-    const dest=new URL((await request).url());
-    assert.equal(dest.pathname,'/DimaTheMongol/patient-hunter/issues/new');
-    assert.equal(dest.searchParams.get('title'),'[Idea] Record a primer & colour');
-    assert.equal(dest.searchParams.get('labels'),'enhancement');
-    assert.equal(dest.searchParams.get('body'),'**Area** · Workbench\n\nAdd a primer choice before the first coat.');
-    await page.click('#clearIssueDraft');
-    assert.equal(await page.inputValue('#issueForm textarea'),'');
-    await dialog('close');await wait();
-    assert.deepEqual(await state(),initialState);
-    await page.evaluate(()=>window.scrollTo(0,0));
-    const initialSwatch=await page.locator('.step .daub').first().evaluate(el=>getComputedStyle(el).backgroundColor);
-    for(const theme of ['halo','night','sacea']){
-      await act('display');await act('theme',theme);await wait();
-      await page.reload();await page.waitForSelector('.step');
-      assert.equal(await page.locator('html').getAttribute('data-display'),theme);
-      assert.deepEqual(await state(),initialState);
-      assert.equal(await page.locator('.step .daub').first().evaluate(el=>getComputedStyle(el).backgroundColor),initialSwatch);
-    }
-    await act('log');await fill('logNote','First coat. Next use Khorne Red.');
-    await page.setInputFiles('#photoInput',path.resolve('app/mark-192.png'));
-    await page.waitForSelector('#photo img');
-    await page.waitForTimeout(160);
-    await snap('log');
-    await page.close();await open();
-    await act('display');await act('theme','halo');await wait();
-    await act('draft');
-    assert.equal(await page.locator('#logNote').inputValue(),'First coat. Next use Khorne Red.');
-    assert.equal(await page.locator('#photo img').count(),1);
-    await act('complete');await wait();
-    const a=await state();
-    assert.equal(a.units[0].models[0].steps[0].done.paints.join(),'Eshin Grey');
-    assert.ok(!a.units[0].models[1].steps[0].done);
-    assert.equal(a.pots.find(p=>p.name==='Khorne Red').used,'');
-    assert.equal(Object.keys(a.photos).length,1);
-    await snap('saved');
-    await act('finish','Wolf fur');await snap('fur');await act('close');await wait();
-    await act('finish','Boots');
-    await page.check('input[value="Black leather"]');await act('applyFinish');await wait();
-    assert.equal((await state()).units[0].models[0].choices.Boots,'Black leather');
-    assert.equal((await state()).units[0].models[1].choices.Boots,'Brown leather');
-    await act('undo');await wait();
-    assert.equal((await state()).units[0].models[0].choices.Boots,'Brown leather');
-    await act('pass','Washes');await act('batch');
-    await page.check('[data-row="1"]');await page.check('[data-row="3"]');
-    await act('batchLog');await fill('logNote','One thin wash');await act('complete');await wait();
-    assert.equal(await page.locator('.step.done').count(),2);
-    await act('pass','Basing');assert.equal(await page.locator('.step').count(),5);
-    await act('logRow','3');await act('complete');await wait();
-    await act('history');assert.equal(await page.locator('.history').count(),3);
-    assert.match(await page.locator('.history').first().innerText(),/Place tufts/);
-    await act('close');await wait();await act('pass','Basecoats');
-    assert.equal(await page.locator('.step.done').count(),1);
-    await act('pickUnit');await page.locator('dialog [data-act=pick]').last().click();await wait();
-    await act('pass','Highlights');
-    await act('insert');await page.selectOption('#target',{index:1});await act('example');await act('addSteps');await wait();
-    await act('log');await act('complete');await wait();
-    await page.reload();await page.waitForSelector('.current');
-    assert.match(await page.locator('.current').innerText(),/Pick out the ears/);
-    await act('log');await act('complete');await wait();
-    assert.match(await page.locator('.current').innerText(),/Highlight the skin/);
-    await act('space');await act('switch','own');await wait();
-    await act('newUnit');await fill('name','Test riders');await fill('count','3');await page.selectOption('#template','wolf');await act('create');await wait();
-    await act('tab','rack');await act('import');await act('demoPaste');await act('preview');
-    await page.selectOption('#bulk','Open');await act('importSave');await wait();
-    await act('import');await act('demoPaste');await act('preview');await act('importSave');await wait();
-    assert.equal((await state()).pots.length,4);
-    await act('tab','bench');
-    await act('pass','Basecoats');await act('free');await fill('logNote','Shaded with Agrax Earthshade. That pot is nearly empty. Next use Khorne Red.');
-    await page.setInputFiles('#photoInput',path.resolve('app/mark-192.png'));
-    await page.waitForSelector('#photo img');
-    await act('complete');await wait();
-    let db=await state();
-    assert.equal(Object.keys(db.photos).length,1);
-    assert.equal(new Set(db.units[0].models.map(m=>m.steps[0].done.photo)).size,1);
-    assert.equal(db.pots.find(p=>p.name==='Agrax Earthshade').status,'Low');
-    assert.equal(db.pots.find(p=>p.name==='Khorne Red').used,'');
-    await act('settings');await snap('backup');
-    const download=page.waitForEvent('download',{timeout:4000});await act('backup');
-    const dl=await download;const file=path.join(root,mode+'-test.json');await dl.saveAs(file);
-    assert.equal(JSON.parse(fs.readFileSync(file)).db.units.length,1);
-    await act('restore');await page.setInputFiles('#restore',file);await act('replace');await wait();
-    await page.reload();await page.waitForSelector('[data-act=space]');
-    assert.equal((await state()).units[0].name,'Test riders');
-    assert.equal(Object.keys((await state()).photos).length,1);
-    await page.locator('.step.done .thumb').first().waitFor();
-    assert.ok(await page.locator('.step.done .thumb').first().evaluate(im=>im.naturalWidth>0));
-    assert.deepEqual(errors,[]);
-    console.log(mode,'offline browser flow passed');
-  } catch(err){console.error(errors);await snap('error').catch(()=>{});throw err}
-  finally{await browser.close()}
+const url='https://127.0.0.1:8794';
+function fetch(address,{headers={},method='GET',body}={}){
+  assert.equal(new URL(address).origin,url);
+  return new Promise((resolve,reject)=>{
+    const req=require('node:https').request(address,{method,headers,rejectUnauthorized:false},res=>{
+      const chunks=[];
+      res.on('data',chunk=>chunks.push(chunk));
+      res.on('end',()=>resolve({status:res.statusCode,ok:res.statusCode===200,
+        headers:{get:key=>res.headers[key]?.[0]},json:()=>JSON.parse(Buffer.concat(chunks))}));
+    });
+    req.on('error',reject);
+    req.end(body);
+  });
 }
-(async()=>{for(const mobile of [true,false])await test(mobile)})().catch(e=>{console.error(e);process.exitCode=1});
-
+const code='local-fixture-only-1234567';
+const headers={Origin:url,'X-Journal':'1'};
+async function call(p,method='GET',body,cookie=''){
+  const r=await fetch(url+'/api/'+p,{method,headers:{...headers,Cookie:cookie},body:typeof body==='string'?body:JSON.stringify(body)});
+  return {ok:r.ok,status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};
+}
+async function run(){
+  const auth=await call('session','POST',code);
+  assert.equal(auth.status,200);
+  const key=auth.cookie, get=async()=> (await call('journal','GET',undefined,key)).body;
+  const current=await get();
+  const empty=require('../app/core').fresh();
+  const put=(rev,db)=>call('journal','PUT',{rev,db,clear:true},key);
+  assert.ok((await put(current.db.rev,empty)).ok);
+  assert.equal((await put(current.db.rev,empty)).status,409);
+  assert.equal((await call('session','POST','bad-code')).status,401);
+  assert.equal((await call('journal','PUT',{})).status,403);
+  assert.equal((await call('backups')).status,403);
+  assert.equal((await fetch(url+'/api/journal',{method:'PUT',headers:{Cookie:key,Origin:'https://example.org'}})).status,403);
+  const browsers=[];
+  const errors=[];
+  async function view(mobile,name){
+    const browser=await (mobile?webkit:chromium).launch(mobile?{}:{channel:'chrome'});
+    browsers.push(browser);
+    const context=await browser.newContext({ignoreHTTPSErrors:true,...(mobile?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1330,height:900}})});
+    await context.route('https://github.com/**',r=>r.abort());
+    const p=await context.newPage();
+    p.setDefaultTimeout(5200);
+    p.on('pageerror',e=>errors.push(e.message));
+    p.on('response',r=>{if(r.status()>=400&&r.url().startsWith(url))console.log(name,r.status(),r.url())});
+    const snap=label=>p.screenshot({path:path.join(root,name+'-'+label+'.png')});
+    const act=async (a,v,scope='')=>p.locator(scope+'[data-act="'+a+'"]'+(v===undefined?'':'[data-v="'+v+'"]')).first().click();
+    const noModal=()=>p.waitForSelector('dialog',{state:'hidden'});
+    const fill=(id,t)=>p.fill('#'+id,t);
+    async function login(){
+      await act('access');await fill('ownerCode',code);await p.click('[form=accessForm]');
+      await p.waitForSelector('body[data-access=owner]');
+    }
+    await p.goto(url);await p.waitForSelector('body[data-access=reader]');
+    return {p,snap,act,noModal,fill,login,context};
+  }
+  let phone,desk;
+  try{
+    phone=await view(true,'phone');desk=await view(false,'desktop');
+    const {p,act,fill,noModal,snap}=phone;
+    assert.equal(await p.locator('[data-act=newUnit]').count(),0);
+    await snap('public');await desk.snap('public');
+    await phone.login();await snap('empty');
+    await desk.login();await desk.snap('empty');
+    await act('newUnit');await fill('name','QA unit');await fill('count','2');
+    await fill('org-faction','Faction one');await fill('org-army','Army one');await fill('org-tribe','North');await fill('org-tags','infantry, metal, Metal');
+    await act('create');await noModal();
+    await p.waitForSelector('[data-v=Priming].active');await snap('unit');
+    await act('tab','units');await act('editModel');await fill('mname','Captain');await fill('org-tribe','South');await fill('org-tags','character');await act('updateModel');await noModal();
+    await fill('collectionQuery','south #character');assert.equal(await p.locator('.modelrow').count(),1);
+    await snap('search');await act('resetFilters');
+    await p.selectOption('[data-facet=tribe]','North');assert.equal(await p.locator('.modelrow').count(),1);
+    await act('resetFilters');await act('pick');
+    await act('log');await fill('logNote','Applied Chaos Black. Next check the missed edges.');
+    await p.setInputFiles('#photoInput',path.resolve('app/mark-192.png'));
+    await p.waitForSelector('#photo img');await p.getByText('Private draft saved',{exact:true}).waitFor();
+    const draft=(await get()).draft;
+    assert.ok(draft.photo);assert.ok(draft.next);assert.equal((await call('journal')).body.draft,null);
+    assert.equal((await fetch(url+draft.photo)).status,404);await snap('priming');
+    await act('close');await noModal();
+    await desk.p.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await desk.act('draft');await desk.act('complete');await desk.noModal();
+    const saved=(await get()).db;
+    assert.equal(saved.units[0].models[0].stage,'Primed');
+    assert.ok(saved.units[0].models.every(m=>m.steps[0].pass==='Priming'));
+    assert.equal((await fetch(url+draft.photo)).status,200);
+    await p.reload();await p.waitForSelector('.thumb');
+    await act('pass','Basecoats');await act('insert');await fill('steps','Use Khorne Red');await act('addSteps');await noModal();
+    await act('log');await p.selectOption('[data-pot]','new');await act('complete');await noModal();
+    assert.equal((await get()).db.pots.length,1);
+    await act('settings');await act('snapshots');await act('snapshot');await act('replace');await noModal();
+    assert.equal((await get()).db.pots.length,0);
+    // Export from a separate owner session, reset the fixture and restore the file with photos.
+    await desk.p.reload();await desk.p.waitForSelector('.thumb');
+    const file=path.join(root,'test-export.json');
+    await desk.act('settings');
+    const [download]=await Promise.all([desk.p.waitForEvent('download',{timeout:8000}),desk.act('backup')]);
+    await download.saveAs(file);
+    const exported=JSON.parse(fs.readFileSync(file,'utf8'));
+    assert.match(Object.values(exported.db.photos)[0],/^data:image\/jpeg;base64,/);
+    assert.ok((await put((await get()).db.rev,empty)).ok);
+    assert.equal((await fetch(url+draft.photo)).status,404);
+    await desk.p.reload();await desk.act('settings');await desk.act('restore');
+    await desk.p.setInputFiles('#restore',file);
+    await desk.act('replace');await desk.noModal();
+    assert.equal((await fetch(url+draft.photo)).status,200);
+    assert.deepEqual((await get()).db.units,exported.db.units);
+    await p.reload();await p.waitForSelector('img.thumb');
+    await act('settings');await act('issues',undefined,'dialog ');await p.fill('[name=summary]','A & B');await p.fill('[name=details]','Steps');
+    const outbound=phone.context.waitForEvent('request',{predicate:r=>r.url().startsWith('https://github.com/')});
+    await p.click('#sendIssue');assert.equal(new URL((await outbound).url()).searchParams.get('title'),'[Bug] A & B');
+    await act('close');await noModal();await act('settings');await act('logout');await p.waitForSelector('body[data-access=reader]');
+    await p.waitForSelector('img.thumb');
+    assert.equal(await p.locator('[data-act=log],[data-act=addPot],[data-act=editModel]').count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('Passed: empty start, reader permissions, owner login, tags, inheritance, search, private photo draft, cross-device priming, paint logging, rollback, reporting and sign-out.');
+  }catch(e){
+    console.error(errors,e);
+    for(const item of [phone,desk])if(item)await item.snap('failure').catch(()=>{});
+    throw e;
+  }finally{
+    await Promise.all(browsers.map(b=>b.close()));
+    const state=await get();await put(state.db.rev,empty);
+  }
+}
+run().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -11,12 +11,9 @@ const encoded=v=>JSON.stringify(v).replaceAll('<','\\u003c');
 write('paints.js','// Miniature Painter Pro, Citadel Colour · 27 Dec 2026\nconst paintSource='+encoded(rows)+';\nconst paintLicence='+encoded(read('../reference/PAINT-LICENSE.txt'))+';\n');
 console.log('Catalogue entries:', rows.length);
 if(process.argv.includes('--catalogue')) process.exit();
-let html=read('index.html').replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>/g,'')
-  .replace('<link rel="stylesheet" href="desk.css">',()=>'<style>'+read('desk.css').replaceAll('Oxanium.woff2','data:font/woff2;base64,'+fs.readFileSync(path.join(app,'Oxanium.woff2')).toString('base64'))+'</style>')
-  .replace(/<script src="([^"]+)"><\/script>/g,(_,file)=>'<script>\n'+read(file)+'\n</script>');
+// The retired local prototype now opens the shared site instead of using a second journal.
 fs.mkdirSync(path.join(root,'output'),{recursive:true});
-html=html.replace('</body>','<!-- '+read('Oxanium-OFL.txt').replaceAll('--','—')+' -->\n</body>');
-write('../output/Patient Hunter.html',html);
+write('../output/Patient Hunter.html','<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Patient Hunter</title><p>Patient Hunter now saves on the website. <a href="https://patient-hunter.space/">Open the journal</a></p></html>');
 const dist=path.join(root,'output','patient-hunter.space');
 fs.mkdirSync(dist,{recursive:true});
 const approvedFiles=['index.html','mark.svg','mark-192.png','mark-512.png','manifest.webmanifest','desk.css','Oxanium.woff2','Oxanium-OFL.txt','paints.js','core.js','storage.js','issues.js','desk.js'];
@@ -27,4 +24,3 @@ for(const name of approvedFiles){
   fs.copyFileSync(path.join(app,name),path.join(dist,name));
 }
 console.log('Web files ready');
-console.log('Standalone copy ready');

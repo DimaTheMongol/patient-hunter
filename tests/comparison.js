@@ -2,7 +2,7 @@
 // Build a contact sheet from the real WebKit captures produced in preview.js.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path');
-const root=process.env.PH_QA||'.',to=name=>path.resolve('output',name);
+const root=process.env.PH_QA||'test-output',to=name=>path.resolve('output',name);
 const themes=[['sacea','Sa’cea','#fd9b55'],['halo','Hologram','#c1eaff'],['night','Night watch','#52eafa']];
 (async()=>{
   const b=await chromium.launch({channel:'chrome'});

@@ -7,7 +7,42 @@ const L=require('../app/storage.js');
 const vm=require('node:vm');
 const rows=vm.runInNewContext(require('node:fs').readFileSync('app/paints.js','utf8')+';paintSource');
 const list=D.catalogue(Array.from(rows));
-const dbWithRiders=()=>D.fresh(true,'wolf');
+function dbWithRiders(count=6){
+  const db=D.fresh(),u=D.unit('Test riders',count);
+  db.units.push(u);D.focus(db,u,[u.models[0].id]);
+  for(const [pass,parts] of [
+    ['Basecoats',['Shirt','Boots','Fur']],['Washes',['Shirt','Boots','Trousers']],
+    ['Highlights',['Shirt']],['Varnish',['Matte']],['Basing',['Texture','Flock','Grass','Tufts','rim']]
+  ])D.insert(u.models,parts.map(part=>({part,title:pass+' '+part,detail:'',pass,
+    paints:pass==='Washes'?[part==='Trousers'?'Nuln Oil':'Agrax Earthshade']:[]})),pass);
+  return db;
+}
+t('New journals contain zero entries, even for old demo callers',()=>{
+  assert.deepEqual(D.fresh(true,'wolf'),{units:[],pots:[],photos:{},selection:[],unit:'',rev:0});
+  const db=D.fresh(),unit=D.unit('Mine',1);
+  assert.deepEqual(unit.models[0].steps,[]);
+  assert.deepEqual(unit.models[0].choices,{});
+  L.validate(db);
+});
+t('Priming is independent, can come later and preserves later model statuses',()=>{
+  assert.deepEqual(D.passes,['Priming','Basecoats','Washes','Highlights','Varnish','Basing']);
+  const db=dbWithRiders(),m=D.current(db);
+  const prime=()=>D.finishLog(db,{ids:[m.id],pass:'Priming',title:'Primer',part:'Model',note:'Spray',next:'',uses:[]});
+  prime();assert.equal(m.stage,'Primed');
+  log(db,D.next(m));assert.equal(m.stage,'Painting');
+  prime();assert.equal(m.stage,'Painting');
+  L.validate(db);
+});
+t('Units share tags and defaults while a model can override tribe',()=>{
+  const u=D.unit('Scouts',2,{army:'First',tribe:'North',faction:'Orks',tags:D.tags('#Nob,   Mob  one; nob')});
+  const [m,n]=u.models;
+  Object.assign(m,{tribe:'South',tags:['NOB','Leader']});
+  assert.deepEqual(D.groupsOf(u,m),{army:'First',faction:'Orks',tribe:'South',tags:['Nob','Mob one','Leader']});
+  assert.ok(D.matchModel(u,m,'first #leader',{faction:'Orks',tribe:'South',tag:'nob'}));
+  assert.ok(!D.matchModel(u,n,'leader'));
+  assert.ok(!D.matchModel(u,m,'',{tribe:'North'}));
+  u.tribe='West';assert.equal(D.groupsOf(u,n).tribe,'West');
+});
 function log(db,s,uses=[]) {
   return D.finishLog(db,{ids:D.eligible(db,s.id).map(m=>m.id),step:s.id,note:'Done',photo:'',next:'',uses});
 }
@@ -17,26 +52,24 @@ t('Distinct products, matching, and future actions',()=>{
   assert.equal(list.find(p=>p.name==='Khorne Red').range,'Base');
   assert.deepEqual(D.detect('Used Corn Red. Next Agrax Earthshade',list).names,['Khorne Red']);
   assert.deepEqual(D.detect('Agrax Earth shade. Pot is low. Next use Khorne Red',list).names,['Agrax Earthshade']);
-  for(const f of Object.values(D.finishes))for(const set of Object.values(f))for(const [,paint]of set)
-    assert.ok(list.some(r=>r.name===paint)||['Woodland flock','Meadow static grass','Spring tufts','Earth flock','Dry static grass','Dry tufts'].includes(paint),paint);
 });
-t('Six rider finishes can vary independently without touching paint stock',()=>{
-  const db=dbWithRiders(), [a]=D.group(db);
-  assert.equal(D.group(db).length,1);
-  const all=D.active(db).models;
-  assert.equal(new Set(all.map(m=>m.choices['Wolf fur'])).size,6);
-  const keep=structuredClone(all[1]),pots=structuredClone(db.pots);
-  D.changeFinish(a,'Boots','Black leather');
-  assert.deepEqual(all[1],keep);assert.deepEqual(db.pots,pots);
-  assert.equal(a.choices['Wolf fur'],'Ash grey');
-  assert.ok(!D.supplies([a]).includes('Mournfang Brown'));
-  assert.equal(D.eligible(db,D.next(a).id).length,1);
+t('Component methods belong to their model and preserve completed history',()=>{
+  const db=dbWithRiders(),[a,b]=D.active(db).models,keep=structuredClone(b);
+  D.changeFinish(a,'Shirt','Pale blue');
+  log(db,D.next(a));
+  D.changeFinish(a,'Shirt','Orange');
+  assert.equal(a.steps[0].finish,'Pale blue');
+  assert.equal(a.steps.find(s=>s.part==='Shirt'&&!s.done).finish,'Orange');
+  assert.deepEqual(b,keep);assert.deepEqual(db.pots,[]);
+  L.validate(db);
 });
 t('Two-step branch survives pause, rejoins exactly once and ignores completed peers',()=>{
-  const db=D.fresh(true), [mog,...rest]=D.group(db);
+  const db=dbWithRiders(5);
+  D.focus(db,D.active(db));
+  const [mog,...rest]=D.group(db);
   log(db,D.next(mog));
   const shared=D.next(mog);
-  D.insert([mog],['Brows','Ears'].map(title=>({title,part:'Skin',detail:'',paints:[]})));
+  D.insert([mog],['Brows','Ears'].map(title=>({title,pass:'Basecoats',part:'Skin',detail:'',paints:[]})));
   log(db,D.next(mog));
   const saved=L.validate(JSON.parse(JSON.stringify(db)));
   const first=D.current(saved);
@@ -49,10 +82,10 @@ t('Two-step branch survives pause, rejoins exactly once and ignores completed pe
   assert.equal(D.eligible(saved,D.next(first).id).length,5);
   log(db,D.next(mog));
   assert.equal(D.eligible(db,shared.id).length,5);
-  assert.ok(rest.every(m=>!m.steps.some(s=>s.extra)));
+  assert.ok(rest.every(m=>!m.steps.some(s=>s.part==='Skin')));
 });
 t('List comparison and physical pot condition',()=>{
-  const db=D.fresh(false);
+  const db=D.fresh();
   const str='Name,Quantity\nKhorne Red,2\nAgrax Earthshade,1';
   for(const row of D.preview(str,list,db))for(let k=0;k<row.add;k++)db.pots.push(D.paint(row.name,'Open'));
   assert.equal(D.preview(str,list,db).reduce((n,p)=>n+p.add,0),0);

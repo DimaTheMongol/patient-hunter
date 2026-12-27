@@ -1,48 +1,61 @@
 # Patient Hunter
 
-[Painting journal](https://patient-hunter.space/) · [GitHub issues](https://github.com/DimaTheMongol/patient-hunter/issues)
+[Painting journal](https://patient-hunter.space/) · [Issue tracker](https://github.com/DimaTheMongol/patient-hunter/issues)
 
-## What I can do today
+## Available now
+
+### Shared journal · P1
+
+- Anyone can read saved entries, photos, model notes and paint stock.
+- I can sign in once per device to edit the same journal on my iPhone and desktop.
+- I can leave a private step draft with a photo on one device and finish it on another.
+- I can see new saves when I return to the site or while the page is idle.
+- An older editing session warns me before it can overwrite a newer save.
+- I can restore any of the 20 most recent saved versions or download a copy with photos.
 
 ### Collection
 
-- Try the sample journal without changing my own collection.
-- Start a blank unit or use a Goblin Wolf Rider or Ork Nob recipe for 1–50 models.
-- Give each model a name, personal history and one of nine milestones from on sprue to showcase-ready.
-- See each model’s next step and work on one model, a group or the whole unit.
+- I start with an empty collection and create units of 1–50 models.
+- I organise a unit by faction, army, tribe and tags.
+- I can give individual models different affiliations and extra tags.
+- I can combine filters with searches across names, stages, notes and tags.
+- I can give models names, stories and nine milestones from on sprue to showcase-ready.
+- I can work on one model, a subset or a whole unit.
 
-### Recipes and sessions
+### Painting
 
-- Work through basecoats, washes, highlights, varnish and basing in any order.
-- Track progress by stage and skip a step without recording paint use.
-- Choose finishes per component and model, including six wolf fur recipes.
-- Change a finish while keeping completed work.
-- Insert extra character steps and return to the shared recipe.
-- Add instructions in bulk, one per line, or record an unplanned step.
-- Log several parts or models together and keep their individual paint records.
-- Type or dictate notes, attach one photo and leave a reminder for the next session.
-- View recorded steps in date order, independently of the planned recipe.
-- See the latest saved photo or a linked miniature reference for the two example units.
-- Resume a draft and undo the most recent saved change in the same session.
+- I can log priming, basecoats, washes, highlights, varnish and basing in any order.
+- Logging primer marks early-stage models as primed and keeps later milestones intact.
+- I can add instructions one per line, skip an instruction or record an unplanned step.
+- I can name separate component finishes per model and keep the finish used on completed steps.
+- I can add steps for a character and return to the shared plan.
+- I can log multiple parts or models together and keep each part’s paint list.
+- I can dictate or type notes, attach a photo and leave a reminder.
+- I can review the chronological history independently of the plan.
+- I can undo the last save during the current session.
 
-### Paints and materials
+### Paints and supplies
 
-- Recognise paint names in notes and review approximate swatches from 481 Citadel entries.
-- Add my own paints, tools and basing materials by name.
-- Import a pasted list, CSV or text file and review only the missing quantities.
-- Track individual pots by condition, last check and last recorded use.
-- Confirm stock while logging or use borrowed supplies without changing my rack.
-- Search and filter stock and check what I need for the remaining recipe.
+- I can match paint names to approximate swatches using 481 reference entries.
+- I can enter personal paints, tools and basing materials.
+- I can import a paint list and review the difference from the stock already recorded.
+- I can track a pot’s condition, last check and last use.
+- I can confirm or add a pot as I log a step, or record a borrowed paint.
+- I can search the rack, filter by availability and review supplies for planned steps.
 
-### Using the journal
+### Using the site
 
-- Switch between Sa’cea, Hologram and Night watch on phone or desktop.
-- Export and restore a journal, including photos and paint stock, between browsers or devices.
-- Open a bug report or suggestion from the site and confirm it on GitHub.
+- I can switch between Sa’cea, Hologram and Night watch per browser.
+- I can prepare a GitHub bug report or suggestion on the site and submit it on GitHub.
 
-## Suggested next work
+## Approved backlog
 
-1. **Data safety** — Add automatic backups and iPhone-to-desktop sync, then test recovery with a photo-heavy journal.
-2. **Collection** — Import model lists and organise units by army, tribe and searchable tags.
-3. **Recipes** — Save reusable recipes, add a priming stage and share named variants across units.
-4. **Painting desk** — Test the camera on a physical iPhone and support a cold start without a connection.
+| Priority | User story | First acceptance check |
+| --- | --- | --- |
+| P2 | I can import a miniature collection from a spreadsheet or pasted list. | Preview model counts, grouping and possible duplicates before confirming. |
+| P2 | I can reuse a versioned recipe and name a variant for a character. | Insert extra steps, return to the common recipe and keep completed history unchanged. |
+| P3 | I can use my iPhone camera to identify a paint pot. | Show a proposed match and let me confirm the pot and condition before changing stock. |
+
+### P3 proposal
+
+Read the barcode in the browser using [ZXing](https://github.com/zxing-js/browser). The current paint list has names and colours but lacks barcode mappings. Ask for the matching paint once per unfamiliar code and remember the link. For damaged or missing barcodes, try reading the printed name locally with [Tesseract.js](https://github.com/naptha/tesseract.js) and offer a shortlist. Distinguish a new pot from another scan of a pot already in the rack. Keep manual search available and require confirmation before updating inventory. This avoids a paid recognition service and keeps camera frames on the phone.

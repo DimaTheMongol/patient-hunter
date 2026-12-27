@@ -1,75 +1,113 @@
 'use strict';
-// Each library and its photographs stay in the current browser profile.
-// Optimistic checks protect against a second open copy of the app.
 const Library=(()=>{
-  let conn;
-  const open=()=>new Promise((resolve,reject)=>{
-    const request=indexedDB.open('patient-hunter-trial',1);
-    request.onupgradeneeded=()=>request.result.createObjectStore('journal');
-    request.onerror=()=>reject(request.error);
-    request.onsuccess=()=>{conn=request.result; resolve()};
-  });
-  const read=key=>new Promise((resolve,reject)=>{
-    const r=conn.transaction('journal').objectStore('journal').get(key);
-    r.onsuccess=()=>resolve(r.result);
-    r.onerror=()=>reject(r.error);
-  });
-  // A draft edit must not re-save every earlier photograph.
-  function saveDraft(key, draft) {
-    return new Promise((resolve,reject)=>{
-      const t=conn.transaction('journal','readwrite');
-      t.oncomplete=()=>resolve();
-      t.onabort=()=>reject(t.error||Error('Could not save this draft.'));
-      t.objectStore('journal').put(draft,key+'-draft');
-    });
+  const string=s=>typeof s==='string';
+  const id=s=>string(s)&&/^[0-9a-f]{24}$/.test(s);
+  const strings=a=>Array.isArray(a)&&a.every(string);
+  const media=s=>string(s)&&/^\/api\/photo\/[a-f0-9]{64}$/.test(s);
+  const check=ok=>{if(!ok)throw Error('Invalid journal backup. No changes made.')};
+  function validDraft(d,db){
+    if(!d||!Array.isArray(d.ids)||!d.ids.length||!d.ids.every(id)||!strings(d.keys)||!strings(d.removed))return false;
+    const unit=db.units.find(u=>u.id===d.unit);
+    return !!unit && d.ids.every(i=>unit.models.some(m=>m.id===i)) &&
+      [d.title,d.pass,d.part,d.note,d.next].every(string) && (!d.photo||media(d.photo)) &&
+      Array.isArray(d.uses)&&d.uses.every(p=>p && string(p.name)&&string(p.pot));
   }
-  function write(key, data, expected, extras={}) {
-    return new Promise((resolve,reject)=>{
-      const t=conn.transaction('journal','readwrite'), s=t.objectStore('journal');
-      t.oncomplete=()=>resolve();
-      t.onabort=()=>reject(t.error||Error('This journal changed in another tab. Reopen it before saving.'));
-      const r=s.get(key);
-      r.onsuccess=()=>{
-        if((r.result?.rev||0)!==expected) { t.abort();return }
-        s.put(data,key);
-        for(const [k,v] of Object.entries(extras)) {
-          if(v==null) s.delete(k);
-          else s.put(v,k);
-        }
-      };
-    });
-  }
-  function validate(db){
-    const str=s=>typeof s==='string';
-    const id=s=>str(s)&&/^[0-9a-f]{24}$/.test(s);
-    const strings=a=>Array.isArray(a)&&a.every(str);
-    const validData=s=>str(s)&&/^data:image\/(png|jpeg|jpg|webp|gif|heic|heif);base64,[a-z0-9+/=]+$/i.test(s);
-    const check=condition=>{if(!condition)throw Error('Invalid journal backup. No changes made.')};
+  function validate(db,core=Desk,archive=false){
+    const group=g=>['faction','army','tribe'].every(k=>g[k]==null||string(g[k]))&&strings(g.tags||[]);
     check(db&&Array.isArray(db.units)&&Array.isArray(db.pots)&&strings(db.selection));
-    check(db.photos && Object.entries(db.photos).every(([key,data])=>id(key)&&validData(data)));
+    check(db.photos&&!Array.isArray(db.photos)&&typeof db.photos==='object'&&Object.entries(db.photos).every(([key,value])=>
+      id(key)&&(media(value)||(archive&&string(value)&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(value)))));
     const ids=new Set();
     const register=k=>{check(id(k)&&!ids.has(k));ids.add(k)};
-    for (const u of db.units) {
+    for(const u of db.units){
       register(u.id);
-      check(str(u.name)&&['ork','wolf','blank'].includes(u.type)&&Array.isArray(u.models)&&u.models.length);
-      for(const m of u.models) {
+      check(string(u.name)&&u.type==='blank'&&group(u)&&Array.isArray(u.models)&&u.models.length);
+      for(const m of u.models){
         register(m.id);
-        check([m.name,m.notes,m.stage].every(str)&&m.choices&&Array.isArray(m.steps));
-        for(const [k,v] of Object.entries(m.choices)) check(Object.hasOwn(Desk.finishes,k)&&Object.hasOwn(Desk.finishes[k],v));
+        check(group(m)&&[m.name,m.notes,m.stage].every(string)&&m.choices&&typeof m.choices==='object'&&
+          !Array.isArray(m.choices)&&Object.values(m.choices).every(string)&&Array.isArray(m.steps));
         for(const s of m.steps){
-          check([s.title,s.part,s.id,s.detail].every(str)&&strings(s.paints));
-          if(s.done) check(id(s.done.id)&&str(s.done.note)&&str(s.done.date)&&str(s.done.next)&&strings(s.done.paints)&&(!s.done.applied||strings(s.done.applied))&&
-            (s.done.photo===''||(s.done.photo===s.done.id&&Object.hasOwn(db.photos,s.done.id))));
+          check([s.title,s.part,s.detail].every(string)&&id(s.id)&&strings(s.paints)&&core.passes.includes(s.pass));
+          if(s.done)check(id(s.done.id)&&[s.done.note,s.done.date,s.done.next].every(string)&&strings(s.done.paints)&&
+            (!s.done.applied||strings(s.done.applied))&&(s.done.photo===''||
+             (s.done.photo===s.done.id&&Object.hasOwn(db.photos,s.done.id))));
         }
       }
     }
-    for (const p of db.pots) {
+    for(const p of db.pots){
       register(p.id);
-      check(str(p.name)&&Desk.modes.includes(p.status)&&str(p.used)&&str(p.checked));
+      check(string(p.name)&&core.modes.includes(p.status)&&string(p.used)&&string(p.checked));
     }
-    if(db.units.length)check(Desk.active(db)&&db.selection.length&&Desk.group(db).length===db.selection.length&&new Set(db.selection).size===db.selection.length);
+    if(db.units.length)check(core.active(db)&&db.selection.length&&core.group(db).length===db.selection.length&&new Set(db.selection).size===db.selection.length);
+    else check(!db.selection.length&&!db.unit);
     return db;
   }
-  return {open,read,write,saveDraft,validate};
+
+  async function api(path,method='GET',body){
+    const headers={'X-Journal':'1'};
+    if(body&&typeof body!=='string'&&!(body instanceof Blob)){
+      body=JSON.stringify(body);
+      headers['Content-Type']='application/json';
+    }
+    let res;
+    try {
+      res=await fetch('/api/'+path,{method,body,headers,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000)});
+    } catch {throw Error('Unable to reach the journal. Check your connection and try again.')}
+    if(res.status===204)return null;
+    const data=await res.json().catch(()=>null);
+    if(!res.ok||!data) {
+      const e=Error(data?.error||'Journal unavailable. Try again shortly.');
+      e.status=res.status;
+      throw e;
+    }
+    return data;
+  }
+  async function upload(blob){return (await api('photo','POST',blob)).url}
+  async function photo(file){
+    if(!file.type.startsWith('image/')||file.size>18*1024*1024)throw Error('Choose a photo up to 18 MB.');
+    const src=URL.createObjectURL(file);
+    const image=new Image();
+    try{
+      image.src=src;
+      await image.decode().catch(()=>{throw Error('This browser cannot open that photo. Try a JPEG or PNG.')});
+      const canvas=document.createElement('canvas');
+      for(const size of [1600,1200,900]){
+        const factor=Math.min(1,size/Math.max(image.naturalWidth,image.naturalHeight));
+        canvas.width=Math.max(1,Math.round(factor*image.naturalWidth));
+        canvas.height=Math.max(1,Math.round(factor*image.naturalHeight));
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(image,0,0,canvas.width,canvas.height);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.83));
+        if(blob&&blob.size<=1200000)return await upload(blob);
+      }
+      throw Error('Choose a smaller photo.');
+    }finally{URL.revokeObjectURL(src)}
+  }
+  async function archive(db){
+    const copy=structuredClone(db);
+    for(const [k,url] of Object.entries(copy.photos)){
+      if(!media(url))throw Error('Invalid photo address.');
+      const res=await fetch(url,{credentials:'same-origin'});
+      if(!res.ok)throw Error('Photo unavailable. Backup stopped.');
+      const blob=await res.blob();
+      copy.photos[k]=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(Error('Photo could not be saved.'));
+        reader.readAsDataURL(blob);
+      });
+    }
+    return copy;
+  }
+  async function restoreMedia(copy){
+    for(const [k,url] of Object.entries(copy.photos)){
+      if(media(url))continue;
+      if(!url.startsWith('data:image/jpeg;base64,'))throw Error('Invalid image in the backup.');
+      copy.photos[k]=await upload(await (await fetch(url)).blob());
+    }
+    return copy;
+  }
+  return {api,validate,media,validDraft,archive,restoreMedia,photo};
 })();
 if(typeof module!=='undefined')module.exports=Library;

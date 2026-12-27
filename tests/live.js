@@ -61,6 +61,14 @@ async function check() {
   assert.ok([301, 302, 307, 308].includes(redirect.status), 'Missing HTTPS redirect');
   assert.equal(redirect.headers.location, 'https://' + domain + '/');
   console.log('Valid TLS, same-domain redirect and all', files.length, 'production files verified.');
+  const journal = await request(https, '/api/journal', address);
+  assert.equal(journal.status, 200);
+  assert.match(journal.headers['cache-control'], /no-store/);
+  const payload = JSON.parse(journal.body);
+  assert.ok(payload.editor === false && payload.draft === null, 'Unexpected anonymous permissions');
+  assert.ok(Array.isArray(payload.db.units) && Array.isArray(payload.db.pots));
+  assert.equal((await request(https, '/api/backups', address)).status, 403);
+  console.log('Public journal available. Drafts and restore history protected.');
 }
 
 check().catch(error => {

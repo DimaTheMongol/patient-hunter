@@ -10,86 +10,27 @@ const Desk = (() => {
   const unique = a => [...new Set(a)];
   const modes = ['Open','Sealed','Low','Check','Away','Empty','Dry','Expired'];
   const paint = (name, status='Check') => ({id:id(),name,status,checked:now(),used:''});
-  const finishes = {
-    Skin: {
-      'Ork green':[
-        ['Basecoat the skin','Waaagh! Flesh','Use thin coats for even coverage.'],
-        ['Shade the recesses','Biel-Tan Green','Let the shade dry fully around the eyes and fingers.'],
-        ['Restore the midtones','Warboss Green','Leave the darker green in the folds.'],
-        ['Highlight the skin','Skarsnik Green','Catch the raised cheekbones, knuckles and shoulders. Leave the recesses dark.']
-      ]
-    },
-    Teeth:{'Old ivory':[['Paint the teeth','Ushabti Bone','Keep a narrow dark line at the gum.']]},
-    Armour:{
-      'Red panels':[['Basecoat the armour','Khorne Red'],['Shade the rivets','Agrax Earthshade'],['Pick out the edges','Mephiston Red']],
-      'Blue panels':[['Basecoat the armour','Macragge Blue'],['Shade the rivets','Nuln Oil'],['Pick out the edges','Calgar Blue']],
-      'Bare steel':[['Basecoat the armour','Leadbelcher'],['Weather the plates','Nuln Oil']]
-    },
-    Boots:{'Brown leather':[['Basecoat the boots','Rhinox Hide'],['Scuff the toes','Gorthor Brown']],
-           'Black leather':[['Basecoat the boots','Abaddon Black'],['Scuff the toes','Eshin Grey']]},
-    Weapon:{'Worn steel':[['Paint the blade','Leadbelcher'],['Shade the metal','Nuln Oil']],
-            'Red spear':[['Basecoat the spear','Khorne Red'],['Shade the spear','Agrax Earthshade'],['Restore the raised edges','Khorne Red']]},
-    'Wolf fur':Object.fromEntries([
-      ['Ash grey','Eshin Grey','Dawnstone','Administratum Grey'],
-      ['Russet','Rhinox Hide','Mournfang Brown','Skrag Brown'],
-      ['Snow','Celestra Grey','Ulthuan Grey','White Scar'],
-      ['Charcoal','Abaddon Black','Eshin Grey','Dawnstone'],
-      ['Sand','Gorthor Brown','Baneblade Brown','Ushabti Bone'],
-      ['Umber','Rhinox Hide','Gorthor Brown','Baneblade Brown']
-    ].map(([key,a,b,c])=>[key,[['Basecoat the fur',a],['Drybrush the fur',b],['Highlight the tips',c]]])),
-  };
-  const passes=['Basecoats','Washes','Highlights','Varnish','Basing'];
-  // The pass is a view, never a prerequisite for completing a step.
-  function pass(s) {
-    if(passes.includes(s.pass))return s.pass;
-    if(s.part==='Base')return 'Basing';
-    if(s.part==='Varnish')return 'Varnish';
-    if(/^(shade|wash|weather)/i.test(s.title))return 'Washes';
-    if(/^(highlight|scuff|pick out|drybrush|restore)/i.test(s.title))return 'Highlights';
-    return 'Basecoats';
+  const passes=['Priming','Basecoats','Washes','Highlights','Varnish','Basing'];
+  const pass=s=>passes.includes(s.pass)?s.pass:'Basecoats';
+  const stages=['On sprue','Assembled','Unpainted','Primed','Painting','Painted','Based','Game-ready','Showcase-ready'];
+  function tags(value) {
+    const seen=new Set();
+    return String(value).split(/[,;\n]/).map(tag=>tag.trim().replace(/^#+/,'').replace(/\s+/g,' '))
+      .filter(tag=>tag && !seen.has(tag.toLowerCase()) && seen.add(tag.toLowerCase()));
   }
-  const cloth=(part,base,shade,edge)=>[
-    ['Basecoat the '+part,base,'Build an even colour over the raised folds.'],
-    ['Wash the '+part,shade,'Settle the wash into the creases. Wick away any pooling.'],
-    ['Highlight the '+part,edge,'Use the edge of the brush on the highest folds.']
-  ];
-  finishes.Shirt={
-    Canvas:cloth('shirt','Rakarth Flesh','Agrax Earthshade','Pallid Wych Flesh'),
-    Ochre:cloth('shirt','Averland Sunset','Seraphim Sepia','Yriel Yellow')
-  };
-  finishes.Trousers={
-    Charcoal:cloth('trousers','Eshin Grey','Nuln Oil','Dawnstone'),
-    Sand:cloth('trousers','Zandri Dust','Agrax Earthshade','Ushabti Bone')
-  };
-  for(const [finish,items] of Object.entries(finishes.Boots))
-    items.splice(1,0,['Wash the boots',finish==='Brown leather'?'Agrax Earthshade':'Nuln Oil']);
-  for(const [finish,items] of Object.entries(finishes['Wolf fur'])){
-    const shade=({Snow:'Drakenhof Nightshade',Russet:'Agrax Earthshade',Sand:'Seraphim Sepia',Umber:'Agrax Earthshade'})[finish]||'Nuln Oil';
-    items.splice(1,0,['Wash the fur',shade,'Let the wash collect between the strands of fur.']);
+  function groupsOf(u,m){
+    const result={};
+    for(const k of ['faction','army','tribe']) result[k]=m?.[k]||u[k]||'';
+    result.tags=tags([...(u.tags||[]),...(m?.tags||[])].join(','));
+    return result;
   }
-  finishes.Weapon['Worn steel'].push(['Highlight the blade','Stormhost Silver']);
-  finishes.Armour['Bare steel'].push(['Highlight the plates','Stormhost Silver']);
-  finishes.Teeth['Old ivory'].push(['Wash the teeth','Seraphim Sepia'],['Highlight the tips','Screaming Skull']);
-  finishes.Varnish={
-    'Matt finish':[['Seal the miniature','Stormshield','Record the finish, where you applied it and how it dried.']],
-    'Gloss finish':[['Seal the miniature',"'Ardcoat",'Note the surfaces you want to keep glossy.']]
-  };
-  finishes.Base={
-    'Woodland':[['Texture the ground','Stirland Mud'],['Add flock','Woodland flock'],['Apply grass','Meadow static grass'],['Place tufts','Spring tufts'],['Paint the rim','Rhinox Hide']],
-    'Dry scrub':[['Texture the ground','Armageddon Dust'],['Add flock','Earth flock'],['Apply grass','Dry static grass'],['Place tufts','Dry tufts'],['Paint the rim','Steel Legion Drab']]
-  };
-  const templates={
-    ork:['Skin','Teeth','Armour','Boots','Weapon','Varnish','Base'],
-    wolf:['Wolf fur','Shirt','Trousers','Boots','Weapon','Varnish','Base'],
-    blank:[]
-  };
-  function stepsFor(part,finish) {
-    return finishes[part][finish].map(([title,colour,detail=''],i)=>{
-      const passName=pass({title,part});
-      return {id:['v2',part,finish,i].join('/'),part,finish,title,paints:[colour],detail,pass:passName};
-    });
+  function matchModel(u,m,term='',filter={}){
+    const g=groupsOf(u,m);
+    if(Object.entries(filter).some(([k,t])=>t&&(k==='tag'?!g.tags.some(v=>v.toLowerCase()===t.toLowerCase()):g[k]!==t)))return false;
+    const text=[u.name,m.name,m.notes,m.stage,g.faction,g.army,g.tribe,...g.tags].join(' ').normalize('NFKD').toLowerCase();
+    return term.toLowerCase().normalize('NFKD').trim().split(/\s+/).every(t=>t.startsWith('#')
+      ?g.tags.some(tag=>tag.toLowerCase().normalize('NFKD').includes(t.slice(1))):text.includes(t));
   }
-  const byPass=(a,b)=>passes.indexOf(pass(a))-passes.indexOf(pass(b));
   function planned(group) {
     const map=new Map();
     for(const m of group)for(const step of m.steps){
@@ -104,14 +45,10 @@ const Desk = (() => {
     }
     return [...map.values()].map(r=>({...r,done:r.waiting.length?null:r.events[0]}));
   }
-  function unit(name,type,count) {
-    const models=Array.from({length:count},(_,i)=>{
-      const choices=Object.fromEntries(templates[type].map(k=>[k,Object.keys(finishes[k])[0]]));
-      if(type==='wolf') choices.Weapon='Red spear';
-      return {id:id(), name:(type==='ork'?'Nob':type==='wolf'?'Rider':'Model')+' '+(i+1),
-        stage:'Unpainted',notes:'',choices,steps:Object.entries(choices).flatMap(([p,f])=>stepsFor(p,f)).sort(byPass)};
-    });
-    return {id:id(),name,type,models};
+  function unit(name,count,group={}) {
+    const models=Array.from({length:count},(_,i)=>({id:id(),name:'Model '+(i+1),
+      stage:'Unpainted',notes:'',tags:[],choices:{},steps:[]}));
+    return {id:id(),name,type:'blank',models,...group};
   }
   const active=db=>db.units.find(u=>u.id===db.unit);
   const group=db=>db.selection.map(i=>active(db)?.models.find(m=>m.id===i)).filter(Boolean);
@@ -122,22 +59,19 @@ const Desk = (() => {
     if(!ids.length || !ids.every(i=>u.models.some(m=>m.id===i))) throw Error('Choose at least one model.');
     db.unit=u.id; db.selection=unique(ids);
   }
-  function changeFinish(model,part,value) {
-    if(model.choices[part]===value) return;
-    const steps=model.steps, start=steps.findIndex(s=>s.part===part&&!s.done);
-    const insertion=start===-1?steps.length:start;
-    const keep=s=>s.part!==part || s.done || s.extra;
-    const fresh=stepsFor(part,value);
-    // A repaint is a new sequence even if the same colour was used earlier.
-    if(steps.some(s=>s.part===part && s.done)) fresh.forEach(s=>s.id=id());
-    model.steps=[...steps.slice(0,insertion).filter(keep),...fresh,...steps.slice(insertion).filter(keep)].sort(byPass);
-    model.choices[part]=value;
+  function changeFinish(m,part,name){
+    if(name)Object.defineProperty(m.choices,part,{value:name,enumerable:true,writable:true,configurable:true});
+    else delete m.choices[part];
+    for (const step of m.steps) if(!step.done && step.part===part)step.finish=name;
   }
   function insert(models,items,atPass) {
     const steps=items.map(s=>({...s,id:id(),extra:true}));
     for(const m of models) {
       const at=m.steps.findIndex(s=>!s.done&&(!atPass||pass(s)===atPass));
-      m.steps.splice(at<0?m.steps.length:at,0,...structuredClone(steps));
+      const copies=structuredClone(steps);
+      for(const step of copies) if(Object.hasOwn(m.choices,step.part))step.finish=m.choices[step.part];
+      m.steps.splice(at<0?m.steps.length:at,0,...copies);
+      m.steps.sort((a,b)=>passes.indexOf(pass(a))-passes.indexOf(pass(b)));
     }
   }
   function stock(db,name) {
@@ -167,6 +101,7 @@ const Desk = (() => {
       const step=next(model);
       if(!keys.length) {
         const free={id:event.id,pass:d.pass||'Basecoats',part:d.part,title:d.title||'Painting note',paints:event.paints,detail:''};
+        if(Object.hasOwn(model.choices,d.part))free.finish=model.choices[d.part];
         const index=step?model.steps.indexOf(step):model.steps.length;
         model.steps.splice(index,0,free);
         targets[i].push(free);
@@ -176,7 +111,8 @@ const Desk = (() => {
         const applied=event.paints.filter(n=>target.paints.includes(n)||!suggested.has(n));
         target.done={...event,applied:applied.length?applied:event.paints};
       }
-      if(['Unpainted','Primed'].includes(model.stage)) model.stage='Painting';
+      const priming=(d.pass||pass(targets[i][0]))==='Priming';
+      if(stages.indexOf(model.stage)<stages.indexOf('Painting')) model.stage=priming?'Primed':'Painting';
     }
     for(const use of d.uses) {
       if(!use.pot) continue;
@@ -238,29 +174,8 @@ const Desk = (() => {
     if(result.reduce((sum,r)=>sum+r.add,0)>1000) throw Error('Check one shelf at a time (up to 1,000 pots).');
     return result;
   }
-  function fresh(demo,first='ork') {
-    const db={units:[],pots:[],photos:{},selection:[],unit:'',rev:0};
-    if(!demo) return db;
-    const orks=unit('Da Bridge Boyz','ork',5), wolves=unit('Goblin Wolf Riders','wolf',6);
-    db.units=first==='wolf'?[wolves,orks]:[orks,wolves];
-    orks.models[0].name='Mog Rivetjaw';
-    orks.models[0].notes='Mog still collects a toll on the bridge his mob blew up.';
-    const fur=Object.keys(finishes['Wolf fur']);
-    wolves.models.forEach((m,i)=>changeFinish(m,'Wolf fur',fur[i]));
-    const stocked=unique(db.units.flatMap(u=>supplies(u.models)));
-    db.pots=stocked.filter(n=>n!=='Nuln Oil').map(n=>paint(n,n==='Agrax Earthshade'?'Low':'Open'));
-    db.pots.push(paint('Khorne Red','Sealed'));
-    focus(db,orks);
-    for(let i=0;i<3;i++) {
-      const s=orks.models[0].steps.filter(x=>x.part==='Skin')[i];
-      finishLog(db,{ids:db.selection,step:s.id,note:['Two thin coats.','Let the wash settle around the eyes.','Kept the dark green between the fingers.'][i],photo:'',next:'',uses:s.paints.map(name=>({name,pot:stock(db,name).pots[0].id}))});
-    }
-    if(first==='wolf')focus(db,wolves,[wolves.models[0].id]);
-    else focus(db,orks);
-    return db;
-  }
-  return {passes,pass,planned,id,now,normal,unique,modes,paint,finishes,unit,active,group,next,current,eligible,focus,
-          changeFinish,insert,stock,supplies,finishLog,catalogue,detect,preview,fresh};
+  function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
+  return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,
+          changeFinish,insert,stock,supplies,finishLog,catalogue,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;
-

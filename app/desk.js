@@ -1,7 +1,8 @@
 'use strict';
 const $=s=>document.querySelector(s), sheet=$('#sheet'), main=$('#main');
 const C=Desk, catalogue=C.catalogue(paintSource), palette=new Map(catalogue.map(p=>[p.name,p]));
-let db, space='sample', tab='bench', undo, draft=null, progress=false, search='', filter='', pending, timer;
+let editor=false,refreshing=false,collectionQuery='',facets={},phase='Priming';
+let db, tab='bench', undo, draft=null, progress=false, search='', filter='', pending, timer;
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const day=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const paths={
@@ -35,22 +36,23 @@ const paths={
   settings:'M3 7h3m4 0h11M3 17h10m4 0h4M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m7 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
 };
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const btn=(a,txt,ico='',cls='plain',v='',label='')=>`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
+const editOnly=new Set(['newUnit','editUnit','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
+const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
 const dot=(name,large=false)=>`<i class="daub ${large?'big':''}" style="--paint:${palette.get(name)?.hex||'#a29d8c'}"></i>`;
 const swatch=name=>`<span class="colour">${dot(name)}${esc(name)}</span>`;
-const labelOf=u=>({ork:'Orks',wolf:'Goblins',blank:'Custom unit'})[u.type];
+const labelOf=u=>u.army||u.faction||u.tribe||'Collection';
 const header=$('#header');
 const navs=[['bench','Workbench','dial'],['units','Collection','layers'],['rack','Paint rack','pots']];
-const libraryNames={sample:'Sample journal',own:'My journal'};
+
 function toast(msg){
   const t=$('#toast');t.textContent=msg;t.className='on';clearTimeout(timer);
-  if(undo&&msg==='Saved on this device')t.insertAdjacentHTML('beforeend',btn('undo','Undo','undo'));
+  if(undo&&msg==='Saved to journal')t.insertAdjacentHTML('beforeend',btn('undo','Undo','undo'));
   timer=setTimeout(()=>t.className='',3300);
 }
 function error(e){
-  const msg=e.name==='QuotaExceededError'?'Device storage full. Export your journal before adding more photos.':e.message||'Could not save on this device.';
+  const msg=e.message||'Could not save to the journal.';
   if(sheet.open){$('#err').textContent=msg;$('#err').scrollIntoView({block:'nearest'})}
   else toast(msg);
 }
@@ -60,7 +62,12 @@ function show(title,body,footer=''){
   else $('.dialoghead h2').focus({preventScroll:true});
   sheet.scrollTop=0;
 }
-function close(){sheet.close();sheet.innerHTML=''}
+function close(){
+  if(!sheet.open)return;
+  sheet.close();sheet.innerHTML='';
+  if(dirtyDraft)flushDraft().catch(error);
+  if(draft)render();
+}
 
 const unit=()=>C.active(db), models=()=>C.group(db), lead=()=>C.current(db);
 const listPaints=()=>catalogue.concat(C.unique(db.pots.map(p=>p.name)).filter(n=>!palette.has(n)).map(name=>({name,range:'Personal'})));
@@ -68,40 +75,79 @@ function summary(){
   const g=models();
   return g.length===1?g[0].name:g.length===unit().models.length?'All '+g.length+' models':g.length+' of '+unit().models.length+' models';
 }
-async function load(which){
-  space=which;
-  db=await Library.read(space);
-  if(!db){
-    db=C.fresh(space==='sample','wolf');
-    db.rev=1;await Library.write(space,db,0);
+function loadData(data,keepView=false){
+  const old=db;
+  editor=data.editor;
+  db=Library.validate(data.db);
+  draft=data.draft;
+  undo=null;
+  if(draft){
+    const u=db.units.find(u=>u.id===draft.unit);
+    if(u)C.focus(db,u,draft.ids);
+    phase=draft.pass;
+  }else if(old&&keepView){
+    const u=db.units.find(u=>u.id===old.unit);
+    if(u&&old.selection.every(i=>u.models.some(m=>m.id===i)))C.focus(db,u,old.selection);
   }
-  draft=await Library.read(space+'-draft')||null;
-  undo=null;tab='bench';filter='';search='';
-  phase='Basecoats';
-  try{
-    localStorage.setItem('ph-space',space);
-    const pass=localStorage.getItem('ph-pass-'+space);
-    if(C.passes.includes(pass))phase=pass;
-  }catch{}
-  render(true);
+  if(!keepView){phase=draft?.pass||'Priming';tab='bench';filter='';search=''}
+  render(!keepView);
+}
+async function refresh(){
+  if(!db||refreshing||progress||sheet.open||document.hidden||draftTimer||savingDraft||document.activeElement?.matches('input,select,textarea'))return;
+  const before=db.rev;
+  refreshing=true;
+  try {
+    const data=await Library.api('journal?since='+before+'&editor='+editor);
+    if(data&&db.rev===before&&!sheet.open&&!progress&&!draftTimer&&!savingDraft){
+      loadData(data,true);
+      toast('Journal refreshed');
+    }
+    if($('#syncState'))$('#syncState').textContent=editor?'Saved on the website':'Public journal';
+  }catch{if($('#syncState'))$('#syncState').textContent='Connection lost · retrying'}
+  finally{refreshing=false}
+}
+function focusModels(u,ids){
+  if(draft&&editor)return draftBlock();
+  C.focus(db,u,ids);
+  phase=C.next(lead())?.pass||'Priming';
+  tab='bench';close();render(true);
 }
 async function change(fn,message='',options={}){
+  if(!editor)return unlock();
   if(progress)return;
   progress=true;
   try{
+    await flushDraft();
     const prior=db, next=structuredClone(db);
-    fn(next);
-    next.rev=db.rev+1;
-    await Library.write(space,next,db.rev,options.clear?{[space+'-draft']:null}:{});
+    await fn(next);
+    const result=await Library.api('journal','PUT',{db:next,rev:db.rev,clear:!!options.clear});
+    next.rev=result.rev;
     undo=options.noUndo?null:prior;
     db=next;
-    if(options.clear) draft=null;
-    if(options.tab) {tab=options.tab;filter='';search='';if(db.unit!==prior.unit)actions.pass('Basecoats')}
+    if(options.clear){draft=null;editing=null}
+    if(options.tab){tab=options.tab;filter='';search='';if(db.unit!==prior.unit)phase='Priming'}
     close(); render(Boolean(options.top));
     if(message)toast(message);
   }finally{progress=false}
 }
-
+function unlock(){
+  if(editor)return settings();
+  show('Owner sign-in',sub('Anyone can read saved entries. Enter your owner code once on this device to edit the shared journal.')+
+    '<form id="accessForm">'+field('Owner code','<input type="password" autocomplete="current-password" id="ownerCode" required autocapitalize="none" spellcheck="false">')+'</form>',
+    '<button class="primary" type="submit" form="accessForm">Unlock editing</button>');
+  $('#accessForm').onsubmit=async e=>{
+    e.preventDefault();
+    try{await Library.api('session','POST',val('ownerCode'));const state=await Library.api('journal');
+      if(!state.editor)throw Error('Allow cookies on this site to stay signed in.');
+      close();loadData(state,true);toast('Editing unlocked');
+    }catch(err){error(err)}
+  };
+}
+async function logout(){
+  await flushDraft();
+  await Library.api('session','DELETE');
+  close();location.reload();
+}
 const displays={
   sacea:{name:'Sa’cea',desc:'Fenrisian blue panels and orange controls',chrome:'#0b1a2b'},
   halo:{name:'Hologram',desc:'Frosted glass, pale grey and sky blue',chrome:'#e5f1f9'},
@@ -165,46 +211,32 @@ function holo(rows){
    <div class="callout"><span>KAUYON</span>${glyphs}</div></div>
    <div class="tracker"><span><b>${count}</b> / ${all} steps</span><i><s style="width:${all?100*count/all:0}%"></s></i></div>`;
 }
-const symbols={'Wolf fur':'fur',Skin:'fur',Shirt:'shirt',Trousers:'legs',Boots:'boot',Weapon:'weapon',Varnish:'shield',Base:'grass',Armour:'shield',Teeth:'spark'};
+
 
 function render(top=false){
-  const sample=space==='sample';
+  document.body.dataset.access=editor?'owner':'reader';
   header.innerHTML=`<div class="wrap head"><button class="brand" data-act="tab" data-v="bench">${sigil}<span>Patient <b>Hunter</b></span></button>
   <nav aria-label="Journal">${navs.map(([key,title,ico])=>btn('tab',title,ico,key===tab?'selected':'',key)).join('')}</nav>
-  <div class="right">${displayButton()}${btn('space',(sample?'Sample':'My')+'<span>journal</span>'+icon('down',13),'','mode '+(sample?'demo':''),'',libraryNames[space])}${btn('settings','','settings','gear','','Settings and backup')}</div></div>`;
+  <div class="right">${displayButton()}${btn('access',editor?'Owner':'Sign in',editor?'shield':'','mode','',editor?'Owner settings':'Owner sign-in')}${btn('settings','','settings','gear','','Settings and backup')}</div></div>`;
   main.innerHTML=`<div class="wrap">${tab==='bench'?bench():tab==='units'?unitsPage():rackPage()}
-  <footer><span>${space==='sample'?'Sample journal · separate from My journal':'My journal · this browser only'}</span><div>${undo?btn('undo','Undo','undo'):''}${btn('issues','Report an issue','flag')}${btn('settings','Backup','save')}</div></footer></div>`;
-  const activeFur=$('.variation.active');
-  if(activeFur)activeFur.parentElement.scrollLeft=Math.max(0,activeFur.offsetLeft-activeFur.parentElement.offsetLeft-70);
+  <footer><span id="syncState">${editor?'Saved on the website':'Public journal'}</span><div>${undo?btn('undo','Undo','undo'):''}${btn('issues','Report an issue','flag')}${editor?btn('settings','Backup','save'):''}</div></footer></div>`;
   if(top)window.scrollTo(0,0);
 }
 function empty(){
-  return `<section class="empty"><div class="eyebrow">My journal</div><h1>Your first unit</h1><p>Choose a starting recipe or begin with a blank page. Add a photo and a note whenever you paint.</p>${btn('newUnit','New unit','plus','primary')} ${btn('import','Add paints','pots','secondary')}</section>`;
+  return `<section class="empty paper welcome">
+    <div class="welcomeMap" aria-hidden="true">${cartography}${scope}${sigil}</div>
+    <div class="welcomeBody"><div class="eyebrow"><i></i>Painting journal</div>
+    <h1>${editor?'Start your collection':'Patient Hunter'}</h1>
+    <p>${editor?'Add your first unit or stock the paint rack. You can record a primer, add a photo and build the recipe as you go.':'The collection is empty. Saved models and painting sessions will appear here.'}</p>
+    <div class="actions">${editor?btn('newUnit','New unit','plus','primary')+btn('addPot','Add paint','pots','secondary')+btn('import','Import list','file','plain'):btn('access','Owner sign-in','shield','primary')}</div></div>
+  </section>`;
 }
-function variations(m){
-  if(!m.choices['Wolf fur']||unit().models.length>10)return '';
-  return '<div class="variations" aria-label="Choose a rider by fur finish">'+unit().models.map((r,i)=>{
-    const fur=r.choices['Wolf fur'];
-    if(!fur)return '';
-    const title=r.name+' · '+fur;
-    return btn('single',dot(C.finishes['Wolf fur'][fur][2][1])+esc(fur),'','variation '+(m.id===r.id?'active':''),r.id,title);
-  }).join('')+'</div>';
-}
-
-let phase='Basecoats';
-const product={
-  wolf:{name:'Goblin Wolf Riders',site:'https://www.warhammer.com/shop/orc-and-goblin-tribes-goblin-wolf-rider-mob-2024',photo:'https://assets.warhammer-community.com/articles/93478d62-8e0f-4ce2-9fa0-2937e47e3434/7sloeujkndo1j0ax.jpg'},
-  ork:{name:'Ork Nobz',site:'https://www.warhammer-community.com/en-gb/articles/ovhxxpnh/revealed-new-ork-nobz-and-warbikes-are-coming/',photo:'https://assets.warhammer-community.com/articles/0-2026/august/wc10-08/image2-aqdichwqzt.jpg'}
-};
 function art(u){
-  const ref=product[u.type];
   const group=u===unit()&&tab==='bench'?models():u.models;
   const recent=group.flatMap(m=>m.steps).map(s=>s.done).filter(d=>d?.photo).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  if(recent)return `<figure class="reference ownpic"><img src="${db.photos[recent.photo]}" alt="Latest saved step for ${esc(u.name)}"><figcaption>Last session</figcaption></figure>`;
-  if(!ref)return '';
-  return `<a class="reference" href="${ref.site}" target="_blank" rel="noopener noreferrer"><span class="fallback">${icon('camera',24)} View miniature</span><img referrerpolicy="no-referrer" alt="${ref.name} miniature reference" src="${ref.photo}"><span class="credit">Games Workshop · Reference</span></a>`;
+  if(recent)return `<figure class="reference ownpic"><img loading="lazy" src="${db.photos[recent.photo]}" alt="Latest saved step for ${esc(u.name)}"><figcaption>Last session</figcaption></figure>`;
+  return '';
 }
-document.addEventListener('error',e=>{if(e.target.matches?.('.reference img'))e.target.hidden=true},true);
 const currentRows=()=>C.planned(models()).filter(s=>C.pass(s)===phase);
 const currentRow=()=>currentRows().find(x=>!x.done);
 const stats=rows=>{
@@ -222,7 +254,7 @@ function bench(){
   const grouped=all;
   const tabs=C.passes.map((p,i)=>{
     const {count,all}=stats(grouped.filter(r=>C.pass(r)===p));
-    const glyph=['brush','wash','spark','shield','grass'][i];
+    const glyph=['layers','brush','wash','spark','shield','grass'][i];
     return `<button class="pass ${phase===p?'active':''}" data-act="pass" data-v="${p}" aria-pressed="${phase===p}">${icon(glyph,21)}<span>${p}</span><small>${all&&all===count?icon('check',14):''}${count}/${all}</small><i style="width:${all?100*count/all:0}%"></i></button>`
   }).join('');
   return `<section class="hero">${holo(grouped)}
@@ -236,16 +268,16 @@ function bench(){
   <div class="board"><div class="sequence"><div class="sectionhead"><h2>${phase}</h2>
   <div class="links">${rows.filter(r=>r.waiting.length).length>1?btn('batch','Log together','layers'):''}${btn('insert','Add steps','plus')}</div></div>
   ${recent?.next?`<div class="reminder"><b>Next time</b> ${esc(recent.next)}</div>`:''}
-  ${phase==='Basing'||phase==='Varnish'?'':variations(m)}
-  <div class="timeline">${rows.map((x,i)=>stepRow(x,i,chosen)).join('')||sub('No steps in this pass. Add instructions or record a note.')}</div>
+  <div class="timeline">${rows.map((x,i)=>stepRow(x,i,chosen)).join('')||sub(editor?(phase==='Priming'?'Log the primer, application method and coverage, or plan the steps first.':'Log a step now or add instructions to plan this stage.'):'No entries in this stage yet.')}</div>
   <div class="rowActions">${btn('free','Separate note','plus')+btn('history','View history','circle')}</div>
   </div>
   <aside>
-  <section class="paper"><div class="sectionhead"><h2>${icon("layers",19)}Finishes</h2>${btn('finishes','Edit','edit')}</div>
+  ${g.length===1&&m.notes?`<section class="paper"><h2>${esc(m.name)}</h2>${sub(m.notes)}</section>`:''}
+  <section class="paper"><div class="sectionhead"><h2>${icon("layers",19)}Finishes</h2>${btn('finishes','Add finish','plus')}</div>
     ${Object.entries(m.choices).map(([part,finish])=>{
       const mixed=g.some(z=>z.choices[part]!==finish);
-      return `<button class="finish" data-act="finish" data-v="${part}">${icon(symbols[part]||"layers",17)}<span>${part}</span><span>${mixed?'Mixed':esc(finish)}</span>${icon('down',15)}</button>`
-    }).join('')||'<p class="tip">Add a method for a part of your model.</p>'}
+      return `<button class="finish" data-act="finish" data-v="${esc(part)}" ${editor?'':'disabled'}>${icon("layers",17)}<span>${esc(part)}</span><span>${mixed?'Mixed':esc(finish)}</span>${icon('down',15)}</button>`
+    }).join('')||'<p class="tip">No component finishes recorded.</p>'}
   </section>
   <section class="paper"><div class="sectionhead"><h2>${icon("pots",19)}Supplies</h2>${btn('supplies','See all')}</div>
   ${supplies.slice(0,5).map(n=>paintRow(n)).join('')||'<p class="tip">No paints planned.</p>'}</section>
@@ -257,12 +289,12 @@ function stepRow(x,i,chosen){
   const state=x.done?'done':x===chosen?'current':'future';
   const p=x.done?.applied||x.done?.paints||x.paints;
   const scope=x.waiting.length===1&&models().length>1?modelBy(x.waiting[0]).name:x.waiting.length>1?x.waiting.length+' models':'';
-  return `<article class="step ${state} ${x.extra?'extra':''}">
+  return `<article class="step ${state} ">
   <span class="node">${x.done?(x.done.skipped?'–':icon('check',18)):String(i+1).padStart(2,'0')}</span>
   <div class="stepbody"><button class="stepopen" data-act="step" data-v="${i}">
-  <span class="steptext"><small>${esc(x.part)}${x.extra?' · Extra step':''}${x.done?' · '+(x.done.skipped?'Skipped':day(x.done.date)):scope?' · '+esc(scope):''}</small><strong>${esc(x.title)}</strong></span>
+  <span class="steptext"><small>${esc(x.part)}${x.done?' · '+(x.done.skipped?'Skipped':day(x.done.date)):scope?' · '+esc(scope):''}</small><strong>${esc(x.title)}</strong></span>
   ${x.done?.photo?`<img class="thumb" alt="Step photograph" src="${db.photos[x.done.photo]}">`:''}</button>
-  <div class="paints">${p.map(swatch).join('')}${!x.done&&x.finish?btn('finish',esc(x.finish)+icon('down',13),'','method',x.part):''}</div>
+  <div class="paints">${p.map(swatch).join('')}${!x.done&&x.finish?editor?btn('finish',esc(x.finish)+icon('down',13),'','method',x.part):'<small>'+esc(x.finish)+'</small>':''}</div>
   ${x.done?.note?`<p class="desc">${esc(x.done.note)}</p>`:''}</div>
   ${x.done?btn('step','View','','plain',i):btn('logRow','Log','plus','secondary',i,'Log '+x.title)}</article>`
 }
@@ -283,12 +315,43 @@ const field=(name,input)=>`<label class="field"><span>${name}</span>${input}</la
 const input=(id,value='',placeholder='',limit=100)=>`<input id="${id}" maxlength="${limit}" value="${esc(value)}" placeholder="${esc(placeholder)}">`;
 const primary=(action,title,v='')=>btn(action,title,'','primary',v);
 const sub=t=>`<p class="tip">${esc(t)}</p>`;
+const groupFields=['faction','army','tribe','tag'];
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+function groupOptions(k){
+  return C.unique(db.units.flatMap(u=>[u,...u.models].flatMap(item=>k==='tag'?item.tags||[]:item[k]||[]))).sort((a,b)=>a.localeCompare(b));
+}
+function organisation(data={},parent={}){
+  return '<div class="orgFields">'+groupFields.slice(0,3).map(k=>field(cap(k),
+    `<input id="org-${k}" list="known-${k}" maxlength="80" placeholder="${esc(parent[k]?'Inherit '+parent[k]:'Optional')}" value="${esc(data[k])}">
+    <datalist id="known-${k}">${groupOptions(k).map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>`)).join('')+
+    field('Tags',input('org-tags',(data.tags||[]).join(', '),'Separate with commas',400))+'</div>';
+}
+function readGroup(){
+  return {faction:val('org-faction'),army:val('org-army'),tribe:val('org-tribe'),tags:C.tags(val('org-tags'))};
+}
+function chips(g){
+  const list=[g.faction,g.army,g.tribe,...(g.tags||[]).map(t=>'#'+t)].filter(Boolean);
+  return list.length?'<span class="labels">'+list.map(v=>'<span>'+esc(v)+'</span>').join('')+'</span>':'';
+}
 function unitsPage(){
+  const filters=groupFields.map(k=>`<select data-facet="${k}" aria-label="Filter by ${k}"><option value="">All ${k==='army'?'armies':k+'s'}</option>${opts(groupOptions(k),facets[k])}</select>`).join('');
   return `<div class="pageTitle"><h1>Collection</h1>${btn('newUnit','New unit','plus','primary')}</div>
-    ${db.units.length?'':'<p>Add your first unit to start painting.</p>'}
-    <div class="unitgrid">${db.units.map(u=>`<article class="paper tile">${art(u)}
-    <button class="unitCard" data-act="pick" data-v="${u.id}"><div class="grow"><small>${labelOf(u)} · ${u.models.length} models</small><h2>${esc(u.name)}</h2></div>${''}</button>
-    ${u.models.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(m.name)}</strong><small>${esc(m.stage)} · ${esc(C.next(m)?.title||'No planned steps')}</small></span></button>${btn('editModel','','edit','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`).join('')}</div>`
+    ${db.units.length?`<div class="collectionFilters"><input type="search" id="collectionQuery" placeholder="Find models, units or tags…" aria-label="Search collection" value="${esc(collectionQuery)}">${filters}${btn('resetFilters','Clear')}</div>`:''}
+    <div id="collectionResults">${collectionResults()}</div>`
+}
+function collectionResults(){
+  let count=0;
+  const cards=db.units.map(u=>{
+    const rows=u.models.filter(m=>C.matchModel(u,m,collectionQuery,facets));
+    count+=rows.length;
+    if(!rows.length)return '';
+    return `<article class="paper tile">${art(u)}
+      <div class="cardHead"><button class="unitCard" data-act="pick" data-v="${u.id}"><span class="grow"><small>${rows.length===u.models.length?rows.length:rows.length+' of '+u.models.length} ${u.models.length===1?'model':'models'}</small><strong class="cardTitle">${esc(u.name)}</strong>${chips(u)}</span></button>
+      ${btn('editUnit','','edit','round',u.id,'Edit unit '+u.name)}</div>
+      ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(m.name)}</strong><small>${esc(m.stage)} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
+      ${btn('editModel','','edit','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`
+  }).join('');
+  return count?sub(count+(count===1?' model':' models'))+'<div class="unitgrid">'+cards+'</div>':sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
 }
 function rackPage(){
   return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','secondary')+btn('addPot','Add paint','plus','primary')}</div></div>
@@ -304,44 +367,48 @@ function modelBy(id){return db.units.flatMap(u=>u.models).find(m=>m.id===id)}
 function openUnit(id,one){
   if(draft)return draftBlock();
   const u=db.units.find(u=>u.id===id||u.models.some(m=>m.id===id));
-  return change(d=>C.focus(d,u,one?[id]:undefined),'',{tab:'bench',top:true});
+  return focusModels(u,one?[id]:undefined);
 }
 function selection(){
   if(draft)return draftBlock();
   show('Choose models',`<div class="sectionhead"><b>${esc(unit().name)}</b>${btn('all','Select all')}</div>
-  ${unit().models.map(m=>`<label class="checkrow"><input type="checkbox" class="choose" value="${m.id}" ${db.selection.includes(m.id)?'checked':''}><span class="grow"><strong>${esc(m.name)}</strong><small>${esc(C.next(m)?.title||'No planned steps')}${m.choices['Wolf fur']?' · '+esc(m.choices['Wolf fur']):''}</small></span></label>`).join('')}`,primary('setSelection','Apply selection'));
+  ${unit().models.map(m=>`<label class="checkrow"><input type="checkbox" class="choose" value="${m.id}" ${db.selection.includes(m.id)?'checked':''}><span class="grow"><strong>${esc(m.name)}</strong><small>${esc(C.next(m)?.title||'No planned steps')}${chips(m)}</small></span></label>`).join('')}`,primary('setSelection','Apply selection'));
 }
 function modelForm(m){
-  const stages=['On sprue','Assembled','Unpainted','Primed','Painting','Painted','Based','Game-ready','Showcase-ready'];
-  show('Model details',field('Name',input('mname',m.name))+field('Current milestone',`<select id="mstage">${opts(stages,m.stage)}</select>`)+field('Story and personal notes',`<textarea id="mnotes" rows="5">${esc(m.notes)}</textarea>`),primary('updateModel','Save model',m.id));
+  const parent=db.units.find(u=>u.models.includes(m));
+  show('Model details',field('Name',input('mname',m.name))+field('Current milestone',`<select id="mstage">${opts(C.stages,m.stage)}</select>`)+
+    field('Story and notes (public)',`<textarea id="mnotes" rows="3">${esc(m.notes)}</textarea>`)+
+    sub('Leave a field blank to follow the unit. Model tags are added to unit tags.')+chips(parent)+organisation(m,parent),
+    primary('updateModel','Save model',m.id));
 }
 function newUnit(){
   if(draft)return draftBlock();
-  show('New unit',sub('Adding to '+libraryNames[space]+'.')+field('Unit name',input('name','','e.g. Winter riders'))+field('Number of models','<input id="count" type="number" min="1" max="50" value="1">')+
-   field('Start with',`<select id="template"><option value="blank">Blank journal</option><option value="wolf">Goblin riders · ash grey fur</option><option value="ork">Ork Nobz · red armour</option></select>`)+sub('Start with one to fifty models. You can rename them and adjust their finishes later.'),primary('create','Create unit'));
+  show('New unit',field('Unit name',input('name','','Name your unit'))+field('Number of models','<input id="count" type="number" min="1" max="50" value="1">')+
+    organisation()+sub('Start with 1–50 models. Each model inherits these fields and can be edited separately.'),primary('create','Create unit'));
 }
-function finishMenu(){
-  show('Component finishes',sub('Applies to '+summary()+'. Pick a part to change its method.')+
-    Object.keys(C.finishes).map(k=>`<button class="finish" data-act="finish" data-v="${k}"><span>${k}</span><span>${esc(C.unique(models().map(m=>m.choices[k]||'Add')).length>1?'Mixed':lead().choices[k]||'Add')}</span>${icon('next',15)}</button>`).join(''));
+function editUnit(id){
+  const u=db.units.find(u=>u.id===id);
+  show('Unit details',field('Unit name',input('name',u.name))+organisation(u)+sub('Unit details apply to every model unless you give it an override.'),primary('updateUnit','Save unit',id));
 }
-function finishForm(part){
+function finishForm(part=''){
   if(draft)return draftBlock();
-  const choices=C.finishes[part];
-  show(part,sub('Choose a method for '+summary()+'. Completed coats stay in the journal. This replaces the remaining steps for this part, including any extra steps.')+
-    Object.entries(choices).map(([name,items])=>`<label class="checkrow"><input type="radio" name="finish" value="${name}" ${models().every(m=>m.choices[part]===name)?'checked':''}><span class="grow"><strong>${name}</strong><small>${items.map(s=>s[1]).join(' · ')}</small></span><span class="palette">${items.map(s=>dot(s[1])).join('')}</span></label>`).join('')+
-    `<div class="links">${btn('select','Choose models','models')}</div>`,primary('applyFinish','Apply to '+esc(summary()),part));
+  show('Component finish',sub('Name a finish for '+summary()+'. Past entries keep their original finish.')+
+    field('Component',input('part',part,'Component name'))+
+    field('Finish',input('finishName',Object.hasOwn(lead().choices,part)?lead().choices[part]:'','Colour or method')),
+    primary('applyFinish','Save finish'));
 }
+const defaultPart=()=>({Priming:'Primer',Varnish:'Varnish',Basing:'Base'})[phase]||'General';
 function insertForm(){
   if(draft)return draftBlock();
   const s=currentRow();
-  show('Add steps here',field('Which models?',`<select id="target"><option value="">${esc(summary())}</option>${models().length===1?'':models().map(m=>`<option value="${m.id}">${esc(m.name)} only</option>`).join('')}</select>`)+
-  field('Component',input('part',s?.part||'Skin'))+
-  field('One instruction per line',`<textarea id="steps" rows="4" placeholder="Highlight the brows with Skarsnik Green&#10;Pick out the ears with Nurgling Green"></textarea>`)+
-  btn('example','Use two example highlights','plus')+sub('Recognised paints appear when you log each step. Afterwards, each model returns to its own next step.'),primary('addSteps','Insert before next step'));
+  show('Add steps · '+phase,field('Which models?',`<select id="target"><option value="">${esc(summary())}</option>${models().length===1?'':models().map(m=>`<option value="${m.id}">${esc(m.name)} only</option>`).join('')}</select>`)+
+  field('Component',input('part',s?.part||defaultPart()))+
+  field('One instruction per line','<textarea id="steps" rows="4" placeholder="Describe the method and name any paints used"></textarea>')+
+  sub('Recognised paints appear when you log the step.'),primary('addSteps','Add steps'));
 }
 function entryHTML(x){
   const d=x.done;
-  return `<small>${esc(x.part)}${x.finish?' · '+esc(x.finish):''}${x.extra?' · Extra step':''}</small>
+  return `<small>${esc(x.part)}${x.finish?' · '+esc(x.finish):''}</small>
   <p>${esc(x.detail)}</p>
   ${d?`<p class="entry">${esc(d.note)}</p><small>${day(d.date)} · ${new Date(d.date).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · ${d.skipped?'Skipped':'Completed'}</small>`:''}
   <div class="paints">${(d?.applied||d?.paints||x.paints).map(swatch).join('')}</div>
@@ -366,11 +433,27 @@ function history(){
 }
 
 
-let editing,readToken=0,writing=Promise.resolve(),photoReading=false;
+let editing,readToken=0,writing=Promise.resolve(),photoReading=false,draftTimer,savingDraft=0,dirtyDraft=false;
+function noteState(msg){if($('#draftStatus'))$('#draftStatus').textContent=msg}
 function keep(){
   draft=structuredClone(editing);
-  const snap=draft,lib=space;
-  writing=writing.then(()=>Library.saveDraft(lib,snap)).catch(error);
+  dirtyDraft=true;
+  noteState('Saving draft…');
+  clearTimeout(draftTimer);
+  draftTimer=setTimeout(()=>flushDraft().catch(error),550);
+}
+async function flushDraft(){
+  clearTimeout(draftTimer);draftTimer=null;
+  if(dirtyDraft){
+    const snap=structuredClone(draft);
+    dirtyDraft=false;savingDraft++;
+    writing=writing.catch(()=>{}).then(async()=>{
+      const saved=await Library.api('draft','PUT',{draft:snap,rev:db.rev});
+      db.rev=saved.rev;
+      if(!dirtyDraft)noteState('Private draft saved');
+    }).catch(e=>{dirtyDraft=true;noteState('Draft not saved');throw e}).finally(()=>savingDraft--);
+  }
+  await writing;
 }
 function draftBlock(){
   show('A step is in progress',sub('Finish your draft or discard it before changing models or their recipes.'),primary('draft','Resume draft')+btn('discard','Discard draft'));
@@ -384,25 +467,25 @@ function startLog(free,rows){
   else {
     const chosen=rows||(free?[]:[currentRow()].filter(Boolean));
     const s=chosen[0],ids=s?C.unique(chosen.flatMap(r=>r.waiting)):db.selection;
-    const title=chosen.length>1?phase+' · '+chosen.length+' parts':s?.title||'';
-    const part=s?C.unique(chosen.map(r=>r.part)).join(', '):'General';
-    editing={ids,pass:phase,keys:chosen.map(r=>r.id),step:s?.id||'',title,part,
+    const title=chosen.length>1?phase+' · '+chosen.length+' parts':s?.title||(!free&&phase==='Priming'?'Prime the model':'');
+    const part=s?C.unique(chosen.map(r=>r.part)).join(', '):defaultPart();
+    editing={unit:unit().id,ids,pass:phase,keys:chosen.map(r=>r.id),step:s?.id||'',title,part,
       uses:C.unique(chosen.flatMap(x=>x.paints)).map(use),removed:[],note:'',next:'',photo:''};
   }
   logForm();
 }
 function logForm(){
   const e=editing;
-  const action=e.step?esc(e.title):'Separate entry';
+  const action=e.step?esc(e.title):esc(e.pass)+' · New entry';
   const who=e.ids.length<=3?e.ids.map(i=>esc(modelBy(i).name)).join(', '):e.ids.length+' models';
-  show('Log step',`<div class="context"><strong>${action}</strong><p>${who} · ${esc(unit().name)}</p></div>
+  show(e.pass==='Priming'?'Log priming':'Log step',`<div class="context"><strong>${action}</strong><p>${who} · ${esc(unit().name)}</p></div>
   ${!e.step?field('Component',input('logPart',e.part))+field('Title',input('logTitle',e.title,'Painting note')):sub(e.part+' · '+(e.pass||phase)+'. Remove any paints you did not use.'+(e.keys?.length>1?' Each part keeps its selected colours. New colours apply to all selected parts.':''))}
   <div id="photo">${photoHTML()}</div>
   ${field('What did you do?',`<textarea id="logNote" rows="3" placeholder="Type or dictate a note, including paints and results…">${esc(e.note)}</textarea>`)}
   <div class="sectionhead"><b>Paints & materials</b>${btn('findPaint','Add paint','plus')}</div>
   <div id="uses">${usesHTML()}</div>
   ${field('Next time (optional)',input('logNext',e.next,'What should you do next?',500))}
-  <div class="rowActions">${btn('discard','Discard draft')}<small>This browser · ${libraryNames[space]}</small></div>`,
+  <div class="rowActions">${btn('discard','Discard draft')}<small id="draftStatus">${dirtyDraft?'Saving draft…':draft?'Private draft saved':'Saved steps are public'}</small></div>`,
   primary('complete','Save & next'));
 }
 function photoHTML(){
@@ -444,29 +527,30 @@ function updateNote(){
 }
 async function photo(file){
   if(!file)return;
-  if(!/^image\/(jpeg|jpg|png|webp|gif|heic|heif)$/i.test(file.type))throw Error('Choose a camera photo, JPEG, PNG or WebP file.');
-  if(file.size>18*1024*1024)throw Error('Choose a photo smaller than 18 MB for this journal.');
   const t=++readToken;
   photoReading=true;
+  noteState('Uploading photo…');
   try{
-    const data=await new Promise((ok,no)=>{
-      const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(file)
-    });
+    const url=await Library.photo(file);
     if(t===readToken){
-      editing.photo=data;
+      editing.photo=url;keep();
       if($('#photo'))$('#photo').innerHTML=photoHTML();
-      keep();
     }
-  }finally{photoReading=false}
+  }finally{if(t===readToken)photoReading=false}
 }
 async function complete(){
   if(photoReading)throw Error('Your photo is still loading.');
   if(editing.step&&!editing.uses.length&&!editing.note.trim()&&!editing.photo)throw Error('Add a note or confirm the paint used.');
-  if(!editing.step&&!editing.note.trim()&&!editing.photo&&!editing.title.trim())throw Error('Start with a photo, a title or a note.');
-  await writing;
-  return change(d=>C.finishLog(d,editing),'Saved on this device',{clear:true,top:true});
+  if(!editing.step&&!editing.note.trim()&&!editing.photo&&!editing.uses.length&&(!editing.title.trim()||editing.title==='Prime the model'))throw Error('Add a paint, a photo, a title or a note.');
+  return change(d=>C.finishLog(d,editing),'Saved to journal',{clear:true,top:true});
 }
 function showPot(name){
+  if(!editor){
+    const p=palette.get(name);
+    const pots=C.stock(db,name).pots;
+    return show(name,swatch(name)+sub([p?.range,p?.hex].filter(Boolean).join(' · '))+
+      (pots.map((v,i)=>sub('Pot '+(i+1)+' · '+v.status+' · checked '+day(v.checked)+(v.used?' · used '+day(v.used):''))).join('')||sub('No pot recorded.')));
+  }
   const p=palette.get(name);
   const {pots}=C.stock(db,name);
   show(name,`<div class="sectionhead"><strong>${swatch(name)}</strong><small>${esc(p?.range||'Personal')} ${esc(p?.hex||'')}</small></div>
@@ -477,8 +561,8 @@ function showPot(name){
 }
 function importList(){
   show('Check a list',sub('Paste one paint per line, with an optional count. You can also open a plain CSV or text file. This checks totals against your rack.')+
-    field('Paints and quantities','<textarea rows="7" id="paste" placeholder="Khorne Red,2&#10;Agrax Earthshade,1"></textarea>')+
-    '<input type="file" id="csv" accept=".csv,.txt,text/plain,text/csv">'+btn('demoPaste','Try sample list'),primary('preview','Review counts'));
+    field('Paints and quantities','<textarea rows="7" id="paste" placeholder="Paint name, quantity"></textarea>')+
+    '<input type="file" id="csv" accept=".csv,.txt,text/plain,text/csv">',primary('preview','Review counts'));
 }
 function preview(){
   pending=C.preview($('#paste').value,listPaints(),db);
@@ -490,18 +574,39 @@ function preview(){
 
 
 function settings(){
-  show('Settings & backup',`<div class="context"><strong>${libraryNames[space]}</strong><p>Saved on this device. No cloud sync.</p></div>
-  <div class="links">${btn('space','Switch journal','book','secondary')}${btn('display','Display theme','dial','secondary')}</div>
-  ${btn('issues','Report an issue or suggest a change','flag','wide plain')}
-  <h3>Keep a copy</h3>${sub('The backup includes photos, stock and completed entries. Save any draft first. Keep a copy outside the app and check that the file opens.')}
-  <div class="links">${btn('backup','Export backup','save','primary')+btn('restore','Restore','file','secondary')}</div>
-  <h3>About Patient Hunter</h3>${sub('Use your keyboard microphone for dictation. Your work is saved in this browser. Model reference photos are linked from Warhammer Community. Sample recipes and colour swatches are illustrative. The display colours are inspired by Sa’cea and the Kauyon strategy. This independent fan journal is unaffiliated with Games Workshop.')}
-  <details><summary>Paint catalogue & credits</summary><p>Miniature Painter Pro · Citadel Colour table · December 2026</p><pre>${esc(paintLicence)}</pre></details>`);
+  show('Settings & backup',`<div class="context"><strong>${editor?'Owner · editing enabled':'Public journal'}</strong>
+    <p>Saved models, notes, stock and photos are visible to visitors. Only the owner can make changes.</p></div>
+    <div class="links">${editor?btn('logout','Sign out','shield','secondary'):btn('access','Owner sign-in','shield','secondary')}${btn('display','Display theme','dial','secondary')}</div>
+    ${btn('issues','Report an issue or suggest a change','flag','wide plain')}
+    ${editor?`<h3>Automatic backups</h3>${sub('The website keeps the last 20 saved versions. Export a copy with photos for long-term storage. Finish drafts before exporting.')}
+    ${btn('snapshots','Restore an earlier version','circle','wide secondary')}
+    <div class="links">${btn('backup','Export backup','save','primary')+btn('restore','Import backup','file','secondary')}</div>`:''}
+    <h3>About Patient Hunter</h3>${sub('An independent painting journal inspired by Sa’cea. Colour swatches are approximate. This project is unaffiliated with Games Workshop.')}
+    <details><summary>Paint catalogue & credits</summary><p>Miniature Painter Pro · Citadel Colour table</p><pre>${esc(paintLicence)}</pre></details>`);
+}
+async function snapshots(){
+  if(draft)return draftBlock();
+  const rows=await Library.api('backups');
+  show('Earlier versions',rows.map(r=>btn('snapshot','Version '+r.rev+' · '+new Date(r.at).toLocaleString('en-GB'),'circle','wide secondary',r.rev)).join('')||sub('Restore points will appear after your first save.'));
+}
+function reviewBackup(copy,label){
+  pending=Library.validate(copy,C,true);
+  const count=(n,word)=>n+' '+word+(n===1?'':'s');
+  show('Restore this version?',sub(label+' contains '+count(copy.units.length,'unit')+', '+count(copy.pots.length,'pot')+' and '+count(Object.keys(copy.photos).length,'photo')+'. This replaces the shared journal on every device. The current version will be backed up.'),primary('replace','Restore for everyone')+btn('close','Cancel'));
+}
+async function replaceJournal(){
+  const confirm=$('[data-act=replace]');
+  confirm.textContent='Restoring…';confirm.disabled=true;
+  try{
+    await change(async d=>Object.assign(d,await Library.restoreMedia(structuredClone(pending))),'Journal restored',{tab:'bench',top:true});
+  }finally{
+    confirm.textContent='Restore for everyone';confirm.disabled=false;
+  }
 }
 async function backup(){
   if(draft)return draftBlock();
-  const text=JSON.stringify({format:'patient-hunter-1',space,date:C.now(),db});
-  const file=new File([text],'Patient-Hunter-'+space+'-'+C.now().slice(0,10)+'.json',{type:'application/json'});
+  const text=JSON.stringify({format:'patient-hunter-2',date:C.now(),db:await Library.archive(db)});
+  const file=new File([text],'Patient-Hunter-'+C.now().slice(0,10)+'.json',{type:'application/json'});
   if(navigator.canShare?.({files:[file]})){
     try { await navigator.share({files:[file]});return }
     catch(e){if(e.name==='AbortError')return}
@@ -513,9 +618,8 @@ async function backup(){
 async function restore(file){
   if(!file)return;
   const data=JSON.parse(await file.text());
-  if(data.format!=='patient-hunter-1'||data.space!==space)throw Error('Use a backup from '+libraryNames[space]+'. Switch journals first if needed.');
-  pending=Library.validate(data.db);
-  show('Replace this journal?',sub('This replaces '+libraryNames[space]+' on this device with '+pending.units.length+' units and '+pending.pots.length+' pots from '+day(data.date)+'. Export a copy first if you need it.'),primary('replace','Replace journal')+btn('close','Cancel'));
+  if(data.format!=='patient-hunter-2')throw Error('Choose a backup from the shared journal.');
+  reviewBackup(data.db,'Backup from '+day(data.date));
 }
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
@@ -524,41 +628,40 @@ const actions={
   theme:v=>{setDisplay(v);close();render()},
   close,
   tab:v=>{tab=v;filter='';search='';render(true)},
-  space:()=>show('Choose journal',sub('Your journal and the sample have separate photos, entries and stock in this browser.')+Object.entries(libraryNames).map(([k,n])=>btn('switch',n+(k===space?' · current':''),'book','wide secondary',k)).join('')),
-  switch:async v=>{await writing;close();await load(v)},
+  access:unlock, logout, snapshots, snapshot:async v=>reviewBackup(await Library.api('backups/'+v),'Version '+v),
+  resetFilters:()=>{collectionQuery='';facets={};render()},
   settings,backup,
   issues:()=>IssueReport.open(navs.find(n=>n[0]===tab)[1]),
   restore:()=>draft?draftBlock():show('Restore a backup','<input type="file" id="restore" accept=".json,application/json">'),
-  replace:()=>change(d=>{Object.assign(d,pending)},'Journal restored',{tab:'bench',top:true}),
+  replace:replaceJournal,
   undo:()=>draft?draftBlock():change(d=>Object.assign(d,undo),'Undone',{noUndo:true}),
   pickUnit:()=>show('Choose a unit',db.units.map(u=>btn('pick',esc(u.name),'layers','secondary wide',u.id)).join('')+btn('newUnit','New unit','plus','wide')),
   pick:v=>openUnit(v,false),single:v=>openUnit(v,true),
   select:selection,
   all:()=>document.querySelectorAll('.choose').forEach(el=>el.checked=true),
-  setSelection:()=>change(d=>C.focus(d,unit(),Array.from(document.querySelectorAll('.choose:checked'),el=>el.value)),'Selection saved',{top:true}),
+  setSelection:()=>focusModels(unit(),Array.from(document.querySelectorAll('.choose:checked'),el=>el.value)),
   newUnit,create:()=>{
     const count=Number(val('count'));
     if(!Number.isInteger(count)||count<1||count>50)throw Error('Choose between 1 and 50 models.');
-    const u=C.unit(requireText(val('name')),val('template'),count);
+    const u=C.unit(requireText(val('name')),count,readGroup());
     return change(d=>{d.units.push(u);C.focus(d,u)},'Unit created',{tab:'bench',top:true});
   },
+  editUnit,updateUnit:v=>change(d=>Object.assign(d.units.find(u=>u.id===v),{name:requireText(val('name')),...readGroup()}),'Unit saved'),
   editModel:v=>modelForm(modelBy(v)),
-  updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage')}),'Model saved'),
-  finishes:finishMenu, finish:finishForm,
-  applyFinish:v=>{
-    const value=$('input[name=finish]:checked')?.value;
-    if(!value)throw Error('Choose a method.');
-    return change(d=>C.group(d).forEach(m=>C.changeFinish(m,v,value)),'Finish saved');
+  updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),
+  finishes:()=>finishForm(),finish:finishForm,
+  applyFinish:()=>{
+    const part=requireText(val('part')),name=requireText(val('finishName'));
+    return change(d=>C.group(d).forEach(m=>C.changeFinish(m,part,name)),'Finish saved');
   },
   insert:insertForm,
-  example:()=>{$('#steps').value='Highlight the brows with Skarsnik Green\\nPick out the ears with Nurgling Green'.replace('\\n','\n');$('#part').value='Skin'},
   addSteps:()=>{
     const part=requireText(val('part')),target=val('target');
     const steps=val('steps').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(title=>({title,part,paints:C.detect(title,listPaints()).names,detail:''}));
     if(!steps.length)throw Error('Enter at least one step.');
     return change(d=>{if(target)d.selection=[target,...d.selection.filter(id=>id!==target)];C.insert(C.group(d).filter(m=>!target||m.id===target),steps.map(s=>({...s,pass:phase})),phase)},'Steps added',{top:true});
   },
-  pass:v=>{phase=v;try{localStorage.setItem('ph-pass-'+space,v)}catch{};render()},
+  pass:v=>{phase=v;render()},
   step:viewStep,
   logRow:v=>startLog(false,[currentRows()[Number(v)]]),
   batch:batchForm,
@@ -588,7 +691,11 @@ const actions={
   removeUse:i=>{editing.removed.push(editing.uses.splice(Number(i),1)[0].name);keep();$('#uses').innerHTML=usesHTML()},
   removePhoto:()=>{editing.photo='';keep();$('#photo').innerHTML=photoHTML()},
   discard:()=>show('Discard this draft?',sub('The unsaved step and its photo will be removed.'),primary('discardNow','Discard draft')+btn('draft','Keep editing')),
-  discardNow:async()=>{readToken++;await writing;await Library.write(space,db,db.rev,{[space+'-draft']:null});draft=null;close();render()},
+  discardNow:async()=>{
+    readToken++;await flushDraft();
+    const result=await Library.api('draft','PUT',{draft:null,rev:db.rev});
+    db.rev=result.rev;draft=null;editing=null;close();render();
+  },
   complete,
   supplies:()=>show('Paints needed',sub('Remaining steps for '+summary()+'. Each product appears once.')+C.supplies(models()).map(paintRow).join('')),
   pot:showPot,savePots:n=>change(d=>{
@@ -598,7 +705,7 @@ const actions={
     if(val('plusPot')!=='None')d.pots.push(C.paint(n,val('plusPot')));
   },'Rack updated'),
   addPot:()=>show('Add paint',field('Paint or material',input('paintQuery','','Start typing…'))+'<div id="matches"></div>'),
-  import:importList,preview,demoPaste:()=>{$('#paste').value='Khorne Red,2\nAgrax Earthshade,1\nCorax White,1'},
+  import:importList,preview,
   importSave:()=>change(d=>{
     for(const el of document.querySelectorAll('[data-count]:checked')){
       const r=pending[el.dataset.count];
@@ -611,14 +718,16 @@ document.addEventListener('click',async e=>{
   if(!b||progress)return;
   const a=b.dataset.act,v=b.dataset.v;
   try{
+    if(!editor&&editOnly.has(a))return unlock();
     if(photoReading&&a!=='removePhoto')throw Error('Please wait for the photo to load.');
     if(a==='choosePaint'&&!$('[data-act=returnLog]'))return showPot(v);
     await actions[a](v);
   }catch(err){error(err)}
 });
-sheet.addEventListener('close',()=>{if(!sheet.open){sheet.innerHTML='';render()}});
+sheet.addEventListener('cancel',e=>{e.preventDefault();if(!progress&&!photoReading)close()});
 document.addEventListener('input',e=>{
   const el=e.target;
+  if(el.id==='collectionQuery'){collectionQuery=el.value;$('#collectionResults').innerHTML=collectionResults()}
   if(el.id==='rackSearch'){search=el.value;$('#potlist').innerHTML=rackList()}
   if(el.id==='paintQuery')matches();
   if(el.id==='logNote')updateNote();
@@ -634,16 +743,23 @@ document.addEventListener('change',async e=>{
     if(el.id==='photoInput')await photo(el.files[0]);
     if(el.id==='restore')await restore(el.files[0]);
     if(el.id==='csv'&&el.files[0])$('#paste').value=await el.files[0].text();
+    if(el.dataset.facet){facets[el.dataset.facet]=el.value;$('#collectionResults').innerHTML=collectionResults()}
     if(el.id==='stockFilter'){filter=el.value;$('#potlist').innerHTML=rackList()}
     if(el.hasAttribute('data-pot')){const u=editing.uses[el.dataset.pot];u.pot=el.value;u.status='';u.auto=false;$('#uses').innerHTML=usesHTML();keep()}
     if(el.hasAttribute('data-condition')){const u=editing.uses[el.dataset.condition];u.status=el.value;u.manualStatus=true;u.auto=false;keep()}
   }catch(err){error(err)}
 });
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(dirtyDraft)flushDraft().catch(error)}
+  else refresh();
+});
+window.addEventListener('focus',refresh);
+window.addEventListener('online',refresh);
+window.addEventListener('beforeunload',event=>{
+  if(dirtyDraft||savingDraft||photoReading||progress){event.preventDefault();event.returnValue=''}
+});
+setInterval(refresh,30000);
 (async()=>{
-  try{
-    await Library.open();
-    let which;try{which=localStorage.getItem('ph-space')}catch{}
-    await load(which==='own'?'own':'sample');
-  }catch(e){main.innerHTML=`<div class="wrap empty"><h2>Storage unavailable</h2><p>Use a browser with local storage and IndexedDB enabled. Changes are not being saved.</p><p>${esc(e.message)}</p></div>`}
+  try{loadData(await Library.api('journal'))}
+  catch(e){main.innerHTML='<div class="wrap empty"><h2>Journal unavailable</h2><p>Check your connection and reload the page. No data has been replaced.</p><a href="/">Try again</a></div>'}
 })();
-

@@ -16,7 +16,12 @@ test('GoDaddy hostname filter admits only the actual domain',()=>{
   for(const name of ['www.patient-hunter.space','patient-hunter.space.example.com','patient-hunterXspace','preview.example.org',''])assert.ok(!allowed.test(name));
 });
 
-test('The static hosting configuration maps only the owner’s domain',()=>{
+test('The Worker serves only the owner’s domain and binds its journal database',()=>{
+  assert.equal(config.main,'journal.mjs');
+  assert.equal(config.assets.binding,'ASSETS');
+  assert.deepEqual(config.assets.run_worker_first,['/api/*']);
+  assert.deepEqual(config.durable_objects.bindings,[{name:'JOURNAL',class_name:'Journal'}]);
+  assert.ok(config.migrations.some(m=>m.new_sqlite_classes?.includes('Journal')));
   assert.equal(config.workers_dev,false);
   assert.equal(config.preview_urls,false);
   assert.deepEqual(config.routes,[{pattern:'patient-hunter.space',custom_domain:true}]);
