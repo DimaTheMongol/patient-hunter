@@ -31,7 +31,11 @@ Open **Collection → Formations**. Each numbered base represents one model in *
 
 The formation and army totals count **Painted**, **Based**, **Game-ready** and **Showcase-ready** as complete. Each model contributes once. Logging prep and painting work advances early milestones. Later milestones come from the individual model in **Model list**. The formation has no separate completion setting. Filters by faction, army, tribe, game or tag dim excluded models and leave them out of counts and rank selections.
 
-Choose the formation pencil or **New unit → Formation**. Enter **Ranks** to distribute the models evenly, or **Models per rank** to fill the front ranks first. Choose **Adjust individual widths** for an uneven formation. Widths must add up to the number of models in the unit. Changing ranks only changes the layout. The starting width is five or fewer for small units. Previous base shapes are retained, with round bases for new 40K and Age of Sigmar units and square bases otherwise.
+Choose **Edit formation** or **New unit → Formation**. Enter **Ranks** to distribute the models evenly, or **Models per rank** to fill the front ranks first. Choose **Adjust individual widths** for an uneven formation. Widths must add up to the number of models in the unit. Changing ranks only changes the layout. **Base size & shape** overrides automatic sizing. When the same product in the same game has one known base size, automatic sizing uses it. Otherwise it uses the game default.
+
+Use **Edit unit** in the workbench or collection to set a product name, optional in-game / lore name and base size. Search works with either name. The unit picker also shows model counts.
+
+**Shared recipe** appears when product, game, faction, army, tribe and tags match. Capitalisation, tag order, lore names, counts and base sizes do not affect the match. Matching units share their scheme library and new whole-unit steps in both directions. Assign the relevant schemes locally and open a pending step to reuse the recipe. Save only after painting. Changing the match fields stops future sharing with the previous group. Existing steps stay in the journal. Deleting a whole step applies to the selected models in the current unit.
 
 ## Choose colours and tools
 
@@ -53,7 +57,7 @@ Expand a numbered step to log each scheme separately. Each has its own paints, t
 
 Open **Component schemes → Fur → View recipes** to compare the selected riders across stages. Select one model on the workbench to see its own recipe.
 
-Each named scheme has one recipe per component and numbered step within its unit. The earliest completed, unskipped log supplies the paints, application settings and instructions for **Log remaining**, even when viewing a pending model alone. Photos, dates, reminders and progress stay with each session. Expand **Models & logs** to review or correct individual sessions. Editing the original instructions updates the suggested recipe. Removing that log makes the next earliest completion the reference.
+Each scheme has one recipe per component and shared step across matching units. The earliest completed, unskipped log supplies the paints, application settings and instructions for **Log remaining**, even when viewing a pending model alone. Photos, dates, reminders and progress stay with each session. Expand **Models & logs** to review or correct individual sessions. Editing the original instructions updates the suggested recipe. Removing that log makes the next earliest completion the reference.
 
 For a mistaken log, expand the step and choose **View / edit** on the completed scheme. **Correct log to …** matches a historical label to the current model assignment. **Move to another scheme** transfers the log to pending models of that scheme in the selection. **Delete only this log** returns the selected entry to pending. None of these changes other steps or reverses stock checks. Use **Undo** immediately after a correction if needed.
 

@@ -469,6 +469,13 @@ footer,footer div{flex-wrap:wrap}
 .cardHead{display:flex;background:var(--strong);align-items:center;padding-right:12px;border-bottom:1px solid var(--edge)}
 .cardHead .unitCard{background:none;border:0;min-width:0}
 .cardTitle{display:block;font:600 23px/1.25 var(--title);margin-top:5px;overflow-wrap:anywhere}
+.cardHead>.plain{flex:none;font-size:13px}
+.unitMeta,.formationEdit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.unitMeta{margin:-12px 0 10px}
+.unitMeta:empty{display:none}
+.unitMeta button,.formationEdit button{font-size:13px;padding:0 4px}
+.formationEdit{padding:5px 16px;justify-content:space-between;border-bottom:1px solid var(--edge)}
+.unitMeta span,.unitSwitch h1{overflow-wrap:anywhere}
 .labels{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;font-size:12px;font-weight:500;color:var(--cyan);line-height:1.35}
 .labels span{padding:3px 7px;border:1px solid var(--focus);border-radius:4px;background:var(--glass);overflow-wrap:anywhere}
 #syncState{font-variant-numeric:tabular-nums}

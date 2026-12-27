@@ -89,6 +89,9 @@ function close(){
 }
 
 const unit=()=>C.active(db), models=()=>C.group(db), lead=()=>C.current(db);
+const unitLabel=u=>[u.loreName,u.name].filter(Boolean).join(' · ');
+const unitTitle=u=>'<strong class="cardTitle">'+esc(u.loreName||u.name)+'</strong>'+(u.loreName?'<small>Product · '+esc(u.name)+'</small>':'');
+const recipeModels=()=>C.peers(db,unit()).flatMap(u=>u.models);
 let paintDB,paintList;
 function listPaints(){
   if(paintDB!==db){
@@ -105,6 +108,7 @@ function loadData(data,keepView=false){
   const old=db;
   editor=data.editor;
   db=Library.validate(data.db);
+  C.syncUnits(db);
   draft=data.draft;
   undo=null;
   if(draft){
@@ -146,6 +150,7 @@ async function change(fn,message='',options={}){
     await flushDraft();
     const prior=db, next=structuredClone(db);
     await fn(next);
+    C.syncUnits(next);
     const result=await Library.api('journal','PUT',{db:next,rev:db.rev,clear:!!options.clear});
     next.rev=result.rev;
     undo=options.noUndo?null:prior;
@@ -264,14 +269,14 @@ function art(u){
   if(recent)return `<figure class="reference ownpic"><img loading="lazy" src="${db.photos[recent.photo]}" alt="Latest saved step for ${esc(u.name)}"><figcaption>Last session</figcaption></figure>`;
   return '';
 }
-const currentRows=()=>C.planned(models(),unit().models).filter(s=>C.pass(s)===phase);
+const currentRows=()=>C.planned(models(),recipeModels()).filter(s=>C.pass(s)===phase);
 const stats=rows=>{
   const all=rows.reduce((n,r)=>n+r.members.length,0),left=rows.reduce((n,r)=>n+r.waiting.length,0);
   return {all,count:all-left};
 };
 function bench(){
   if(!unit())return empty();
-  const u=unit(), m=lead(), g=models(), all=C.planned(g,u.models);
+  const u=unit(), m=lead(), g=models(), all=C.planned(g,recipeModels()),linked=C.peers(db,u);
   const recent=all.flatMap(x=>x.events).sort((a,b)=>b.date.localeCompare(a.date))[0];
   const rows=all.filter(s=>C.pass(s)===phase);
   const chosen=rows.find(r=>r.waiting.length);
@@ -285,7 +290,9 @@ function bench(){
   return `<section class="hero">${holo(grouped)}
     <div class="intro">
     <div class="eyebrow"><i></i> ${esc(labelOf(u))} &nbsp; / &nbsp; ${u.models.length} ${u.models.length===1?'model':'models'}</div>
-    <button class="unitSwitch" data-act="pickUnit"><h1>${esc(u.name)}</h1>${icon('down',21)}</button>
+    <button class="unitSwitch" data-act="pickUnit"><h1>${esc(u.loreName||u.name)}</h1>${icon('down',21)}</button>
+    <div class="unitMeta">${u.loreName?'<span>Product · '+esc(u.name)+'</span>':''}${btn('editUnit','Edit unit','edit','plain',u.id)}
+    ${linked.length>1?btn('pickUnit','Shared recipe · '+linked.length+' units','layers','plain'):''}</div>
     <div class="actions">${btn(draft?'draft':'log',draft?'Resume draft':'Log step',draft?'edit':'plus','primary') + btn('select',esc(summary())+icon('down',14),'models','secondary') +btn('history','History','circle','plain','','Painting history')}</div>
     </div>
   </section>
@@ -338,7 +345,7 @@ function schemeEntry(group,i,title){
     const status=v.done?v.done.skipped?'Skipped':'Completed':'Pending';
     const names=v.members.map(id=>modelBy(id).name).join(', ');
     return '<div class="schemeSession"><span class="grow"><strong>'+status+'</strong><small>'+esc(names)+'</small></span>'+
-      (v.done?(entries.length>1?view(key):''):btn('step','Step options','','plain',key))+'</div>';
+      (v.done?(entries.length>1?view(key):''):editor?btn('step','Step options','','plain',key):'')+'</div>';
   }).join('');
   return '<section class="variantEntry"><div class="variantHeading"><span class="grow"><strong>'+esc(label)+'</strong><small>'+schemeProgress(group)+'</small></span>'+
     action+'</div>'+(editor?entries.map(({v,index})=>v.done?schemeFix(v,i+':'+index):'').join(''):'')+
@@ -355,7 +362,7 @@ function variantStep(row,i,state){
     row.groups.map(group=>schemeEntry(group,i,title)).join('')+btn('reviewDelete','Delete whole step','','plain deleteLink',row.id)+'</details>';
 }
 function partRecipes(part){
-  const rows=C.planned(models(),unit().models);
+  const rows=C.planned(models(),recipeModels());
   const content=C.passes.map(pass=>rows.filter(x=>x.pass===pass).map((row,i)=>
     row.groups.filter(g=>g.entries[0].v.part===part).map(g=>{
       const v=g.entries[0].v;
@@ -363,7 +370,15 @@ function partRecipes(part){
         '<h3>'+esc(v.finish||'Unassigned')+'</h3>'+sub(schemeProgress(g))+'<strong>'+esc(v.title)+'</strong>'+
         (g.recipe?recipeBody(v,g.recipe):entryHTML(v))+'</section>';
     }).join('')).join('')).join('');
-  show(part+' recipes',content||sub('No steps for this part yet. Choose this part when logging or planning a step.'));
+  const shared=models().length===unit().models.length&&C.peers(db,unit()).length>1?
+    C.planned(recipeModels()).flatMap(r=>r.groups.filter(g=>{
+      const v=g.entries[0].v;
+      return v.part===part&&v.finish&&g.recipe&&!rows.some(x=>x.id===r.id&&x.variants.some(local=>local.finish===v.finish));
+    }).map(g=>{
+      const v=g.entries[0].v;
+      return '<section class="history"><small>'+esc(v.pass)+' · Shared recipe</small><h3>'+esc(v.finish)+'</h3><strong>'+esc(v.title)+'</strong>'+recipeBody(v,g.recipe)+'</section>';
+    })).join(''):'';
+  show(part+' recipes',(content+shared)||sub('No steps for this part yet. Choose this part when logging or planning a step.'));
 }
 function stepRow(x,i,chosen){
   const state=x.done?'done':x===chosen?'current':'future';
@@ -377,7 +392,7 @@ function stepRow(x,i,chosen){
   <span class="steptext"><small>${genericPart(x.part,x.pass)?'':esc(x.part)+' · '}${x.done?(x.done.skipped?'Skipped':icon('check',14)+' Completed · '+day(x.done.date)):scope?esc(scope):'Planned'}</small><strong>${esc(x.title)}</strong></span>
   ${x.done?.photo?`<img class="thumb" alt="Step photograph" src="${db.photos[x.done.photo]}">`:''}</button>
   <div class="paints">${p.map(n=>usedSwatch(n,x.done||x.recipe)).join('')}${schemeName?editor&&!x.done?btn('finish',esc(schemeName)+icon('down',13),'','method',x.part):'<small>'+esc(schemeName)+'</small>':''}</div>
-  ${x.recipe?sub("Shared recipe · Pending"):""}${(x.done||x.recipe)?.note?`<p class="desc">${esc((x.done||x.recipe).note)}</p>`:''}</div>
+  ${x.recipe?sub("Shared recipe · Pending"):""}${!x.done&&!x.finish&&C.schemes(unit()).some(s=>s.part===x.part)?btn('finish','Choose scheme','','plain',x.part)+btn('partRecipes','View recipes','','plain',x.part):''}${(x.done||x.recipe)?.note?`<p class="desc">${esc((x.done||x.recipe).note)}</p>`:''}</div>
   ${x.done?btn('step','View','','plain',i):btn('logRow','Log','plus','secondary',i,'Log '+x.title)}</article>`
 }
 function batchForm(){
@@ -424,8 +439,8 @@ function collectionResults(){
     count+=rows.length;
     if(!rows.length)return '';
     return `<article class="paper tile">${art(u)}
-      <div class="cardHead"><button class="unitCard" data-act="pick" data-v="${u.id}"><span class="grow"><small>${rows.length===u.models.length?rows.length:rows.length+' of '+u.models.length} ${u.models.length===1?'model':'models'}</small><strong class="cardTitle">${esc(u.name)}</strong>${chips(u)}</span></button>
-      ${btn('editUnit','','edit','round',u.id,'Edit unit '+u.name)}</div>
+      <div class="cardHead"><button class="unitCard" data-act="pick" data-v="${u.id}"><span class="grow"><small>${rows.length===u.models.length?rows.length:rows.length+' of '+u.models.length} ${u.models.length===1?'model':'models'}</small>${unitTitle(u)}${chips(u)}</span></button>
+      ${btn('editUnit','Edit unit','edit','plain',u.id)}</div>
       ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(m.name)}</strong><small>${esc(m.stage)} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
       ${btn('editModel','','edit','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`
   }).join('');
@@ -459,15 +474,17 @@ function modelForm(m){
     sub('Leave a field blank to follow the unit. Model tags are added to unit tags.')+chips(parent)+organisation(m,parent),
     primary('updateModel','Save model',m.id));
 }
+const loreField=u=>field('In-game / lore name (optional)',input('loreName',u?.loreName||'','Your name for this unit'));
 function newUnit(){
   if(draft)return draftBlock();
   show('New unit','<div class="newHeader">'+btn('scan','Scan box barcode','barcode','secondary','kit')+'<small>or enter a name</small></div>'+
-    '<div class="nameAndCount">'+field('Unit name',input('name','','Search or name a unit'))+field('Models','<input id="count" inputmode="numeric" type="number" min="1" max="50" value="1">')+'</div><div id="unitSuggestions"></div>'+
+    '<div class="nameAndCount">'+field('Product name',input('name','','Search for a kit'))+field('Models','<input id="count" inputmode="numeric" type="number" min="1" max="50" value="1">')+'</div><div id="unitSuggestions"></div>'+loreField()+Formation.baseField()+
     organisation()+Formation.fields()+sub('Choose an army to fill in the game and faction. You can override these for individual models.'),primary('create','Create unit'));
 }
 function editUnit(id){
   const u=db.units.find(u=>u.id===id);
-  show('Unit details',field('Unit name',input('name',u.name))+'<div id="unitSuggestions"></div>'+organisation(u)+sub('Unit details apply to every model unless you give it an override.'),primary('updateUnit','Save unit',id));
+  show('Edit unit · '+modelCount(u.models.length),field('Product name',input('name',u.name))+'<div id="unitSuggestions"></div>'+loreField(u)+Formation.baseField(u)+
+    sub('Units share recipes when product, game, faction, army, tribe and tags match. A lore name or base change keeps the link.')+organisation(u),primary('updateUnit','Save unit',id));
 }
 const genericPart=C.genericPart;
 function partNames(){
@@ -560,7 +577,7 @@ function componentInfo(key){
   const s=isPart?null:list[index],part=isPart?C.parts(u)[index]:s.part;
   const count=u.models.filter(m=>isPart?Object.hasOwn(m.choices,part):C.assigned(m,s)).length;
   const total=list.filter(item=>item.part===part).length;
-  return {index,isPart,label:isPart?part:s.name,kind:isPart?'part':'scheme',
+  return {index,isPart,part,label:isPart?part:s.name,kind:isPart?'part':'scheme',
     scope:u.name+' · '+(isPart?total+' scheme(s) · ':part+' · ')+count+' assigned model(s)'};
 }
 function componentForm(key,deleting){
@@ -570,14 +587,20 @@ function componentForm(key,deleting){
     'Assignments and pending steps will use the new name throughout this unit.';
   show((deleting?'Delete ':'Rename ')+kind+(deleting?'?':''),sub(scope)+
     (deleting?'<strong>'+esc(label)+'</strong>':field('New name',input('componentName',label)))+
-    sub(effect+' Completed logs stay unchanged.'),btn('manageParts','Cancel')+
+    sub(effect+' Completed logs stay unchanged.')+(C.peers(db,unit()).length>1?sub('This also updates the component library and affected assignments in all matching units.'):''),
+    btn('manageParts','Cancel')+
     (deleting?btn('removeComponent','Delete '+kind,'','primary destructive',key):primary('renameComponent','Save name',key)));
 }
 function saveComponent(key,name){
-  const {isPart,index,label,kind}=componentInfo(key);
+  const {isPart,part,label,kind}=componentInfo(key);
   return change(d=>{
-    if(isPart)C.updatePart(C.active(d),label,name);
-    else C.updateScheme(C.active(d),index,name);
+    for(const u of C.peers(d,C.active(d))){
+      if(isPart){if(C.parts(u).includes(part))C.updatePart(u,label,name)}
+      else{
+        const i=C.schemes(u).findIndex(s=>s.part===part&&s.name.toLowerCase()===label.toLowerCase());
+        if(i>=0)C.updateScheme(u,i,name);
+      }
+    }
   },(isPart?'Part':'Scheme')+(name===null?' deleted':' renamed'));
 }
 function schemePanel(){
@@ -606,7 +629,7 @@ function scheme(i){
     primary('saveScheme','Save assignments',i));
 }
 function supplyPanel(g){
-  const {used,planned}=C.stageSupplies(g,phase,unit().models);
+  const {used,planned}=C.stageSupplies(g,phase,recipeModels());
   const section=(label,names)=>names.length?'<p class="supplyLabel">'+label+'</p>'+names.map(n=>paintRow(n)).join(''):'';
   return '<section class="paper stageSupplies"><div class="sectionhead"><h2>'+icon('pots',19)+'Supplies · '+esc(phase)+'</h2></div>'+
     (section('Used',used)+section('Planned',planned)||sub('Paints from logged or planned steps will appear here.'))+'</section>';
@@ -668,7 +691,8 @@ function viewStep(i){
 function editPlan(i){
   if(draft)return draftBlock();
   const x=rowFor(i);
-  show('Edit planned step',sub('Applies to '+x.waiting.length+' pending model(s).')+
+  const count=C.planTargets(db,x).length;
+  show('Edit planned step',sub('Applies to '+count+' pending model(s)'+(count>x.waiting.length?' across matching units':'')+'.')+
     partPicker('planPart',x.part,x.pass)+field('Instruction','<textarea id="planTitle" rows="3">'+esc(x.title)+'</textarea>'),
     primary('savePlan','Save changes',i));
 }
@@ -676,7 +700,7 @@ function savePlan(i){
   const row=rowFor(i),part=requireText(readPart('planPart',row.pass)),title=requireText(val('planTitle'));
   const paints=C.detect(title,listPaints()).names;
   return change(d=>{
-    for(const m of C.group(d))if(row.waiting.includes(m.id)){
+    for(const m of C.planTargets(d,row)){
       const s=m.steps.find(x=>x.id===row.id&&!x.done);
       if(s.title!==title)s.paints=paints;
       if(s.part!==part){
@@ -689,7 +713,7 @@ function savePlan(i){
 }
 function sortSteps(){
   if(draft)return draftBlock();
-  show('Reorder · '+phase,sub(summary()+' · Move steps into recipe order. History keeps the original dates.')+
+  show('Reorder · '+phase,sub(summary()+' · Move steps into recipe order. History keeps the original dates.'+(models().length===unit().models.length&&C.peers(db,unit()).length>1?' Shared steps will follow this order in matching units.':''))+
     '<div class="orderList">'+currentRows().map(x=>'<div class="orderItem" data-key="'+x.id+'"><div class="grow"><small>'+esc(genericPart(x.part,x.pass)?(x.done?x.done.skipped?'Skipped':'Completed':'Planned'):x.part)+'</small><strong>'+esc(x.title)+'</strong>'+
       (x.done?.note?'<span>'+esc(x.done.note)+'</span>':'')+'</div>'+
       btn('moveStep','','back','round earlier','up','Move earlier')+btn('moveStep','','next','round later','down','Move later')+'</div>').join('')+'</div>',
@@ -712,7 +736,7 @@ function moveStep(direction,b){
 }
 function saveOrder(){
   const order=Array.from(document.querySelectorAll('.orderItem'),el=>el.dataset.key);
-  return change(d=>C.reorder(C.group(d),phase,order),'Recipe order saved');
+  return change(d=>C.orderRecipe(d,phase,order),'Recipe order saved');
 }
 function editLog(ref){
   if(draft)return draftBlock();
@@ -723,7 +747,7 @@ function editLog(ref){
 }
 function history(){
   const events=new Map();
-  const plan=C.planned(models(),unit().models);
+  const plan=C.planned(models(),recipeModels());
   const positions=new Map();
   for(const pass of C.passes)plan.filter(s=>s.pass===pass).forEach((s,i)=>positions.set(s.id,i+1));
   for(const m of models()) for(const s of m.steps) if(s.done){
@@ -1011,7 +1035,7 @@ const actions={
   restore:()=>draft?draftBlock():show('Restore a backup','<input type="file" id="restore" accept=".json,application/json">'),
   replace:replaceJournal,
   undo:()=>draft?draftBlock():change(d=>Object.assign(d,{paintCodes:{},savedChoices:[]},undo),'Undone',{noUndo:true}),
-  pickUnit:()=>show('Choose a unit',db.units.map(u=>btn('pick',esc(u.name),'layers','secondary wide',u.id)).join('')+btn('newUnit','New unit','plus','wide')),
+  pickUnit:()=>show('Choose a unit',db.units.map(u=>btn('pick',esc(unitLabel(u)+' · '+modelCount(u.models.length)),'layers','secondary wide',u.id)).join('')+btn('newUnit','New unit','plus','wide')),
   pick:v=>openUnit(v,false),single:v=>openUnit(v,true),
   select:selection,
   all:()=>document.querySelectorAll('.choose').forEach(el=>el.checked=true),
@@ -1020,12 +1044,16 @@ const actions={
     const count=Number(val('count'));
     if(!Number.isInteger(count)||count<1||count>50)throw Error('Choose between 1 and 50 models.');
     const u=C.unit(requireText(val('name')),count,readGroup());
+    if(val('loreName'))u.loreName=val('loreName');
     u.formation=Formation.read(u);
     return change(d=>{d.units.push(u);C.focus(d,u)},'Unit created',{tab:'bench',top:true});
   },
   editUnit,updateUnit:v=>change(d=>{
     const u=d.units.find(u=>u.id===v);delete u.barcode;
     Object.assign(u,{name:requireText(val('name')),...readGroup()});
+    u.loreName=val('loreName');
+    const base=Formation.baseFor(u);
+    u.formation={widths:C.layout(u).widths,...(base?{base}:{})};
   },'Unit saved'),
   editModel:v=>modelForm(modelBy(v)),
   updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),

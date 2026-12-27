@@ -3,6 +3,14 @@
 const Formation=(()=>{
   let view='formations';
   const percent=s=>s.done+' / '+s.all+' · '+s.percent+'%';
+  function baseField(u){
+    const current=u?.formation?.base||'';
+    const hint=u?C.matchingBase(db,u)||C.layout({...u,formation:undefined}).base:'match product or game';
+    return field('Base size & shape','<select id="unitBase"><option value="">Auto · '+esc(hint)+'</option>'+opts(C.bases,current)+'</select>');
+  }
+  function baseFor(u){
+    return val('unitBase')||C.matchingBase(db,u);
+  }
   const countField=(id,n,count)=>'<input type="number" min="1" max="'+count+'" inputmode="numeric" id="'+id+'" value="'+n+'">';
   const widthFields=(widths,count)=>widths.map((n,i)=>field('Rank '+(i+1),countField('rowWidth'+i,n,count))).join('');
   function fields(u){
@@ -17,7 +25,7 @@ const Formation=(()=>{
   }
   function edit(id){
     const u=db.units.find(x=>x.id===id);
-    show('Formation',sub(u.name+' · '+u.models.length+(u.models.length===1?' model':' models'))+fields(u)+
+    show('Formation',sub(unitLabel(u)+' · '+u.models.length+(u.models.length===1?' model':' models'))+baseField(u)+fields(u)+
       sub('The most advanced models fill the front ranks first. Layout changes keep every model and its progress.'),
       primary('saveRanks','Save formation',id));
   }
@@ -36,7 +44,7 @@ const Formation=(()=>{
     if(!C.validWidths(widths,count)||Number(val('rankCount'))!==widths.length||Number(val('rankWidth'))!==Math.max(...widths)){
       throw Error('Each rank needs at least one model. Use exactly '+count+' in total.');
     }
-    const base=unit.formation?.base;
+    const base=baseFor(unit);
     return base?{widths,base}:{widths};
   }
   function save(id){
@@ -99,6 +107,7 @@ const Formation=(()=>{
   }
   function card(u,matches){
     const f=C.layout(u),stats=C.totals(matches);
+    if(!u.formation?.base)f.base=C.matchingBase(db,u)||f.base;
     const [dims,,shape]=f.base.split(' '),[w,h=w]=dims.split('×').map(Number);
     const columns=Math.max(...f.widths),visible=new Set(matches);
     const widthLabel=(f.widths.some(n=>n!==columns)?'up to ':'')+columns+' wide';
@@ -117,8 +126,9 @@ const Formation=(()=>{
       return '<div class="rank"><button class="rankToggle" data-rank="'+i+'" aria-label="Select rank '+(i+1)+'" '+(active?'':'disabled')+'>R'+(i+1)+'</button>'+cells+'</div>';
     }).join('');
     return '<article class="paper formationCard" data-unit="'+u.id+'">'+
-      '<div class="cardHead"><button class="unitCard" data-act="pick" data-v="'+u.id+'"><span class="grow"><small>'+esc([u.army,u.tribe].filter(Boolean).join(' · ')||'Unit')+'</small><strong class="cardTitle">'+esc(u.name)+'</strong></span></button>'+
-      btn('editRanks','','edit','round',u.id,'Edit ranks for '+u.name)+'</div>'+
+      '<div class="cardHead"><button class="unitCard" data-act="pick" data-v="'+u.id+'"><span class="grow"><small>'+esc([u.army,u.tribe].filter(Boolean).join(' · ')||'Unit')+'</small>'+unitTitle(u)+'</span></button>'+
+      btn('editUnit','Edit unit','edit','plain',u.id)+'</div>'+
+      '<div class="formationEdit"><span>'+esc(f.base)+'</span>'+btn('editRanks','Edit formation','','plain',u.id)+'</div>'+
       '<div class="formationBody"><div class="rankInfo"><span>'+f.widths.length+(f.widths.length===1?' rank':' ranks')+' · '+widthLabel+'</span><b>'+percent(stats)+'</b></div>'+
       '<div class="rankLegend"><span>Front</span><span><i></i>Painted or later</span></div>'+
       '<div class="rankScroll"><div class="rankBoard" style="--unit-size:'+size+'px;--ratio:'+w+'/'+h+';--cols:'+columns+'">'+grid+'</div></div>'+
@@ -153,5 +163,5 @@ const Formation=(()=>{
       update(root);
     }catch(e){error(e)}
   });
-  return {fields,read,edit,save,tabs,board,active:()=>view==='formations',switchTo:k=>{view=k;render()}};
+  return {fields,baseField,baseFor,read,edit,save,tabs,board,active:()=>view==='formations',switchTo:k=>{view=k;render()}};
 })();

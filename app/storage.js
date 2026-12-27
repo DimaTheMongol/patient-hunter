@@ -35,6 +35,8 @@ const Library=(()=>{
     const register=k=>{check(id(k)&&!ids.has(k));ids.add(k)};
     for(const u of db.units){
       register(u.id);
+      if(u.loreName!==undefined)check(string(u.loreName));
+      if(u.omittedSteps!==undefined)check(Array.isArray(u.omittedSteps)&&u.omittedSteps.every(id));
       for(const names of [u.parts,u.hiddenParts])if(names!==undefined)check(strings(names)&&names.every(s=>s.trim()));
       if(u.schemes!==undefined)check(Array.isArray(u.schemes)&&u.schemes.every(s=>s&&
         [s.part,s.name].every(value=>string(value)&&value.trim())));

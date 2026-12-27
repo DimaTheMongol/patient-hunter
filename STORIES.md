@@ -25,6 +25,8 @@
 - I can give models names, stories and nine milestones from on sprue to showcase-ready.
 - I can work on one model, a subset or a whole unit.
 - I can set the number of ranks or their width and optionally vary individual ranks to fit my inventory.
+- I can edit base sizes and keep a searchable in-game name separate from the product name.
+- I can develop a recipe on either of two matching units and reuse it on the other while tracking each model independently.
 - I can see the most advanced models at the front and recognise them by their original numbers.
 - I can select individual bases or whole ranks to inspect their progress and log work.
 - I can see how many models are painted or further along by unit, faction and army as inventory milestones change.

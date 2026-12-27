@@ -75,15 +75,79 @@ const Desk = (() => {
     const g=groupsOf(u,m);
     if(Object.entries(filter).some(([k,t])=>t&&(k==='tag'?!g.tags.some(v=>v.toLowerCase()===t.toLowerCase()):g[k]!==t)))return false;
     const fold=s=>s.toLowerCase().normalize('NFKD').replace(/['’\u0300-\u036f]/g,'');
-    const text=fold([u.name,m.name,m.notes,m.stage,g.game,g.faction,g.army,g.tribe,...g.tags].join(' '));
+    const text=fold([u.name,u.loreName,m.name,m.notes,m.stage,g.game,g.faction,g.army,g.tribe,...g.tags].join(' '));
     return fold(term).trim().split(/\s+/).every(t=>t.startsWith('#')
       ?g.tags.some(tag=>fold(tag).includes(t.slice(1))):text.includes(t));
   }
-  const recipeKey=s=>JSON.stringify([s.id,s.pass,s.part,s.finish]);
+  const identityText=s=>(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+  const unitKey=u=>JSON.stringify([...[u.name,u.game,u.faction,u.army,u.tribe].map(identityText),
+    unique((u.tags||[]).map(identityText)).sort()]);
+  const peers=(db,u)=>db.units.filter(v=>unitKey(v)===unitKey(u));
+  function matchingBase(db,u){
+    const known=unique(db.units.filter(v=>v.id!==u.id&&identityText(v.name)===identityText(u.name)&&
+      identityText(v.game)===identityText(u.game)).map(v=>v.formation?.base).filter(Boolean));
+    return known.length===1?known[0]:'';
+  }
+  // Carry only full-unit instructions across a match. Model records and events stay local.
+  function syncUnits(db){
+    const groups=new Map();
+    for(const u of db.units){
+      const key=unitKey(u);
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(u);
+    }
+    for(const units of groups.values()){
+      if(units.length<2)continue;
+      const library=new Map(),plan=new Map();
+      for(const u of units){
+        for(const s of schemes(u))library.set(JSON.stringify([s.part,s.name]),s);
+        for(const s of u.models[0].steps){
+          if(plan.has(s.id)||!u.models.every(m=>m.steps.some(x=>x.id===s.id&&x.part===s.part&&x.pass===s.pass)))continue;
+          plan.set(s.id,{source:u.models[0].steps,template:{id:s.id,part:s.part,pass:s.pass,title:s.title,detail:s.detail,
+            paints:s.finish||s.id===s.done?.id?[]:[...s.paints]}});
+        }
+      }
+      for(const u of units){
+        const known=schemes(u);
+        for(const s of library.values())if(!known.some(x=>x.part===s.part&&schemeKey(x.name)===schemeKey(s.name)))known.push({...s});
+        if(known.length)u.schemes=known;
+        const existing=new Set(u.models.flatMap(m=>m.steps.map(s=>s.id)));
+        for(const {source,template:s} of plan.values()){
+          if(existing.has(s.id)||u.omittedSteps?.includes(s.id))continue;
+          const later=source.slice(source.findIndex(x=>x.id===s.id)+1).find(x=>x.pass===s.pass&&existing.has(x.id));
+          for(const m of u.models){
+            const step=structuredClone(s);
+            if(Object.hasOwn(m.choices,s.part))step.finish=m.choices[s.part];
+            const at=m.steps.findIndex(x=>x.id===later?.id||passes.indexOf(x.pass)>passes.indexOf(s.pass));
+            m.steps.splice(at<0?m.steps.length:at,0,step);
+          }
+        }
+      }
+    }
+  }
+  function planTargets(db,row){
+    const u=active(db),whole=db.selection.length===u.models.length;
+    return (whole?peers(db,u):[u]).flatMap(v=>v.models.filter(m=>{
+      if(v===u)return row.waiting.includes(m.id);
+      return m.steps.some(s=>s.id===row.id&&!s.done&&s.part===row.part&&(s.finish||'')===(row.finish||''));
+    }));
+  }
+  function orderRecipe(db,phase,order){
+    const u=active(db);
+    reorder(group(db),phase,order);
+    if(db.selection.length!==u.models.length)return;
+    for(const v of peers(db,u))if(v!==u){
+      const keys=planned(v.models).filter(s=>s.pass===phase).map(s=>s.id);
+      const shared=order.filter(k=>keys.includes(k));
+      let i=0;
+      reorder(v.models,phase,keys.map(k=>order.includes(k)?shared[i++]:k));
+    }
+  }
+  const recipeKey=s=>JSON.stringify([s.id,s.pass,s.part,s.finish||'']);
   function recipeIndex(models){
     const index=new Map();
     for(const m of models)for(const s of m.steps){
-      if(!s.finish||!s.done||s.done.skipped)continue;
+      if(!s.done||s.done.skipped)continue;
       const key=recipeKey(s),previous=index.get(key);
       // A repeat session records progress. It must not replace the original instructions.
       if(!previous||s.done.date<previous.date)index.set(key,s.done);
@@ -116,7 +180,7 @@ const Desk = (() => {
       const groups=new Map();
       r.variants.forEach((v,index)=>{
         const key=v.finish?recipeKey(v):v.variantKey;
-        const recipe=recipes.get(key);
+        const recipe=recipes.get(recipeKey(v));
         if(!groups.has(key))groups.set(key,{recipe,entries:[],members:[],waiting:[],skipped:0});
         const bucket=groups.get(key);
         bucket.entries.push({v,index});
@@ -327,6 +391,8 @@ const Desk = (() => {
       if(step.done?.photo)photos.add(step.done.photo);
     }
     for(const id of photos)releasePhoto(db,id);
+    const u=active(db);
+    if(peers(db,u).length>1&&!u.models.some(m=>m.steps.some(s=>s.id===key)))u.omittedSteps=unique([...(u.omittedSteps||[]),key]);
   }
   function reorder(models,phase,order){
     const positions=new Map(order.map((id,i)=>[id,i]));
@@ -391,6 +457,12 @@ const Desk = (() => {
         if(s.part!==d.part){
           delete s.finish;
           if(Object.hasOwn(m.choices,d.part))s.finish=m.choices[d.part];
+        }
+        if(s.title!==d.title&&s.part===d.part){
+          for(const u of peers(db,unit))for(const model of u.models){
+            const pending=model.steps.find(p=>p.id===s.id&&!p.done&&p.part===s.part&&p.title===s.title&&(p.finish||'')===(s.finish||''));
+            if(pending)pending.title=d.title;
+          }
         }
         s.title=d.title;s.part=d.part;
         if(s.id===d.event)s.paints=paints;
@@ -563,7 +635,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {peers,matchingBase,syncUnits,planTargets,orderRecipe,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
           methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
