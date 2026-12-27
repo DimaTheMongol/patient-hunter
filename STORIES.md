@@ -29,6 +29,8 @@
 - I can work on one model, a subset or a whole unit.
 - I can set the number of ranks or their width and optionally vary individual ranks to fit my inventory.
 - I can edit base sizes and keep a searchable in-game name separate from the product name.
+- I can resize a unit, review the exact models leaving it and move them with their painting history or delete erroneous entries.
+- I can mark a model or a whole unit as a character and spot it in the formation or find it with `#character`.
 - I can develop a recipe on either of two matching units and reuse it on the other while tracking each model independently.
 - I can see the most advanced models at the front and recognise them by their original numbers.
 - I can compare unit segments by size and painting stage, inspect a 5 mm formation grid and change milestones for selected models.

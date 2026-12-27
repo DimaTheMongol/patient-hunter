@@ -79,7 +79,7 @@ const navs=[['home','Home','book'],['bench','Workbench','dial'],['units','Collec
 
 function toast(msg){
   const t=$('#toast');t.textContent=msg;t.className='on';clearTimeout(timer);
-  if(undo&&['Saved to journal','Step deleted','Part deleted','Scheme deleted','Part renamed','Scheme renamed'].includes(msg))t.insertAdjacentHTML('beforeend',btn('undo','Undo','undo'));
+  if(undo&&['Unit resized','Models moved','Saved to journal','Step deleted','Part deleted','Scheme deleted','Part renamed','Scheme renamed'].includes(msg))t.insertAdjacentHTML('beforeend',btn('undo','Undo','undo'));
   timer=setTimeout(()=>t.className='',3300);
 }
 function error(e){
@@ -102,7 +102,21 @@ function close(){
 
 const unit=()=>C.active(db), models=()=>C.group(db), lead=()=>C.current(db);
 const unitLabel=u=>[u.loreName,u.name].filter(Boolean).join(' · ');
-const unitTitle=u=>'<strong class="cardTitle">'+esc(u.loreName||u.name)+'</strong>'+(u.loreName?'<small>Product · '+esc(u.name)+'</small>':'');
+// Transfers may bring two models with the same name together. Show formation numbers
+// to disambiguate them without renaming anyone's miniatures.
+const modelLabel=(m,u=unit())=>u.models.some(other=>other!==m&&other.name===m.name)?
+  '#'+(u.models.indexOf(m)+1)+' · '+m.name:m.name;
+const characterBadge=(label='Character')=>'<span class="characterBadge">★ '+label+'</span>';
+function unitBadge(u){
+  const n=u.models.filter(m=>m.character).length;
+  return u.character?characterBadge('Character unit'):n?characterBadge(n+(n===1?' character':' characters')):'';
+}
+const unitTitle=u=>'<strong class="cardTitle">'+esc(u.loreName||u.name)+'</strong>'+unitBadge(u)+(u.loreName?'<small>Product · '+esc(u.name)+'</small>':'');
+const characterField=(item,whole=false)=>'<label class="checkrow roleField"><input type="checkbox" id="character" '+(item?.character?'checked':'')+'>'+characterBadge(whole?'Character unit':'Character')+'</label>';
+function saveCharacter(item){
+  if($('#character').checked)item.character=true;
+  else delete item.character;
+}
 const recipeModels=()=>C.peers(db,unit()).flatMap(u=>u.models);
 let paintDB,paintList,rackPaintList;
 function listPaints(rackOnly=false){
@@ -115,7 +129,7 @@ function listPaints(rackOnly=false){
 }
 function summary(){
   const g=models();
-  return g.length===1?g[0].name:g.length===unit().models.length?'All '+g.length+' models':g.length+' of '+unit().models.length+' models';
+  return g.length===1?modelLabel(g[0]):g.length===unit().models.length?'All '+g.length+' models':g.length+' of '+unit().models.length+' models';
 }
 function loadData(data,keepView=false){
   const old=db;
@@ -300,10 +314,7 @@ function journalHome(){
     sub('Saved painting steps and photos will appear here.');
   return `<div class="journalHome"><div class="pageTitle"><h1>Painting journal</h1></div>${gallery}
     <section><h2>Recent entries</h2>${recent}</section>
-    <section class="journalLinks"><h2>Shortcuts</h2><div class="actions">
-      ${btn('tab','Workbench','dial','secondary','bench')+btn('tab','Collection','layers','secondary','units')+btn('tab','Paint rack','pots','secondary','rack')}
-      ${btn('newUnit','New unit','plus','secondary')+btn('scan','Bulk scan','barcode','secondary','bulk')}
-    </div></section></div>`;
+    ${editor?'<section class="journalLinks"><div class="actions">'+btn('newUnit','New unit','plus','secondary')+btn('scan','Bulk scan','barcode','secondary','bulk')+'</div></section>':''}</div>`;
 }
 function journalEntry(id){
   const item=C.recentLogs(db).find(x=>x.step.done.id===id);
@@ -357,7 +368,7 @@ function bench(){
     <div class="intro">
     <div class="eyebrow"><i></i> ${esc(labelOf(u))} &nbsp; / &nbsp; ${u.models.length} ${u.models.length===1?'model':'models'}</div>
     <button class="unitSwitch" data-act="pickUnit"><h1>${esc(u.loreName||u.name)}</h1>${icon('down',21)}</button>
-    <div class="unitMeta">${u.loreName?'<span>Product · '+esc(u.name)+'</span>':''}${btn('editUnit','Edit unit','edit','plain',u.id)}
+    <div class="unitMeta">${unitBadge(u)}${u.loreName?'<span>Product · '+esc(u.name)+'</span>':''}${btn('editUnit','Edit unit','edit','plain',u.id)}
     ${linked.length>1?btn('pickUnit','Shared recipe · '+linked.length+' units','layers','plain'):''}</div>
     <div class="actions">${btn(draft?'draft':'log',draft?'Resume draft':'Log step',draft?'edit':'plus','primary') + btn('select',esc(summary())+icon('down',14),'models','secondary') +btn('history','History','circle','plain','','Painting history')}</div>
     </div>
@@ -371,7 +382,7 @@ function bench(){
   <div class="rowActions">${btn('history','View history','circle')}</div>
   </div>
   <aside>
-  ${g.length===1&&m.notes?`<section class="paper"><h2>${esc(m.name)}</h2>${sub(m.notes)}</section>`:''}
+  ${g.length===1&&m.notes?`<section class="paper"><h2>${esc(modelLabel(m))}</h2>${sub(m.notes)}</section>`:''}
   ${schemePanel()}
   ${supplyPanel(g)}
   ${art(u)}
@@ -409,7 +420,7 @@ function schemeEntry(group,i,title,single){
   const modelsList=entries.map(({v,index})=>{
     const key=single?String(i):i+':'+index;
     const status=v.done?v.done.skipped?'Skipped':'Completed':'Pending';
-    const names=v.members.map(id=>modelBy(id).name).join(', ');
+    const names=v.members.map(id=>modelLabel(modelBy(id))).join(', ');
     return '<div class="schemeSession"><span class="grow"><strong>'+status+'</strong><small>'+esc(names)+'</small></span>'+
       (v.done?(entries.length>1?view(key):''):editor&&!single?btn('step','Step options','','plain',key):'')+'</div>';
   }).join('');
@@ -533,7 +544,7 @@ function collectionResults(){
     return `<article class="paper tile">${art(u)}
       <div class="cardHead"><button class="unitCard" data-act="pick" data-v="${u.id}"><span class="grow"><small>${rows.length===u.models.length?rows.length:rows.length+' of '+u.models.length} ${u.models.length===1?'model':'models'}</small>${unitTitle(u)}${chips(u)}</span></button>
       ${btn('editUnit','Edit unit','edit','plain',u.id)}</div>
-      ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(m.name)}</strong><small>${esc(C.milestone(m))} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
+      ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(modelLabel(m,u))}</strong>${m.character?characterBadge():''}<small>${esc(C.milestone(m))} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
       ${btn('editModel','','edit','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`
   }).join('');
   return count?sub(count+(count===1?' model':' models'))+'<div class="unitgrid">'+cards+'</div>':sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
@@ -603,12 +614,12 @@ function openUnit(id,one){
 function selection(){
   if(draft)return draftBlock();
   show('Choose models',`<div class="sectionhead"><b>${esc(unit().name)}</b>${btn('all','Select all')}</div>
-  ${unit().models.map(m=>`<label class="checkrow"><input type="checkbox" class="choose" value="${m.id}" ${db.selection.includes(m.id)?'checked':''}><span class="grow"><strong>${esc(m.name)}</strong><small>${esc(C.next(m)?.title||'No planned steps')}${chips(m)}</small></span></label>`).join('')}`,primary('setSelection','Apply selection'));
+  ${unit().models.map(m=>`<label class="checkrow"><input type="checkbox" class="choose" value="${m.id}" ${db.selection.includes(m.id)?'checked':''}><span class="grow"><strong>${esc(modelLabel(m))}</strong>${m.character?characterBadge():''}<small>${esc(C.next(m)?.title||'No planned steps')}${chips(m)}</small></span></label>`).join('')}`,primary('setSelection','Apply selection'));
 }
 function modelForm(m){
   const parent=db.units.find(u=>u.models.includes(m));
   show('Model details',field('Name',input('mname',m.name))+field('Current milestone',`<select id="mstage">${opts(C.stages,m.stage)}</select>`)+
-    field('Story and notes (public)',`<textarea id="mnotes" rows="3">${esc(m.notes)}</textarea>`)+
+    characterField(m)+field('Story and notes (public)',`<textarea id="mnotes" rows="3">${esc(m.notes)}</textarea>`)+
     sub('Leave a field blank to follow the unit. Model tags are added to unit tags.')+chips(parent)+organisation(m,parent),
     primary('updateModel','Save model',m.id));
 }
@@ -617,13 +628,90 @@ function newUnit(){
   if(draft)return draftBlock();
   show('New unit','<div class="newHeader">'+btn('scan','Scan box barcode','barcode','secondary','kit')+'<small>or enter a name</small></div>'+
     '<div class="nameAndCount">'+field('Product name',input('name','','Search for a kit'))+field('Models','<input id="count" inputmode="numeric" type="number" min="1" max="50" value="1">')+'</div><div id="unitSuggestions"></div>'+loreField()+Formation.baseField()+
-    field('Starting stage','<select id="startStage">'+opts(C.stages,'Unpainted')+'</select>')+
+    characterField(null,true)+field('Starting stage','<select id="startStage">'+opts(C.stages,'Unpainted')+'</select>')+
     organisation()+Formation.fields()+sub('Choose an army to fill in the game and faction. You can override these for individual models.'),primary('create','Create unit'));
 }
 function editUnit(id){
   const u=db.units.find(u=>u.id===id);
-  show('Edit unit · '+modelCount(u.models.length),field('Product name',input('name',u.name))+'<div id="unitSuggestions"></div>'+loreField(u)+Formation.baseField(u)+
-    sub('Units share recipes when product, game, faction, army, tribe and tags match. A lore name or base change keeps the link.')+organisation(u),primary('updateUnit','Save unit',id));
+  show('Edit unit · '+modelCount(u.models.length),'<div id="unitFields"><div class="nameAndCount">'+field('Product name',input('name',u.name))+
+    field('Models','<input id="unitSize" inputmode="numeric" type="number" min="1" max="50" value="'+u.models.length+'">')+'</div>'+
+    '<div id="unitSuggestions"></div>'+loreField(u)+'<div id="resizeOptions"></div>'+characterField(u,true)+Formation.baseField(u)+
+    sub('Units share recipes when product, game, faction, army, tribe and tags match. A lore name or base change keeps the link.')+organisation(u)+
+    '</div><div id="resizeReview" hidden></div>',primary('updateUnit','Save unit',id));
+  $('#unitSize').oninput=()=>resizeOptions(u);
+}
+function modelSummary(u,m){
+  const entries=m.steps.filter(s=>s.done&&!s.done.skipped);
+  const logs=new Set(entries.map(s=>s.done.id)).size;
+  const details=[C.milestone(m),logs+(logs===1?' log':' logs'),entries.some(s=>s.done.photo)?'Photo':'',m.notes?'Notes':''].filter(Boolean);
+  const schemes=Object.entries(m.choices).map(([p,s])=>p+' · '+s).join(' / ');
+  return '<span class="grow"><strong>#'+(u.models.indexOf(m)+1)+' · '+esc(m.name)+'</strong>'+(m.character?characterBadge():'')+
+    (schemes?'<span>'+esc(schemes)+'</span>':'')+'<small>'+esc(details.join(' · '))+'</small></span>';
+}
+function resizeOptions(u){
+  const count=Number(val('unitSize')),delta=u.models.length-count,box=$('#resizeOptions'),save=$('[data-act=updateUnit]');
+  $('#err').textContent='';box.innerHTML='';
+  save.textContent='Save unit';save.disabled=false;
+  if(!delta)return;
+  let widths;
+  try{widths=C.resizedWidths(u,count)}
+  catch(e){save.disabled=true;box.innerHTML=sub(e.message);return}
+  if(draft){save.disabled=true;box.innerHTML=sub('Finish or discard your draft before resizing.');return}
+  box.innerHTML='<b class="rankPreview">'+u.models.length+' → '+modelCount(count)+' · Ranks '+widths.join(' + ')+'</b>';
+  if(delta<0){
+    box.innerHTML+=sub('Add '+modelCount(-delta)+' as Unpainted with the shared steps ready to follow.');
+    return;
+  }
+  const targets=db.units.filter(t=>t!==u).map(t=>'<option value="'+t.id+'" '+(t.models.length+delta>50?'disabled':'')+'>'+
+    esc(unitLabel(t)+' · '+t.models.length+' → '+modelCount(t.models.length+delta)+(t.models.length+delta>50?' (over 50)':''))+'</option>').join('');
+  box.innerHTML+=field('What happens to the other '+modelCount(delta)+'?', '<select id="destination"><option value="">Choose an action</option>'+
+    '<option value="new">Move to a new unit</option>'+(targets?'<optgroup label="Move to an existing unit">'+targets+'</optgroup>':'')+
+    '<option value="delete">Delete from collection</option></select>')+
+    '<div id="splitFields" hidden>'+field('New unit’s in-game name',input('splitName','','Name the new unit'))+'</div>'+
+    '<div id="resizeHelp"></div><b>Select '+modelCount(delta)+'</b>'+
+    u.models.map(m=>'<label class="checkrow resizeRow"><input type="checkbox" data-resize value="'+m.id+'">'+modelSummary(u,m)+'</label>').join('');
+  function update(){
+    const where=val('destination'),n=box.querySelectorAll('[data-resize]:checked').length;
+    $('#splitFields').hidden=where!=='new';
+    $('#resizeHelp').innerHTML=!where?'':sub(where==='delete'?'Only checked models will be deleted. You’ll review them before saving.':
+      'Painting history, photos, schemes and notes move with each selected model.');
+    for(const el of box.querySelectorAll('[data-resize]'))el.disabled=n===delta&&!el.checked;
+    save.textContent='Review · '+n+' / '+delta+' selected';
+    save.disabled=n!==delta||!where||where==='new'&&!val('splitName');
+  }
+  box.oninput=update;
+  update();
+}
+function updateUnit(id,confirm=false){
+  const u=db.units.find(u=>u.id===id),count=Number(val('unitSize')),shrinking=count<u.models.length;
+  const name=requireText(val('name')),loreName=val('loreName'),where=shrinking?val('destination'):'';
+  const splitName=where==='new'?val('splitName'):'';
+  const ids=Array.from(sheet.querySelectorAll('[data-resize]:checked'),el=>el.value);
+  if(draft&&count!==u.models.length)return draftBlock();
+  if(shrinking&&!confirm){
+    const target=db.units.find(t=>t.id===where),deleting=where==='delete';
+    const summary=deleting?'Delete from the collection. Notes, logs and photos unique to these models will leave the journal.':
+      target?'Move to '+unitLabel(target)+' · '+target.models.length+' → '+modelCount(target.models.length+ids.length)+' · '+C.layout(target).base:
+      'Create '+splitName+' · '+modelCount(ids.length)+' with the same product and army.';
+    $('#unitFields').hidden=true;
+    const review=$('#resizeReview');
+    review.innerHTML='<strong>'+esc(loreName||name)+'</strong>'+sub(u.models.length+' → '+modelCount(count)+' · Ranks '+C.resizedWidths(u,count).join(' + '))+
+      '<p class="'+(deleting?'deleteWarning':'tip')+'">'+esc(summary)+'</p>'+
+      u.models.filter(m=>ids.includes(m.id)).map(m=>'<div class="resizeRow">'+modelSummary(u,m)+'</div>').join('');
+    review.hidden=false;
+    $('#sheet .foot').innerHTML=btn('resizeBack','Back','','plain',id)+btn('confirmResize',(deleting?'Delete ':'Move ')+modelCount(ids.length),'',deleting?'primary destructive':'primary',id);
+    $('.dialoghead h2').textContent=deleting?'Review deletion':'Review transfer';
+    sheet.scrollTop=0;$('.dialoghead h2').focus();
+    return;
+  }
+  const message=count===u.models.length?'Unit saved':shrinking&&where!=='delete'?'Models moved':'Unit resized';
+  return change(d=>{
+    const item=d.units.find(v=>v.id===id);delete item.barcode;
+    Object.assign(item,{name,loreName,...readGroup()});saveCharacter(item);
+    const base=Formation.baseFor(item);
+    item.formation={widths:C.layout(item).widths,...(base?{base}:{})};
+    C.resizeUnit(d,item,count,ids,where,splitName);
+  },message);
 }
 const genericPart=C.genericPart;
 function partNames(){
@@ -764,7 +852,7 @@ function scheme(i){
   const s=C.schemes(unit())[i],g=models();
   show(s.part+' · '+s.name,'<div class="links">'+btn('editComponent','Rename scheme','edit','plain','s'+i)+btn('deleteComponent','Delete scheme','','plain deleteLink','s'+i)+'</div>'+sub('Check models to assign this scheme in place of their current '+s.part+' scheme. Unchecking removes this assignment. Completed steps keep their original colours.')+
     '<div class="rowActions">'+btn('markScheme','Select all','','plain','yes')+btn('markScheme','Clear','','plain','no')+'</div>'+
-    g.map(m=>'<label class="checkrow"><input type="checkbox" data-scheme-model value="'+m.id+'" '+(C.assigned(m,s)?'checked':'')+'><span class="grow"><strong>'+esc(m.name)+'</strong><small>'+esc(Object.hasOwn(m.choices,s.part)?m.choices[s.part]:'Unassigned')+'</small></span></label>').join(''),
+    g.map(m=>'<label class="checkrow"><input type="checkbox" data-scheme-model value="'+m.id+'" '+(C.assigned(m,s)?'checked':'')+'><span class="grow"><strong>'+esc(modelLabel(m))+'</strong><small>'+esc(Object.hasOwn(m.choices,s.part)?m.choices[s.part]:'Unassigned')+'</small></span></label>').join(''),
     primary('saveScheme','Save assignments',i));
 }
 function supplyPanel(g){
@@ -828,7 +916,7 @@ function insertForm(after=''){
   const prev=after?scopeStep(after):null;
   const hidden=new Map(models().flatMap(m=>m.steps.filter(s=>s.pass===phase&&s.exceptSchemes?.length).map(s=>[s.id,s])));
   for(const row of currentRows())hidden.delete(row.id);
-  show('Plan steps · '+phase,sub(prev?'After '+prev.title+' · '+prev.part:'Write instructions for later. Use Log step to record work you have already done.')+field('Which models?',`<select id="target"><option value="">${esc(summary())}</option>${models().length===1?'':models().map(m=>`<option value="${m.id}">${esc(m.name)} only</option>`).join('')}</select>`)+
+  show('Plan steps · '+phase,sub(prev?'After '+prev.title+' · '+prev.part:'Write instructions for later. Use Log step to record work you have already done.')+field('Which models?',`<select id="target"><option value="">${esc(summary())}</option>${models().length===1?'':models().map(m=>`<option value="${m.id}">${esc(modelLabel(m))} only</option>`).join('')}</select>`)+
   field('One instruction per line','<textarea id="steps" rows="2" placeholder="e.g. Top Coat"></textarea>')+
   (prev?'':partPicker('part','',phase))+'<div id="schemeChecks">'+(prev?schemeChecks(prev.part):'')+'</div>'+
   (hidden.size?sub('Outside the current selection')+[...hidden.values()].map(s=>btn('editScope',esc(s.title)+' · Edit schemes','edit','plain',s.id)).join(''):'')+
@@ -857,8 +945,8 @@ function reviewLogChange(i,mode){
   const title=matching?'Correct scheme':moving?'Move log':'Delete log';
   const name=row.finish||row.part;
   const body=matching?sub('Keep this log on the same models and correct only its scheme.')+
-    sync.map(x=>sub(x.m.name+' · '+name+' → '+x.name)).join(''):
-    sub(name+' · '+source.map(x=>x.m.name).join(', '))+
+    sync.map(x=>sub(modelLabel(x.m)+' · '+name+' → '+x.name)).join(''):
+    sub(name+' · '+source.map(x=>modelLabel(x.m)).join(', '))+
     (moving?field('Move to pending models','<select id="moveTarget"><option value="">Choose a scheme</option>'+
       [...pending].map(([n,list])=>'<option value="'+esc(n)+'">'+esc(n)+' · '+modelCount(list.length)+'</option>').join('')+'</select>')+
       sub('The paints, notes, settings, photo and date will move together. Completed entries stay untouched.'):'')+
@@ -947,7 +1035,8 @@ function paintingHistory(){
     if(!events.has(s.done.id)) events.set(s.done.id,{s:{...s},names:[],numbers:new Set()});
     const record=events.get(s.done.id);
     record.numbers.add(positions.get(s.id));
-    if(!record.names.includes(m.name))record.names.push(m.name);
+    const name=modelLabel(m);
+    if(!record.names.includes(name))record.names.push(name);
     if(s.done.applied){record.s.done={...s.done,applied:undefined};record.s.finish='';record.s.detail=''}
     record.s.part=s.done.parts||s.part;
     record.s.title=s.done.action||s.title;
@@ -1021,7 +1110,7 @@ function variantPicker(e){
 function logForm(){
   const e=editing;
   const action=e.event?'Updating '+esc(e.pass)+(e.split?' · '+esc(e.split.finish||'Unassigned')+' only':''):e.step?esc([e.title,e.scheme].filter(Boolean).join(' · ')):esc(e.pass)+' · New entry';
-  const who=e.ids.length<=3?e.ids.map(i=>esc(modelBy(i).name)).join(', '):e.ids.length+' models';
+  const who=e.ids.length<=3?e.ids.map(i=>esc(modelLabel(modelBy(i)))).join(', '):e.ids.length+' models';
   show(e.event?'Edit log':e.pass==='Priming'?'Log priming':'Log step',`<div class="context"><strong>${action}</strong><p>${who} · ${esc(unit().name)}</p></div>
   ${e.reuse?sub("Shared recipe loaded. Saving records progress only for the pending models shown above."):""}
   ${e.event?sub('Changes apply to the original '+e.ids.length+' model'+(e.ids.length===1?'':'s')+'. Stock and the log date stay unchanged.'+(e.keys.length>1?' This shared log covers '+e.keys.length+' parts. Each part keeps its own instruction.':'')):''}
@@ -1280,25 +1369,30 @@ const actions={
     const count=Number(val('count'));
     if(!Number.isInteger(count)||count<1||count>50)throw Error('Choose between 1 and 50 models.');
     const u=C.unit(requireText(val('name')),count,readGroup());
+    saveCharacter(u);
     for(const m of u.models)m.stage=val('startStage');
     if(val('loreName'))u.loreName=val('loreName');
     u.formation=Formation.read(u);
     return change(d=>{d.units.push(u);C.focus(d,u)},'Unit created',{tab:'bench',top:true});
   },
-  editUnit,updateUnit:v=>change(d=>{
-    const u=d.units.find(u=>u.id===v);delete u.barcode;
-    Object.assign(u,{name:requireText(val('name')),...readGroup()});
-    u.loreName=val('loreName');
-    const base=Formation.baseFor(u);
-    u.formation={widths:C.layout(u).widths,...(base?{base}:{})};
-  },'Unit saved'),
+  editUnit,updateUnit,confirmResize:id=>updateUnit(id,true),
+  resizeBack:id=>{
+    $('#unitFields').hidden=false;$('#resizeReview').hidden=true;$('#err').textContent='';
+    $('.dialoghead h2').textContent='Edit unit · '+modelCount(db.units.find(u=>u.id===id).models.length);
+    $('#sheet .foot').innerHTML=primary('updateUnit','Save unit',id);
+    $('#resizeOptions').oninput();$('#destination').focus();
+  },
   saveMilestone:v=>{
     const stage=val('bulkStage'),ids=new Set(v.split(','));
     if(!C.stages.includes(stage))throw Error('Choose a stage.');
     return change(d=>{for(const u of d.units)for(const m of u.models)if(ids.has(m.id))m.stage=stage},'Collection updated');
   },
   editModel:v=>modelForm(modelBy(v)),
-  updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),
+  updateModel:v=>change(d=>{
+    const m=d.units.flatMap(u=>u.models).find(m=>m.id===v);
+    Object.assign(m,{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()});
+    saveCharacter(m);
+  },'Model saved'),
   partRecipes,manageParts,partSpacing:setPartSpacing,editComponent:key=>componentForm(key,false),deleteComponent:key=>componentForm(key,true),
   renameComponent:key=>saveComponent(key,val('componentName')),removeComponent:key=>saveComponent(key,null),
   finishes:finishForm,finish:finishOptions,scheme,

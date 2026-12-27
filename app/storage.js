@@ -22,7 +22,8 @@ const Library=(()=>{
       Array.isArray(d.uses)&&d.uses.every(p=>validMethod(p,core,true)&&string(p.pot));
   }
   function validate(db,core=Desk,archive=false){
-    const group=g=>['game','faction','army','tribe'].every(k=>g[k]==null||string(g[k]))&&strings(g.tags||[]);
+    const group=g=>(g.character===undefined||typeof g.character==='boolean')&&
+      ['game','faction','army','tribe'].every(k=>g[k]==null||string(g[k]))&&strings(g.tags||[]);
     check(db&&Array.isArray(db.units)&&Array.isArray(db.pots)&&strings(db.selection));
     if(db.savedChoices!==undefined)check(Array.isArray(db.savedChoices)&&db.savedChoices.every(v=>
       v&&['game','faction','army','tribe','tags'].includes(v.kind)&&string(v.name)&&v.name.trim()&&v.name.length<=80&&

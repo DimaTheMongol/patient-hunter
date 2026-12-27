@@ -180,6 +180,65 @@ function dbWithRiders(count=6){
     paints:pass==='Washes'?[part==='Trousers'?'Nuln Oil':'Agrax Earthshade']:[]})),pass);
   return db;
 }
+t('Resize selects exact identities, preserves rank widths and releases only unused photos',()=>{
+  const db=dbWithRiders(15),u=D.active(db),[a,b,c]=u.models;
+  const peer=D.unit(u.name,5);
+  u.formation={base:'25×50 mm rectangle',widths:[5,5,5]};
+  db.units.push(peer);D.syncUnits(db);
+  const photo='/api/photo/'+'a'.repeat(64);
+  const shared=D.finishLog(db,{ids:[a.id,b.id],keys:[a.steps[0].id],note:'Primer',uses:[],photo,next:''});
+  const solo=D.finishLog(db,{ids:[c.id],keys:[c.steps[0].id],note:'Test',uses:[],photo,next:''});
+  const ids=[a,c,...u.models.slice(-3)].map(m=>m.id);
+  const keep=structuredClone(u.models.filter(m=>!ids.includes(m.id))),other=structuredClone(peer);
+  D.focus(db,u,[a.id,b.id]);D.resizeUnit(db,u,10,ids,'delete');D.syncUnits(db);
+  assert.deepEqual(u.models,keep);assert.deepEqual(peer,other);
+  assert.deepEqual(u.formation,{widths:[5,5],base:'25×50 mm rectangle'});
+  assert.deepEqual(db.selection,[b.id]);assert.equal(db.photos[shared.id],photo);
+  assert.equal(db.photos[solo.id],undefined);L.validate(db);
+});
+t('Split moves characters with notes, schemes and independently editable copies of shared logs',()=>{
+  const db=dbWithRiders(4),u=D.active(db),[a,b,c]=u.models;
+  u.character=true;a.character=true;a.notes='Banner bearer';D.changeFinish(a,'Fur','White');
+  const photo='/api/photo/'+'b'.repeat(64);
+  const event=D.finishLog(db,{ids:[a.id,b.id,c.id],keys:[a.steps[0].id],note:'Red',uses:[],photo,next:''});
+  D.resizeUnit(db,u,2,[a.id,c.id],'new','Outriders');D.syncUnits(db);
+  const v=db.units[1];
+  assert.equal(v.loreName,'Outriders');assert.deepEqual(v.models,[a,c]);
+  assert.ok(u.character&&!v.character&&a.character);
+  assert.equal(v.models[0].notes,'Banner bearer');assert.equal(a.choices.Fur,'White');
+  assert.deepEqual(db.selection,[b.id]);assert.equal(D.recentLogs(db).length,2);
+  const copy=a.steps[0].done.id;
+  assert.notEqual(copy,event.id);assert.equal(db.photos[copy],photo);
+  assert.equal(c.steps[0].done.id,copy);
+  const edit=D.editDraft(db,event.id);edit.note='Blue';edit.photo='';D.revise(db,edit);
+  assert.equal(a.steps[0].done.note,'Red');assert.equal(db.photos[copy],photo);
+  assert.equal(b.steps[0].done.note,'Blue');L.validate(db);
+  a.character='true';assert.throws(()=>L.validate(db));
+});
+t('Growth keeps partial ranks and only copies shared instructions with no personal work',()=>{
+  const db=dbWithRiders(5),u=D.active(db),a=u.models[0];
+  u.formation={widths:[3,2]};a.name='Model 6';a.character=true;
+  D.focus(db,u);D.changeFinish(a,'Fur','Black');
+  log(db,D.next(a));
+  D.insert([a],[{title:'One model only',part:'Horn',pass:'Basing',paints:[],detail:''}],'Basing');
+  D.resizeUnit(db,u,8);
+  assert.equal(db.selection.length,8);assert.deepEqual(u.formation.widths,[3,3,2]);
+  assert.equal(u.models[5].name,'Model 7');
+  for(const m of u.models.slice(5)){
+    assert.deepEqual(m.choices,{});assert.equal(m.stage,'Unpainted');assert.ok(!m.character);
+    assert.equal(m.steps.length,a.steps.length-1);assert.ok(m.steps.every(s=>!s.done&&!s.finish));
+  }
+  L.validate(db);
+});
+t('Bad sizes, missing decisions and stale selections never remove inventory',()=>{
+  const db=dbWithRiders(3),u=D.active(db),[a,b]=u.models,peer=D.unit('Other',50);
+  db.units.push(peer);
+  const before=structuredClone(db);
+  for(const args of [[0],[1.5],[51],[2,[a.id]],[2,[],'delete'],[2,[peer.models[0].id],'delete'],
+    [1,[a.id,a.id],'delete'],[2,[a.id,b.id],'delete'],[2,[a.id],u.id],[2,[a.id],peer.id],[2,[a.id],'new',' ']]){
+    assert.throws(()=>D.resizeUnit(db,u,...args));assert.deepEqual(db,before);
+  }
+});
 t('A shared fur recipe can be revised for Brown without altering the 14 Dark Grey riders',()=>{
   const db=dbWithRiders(15),models=D.active(db).models;
   models.forEach((m,i)=>D.changeFinish(m,'Fur',i?'Dark Grey':'Brown'));

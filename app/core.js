@@ -139,6 +139,7 @@ const Desk = (() => {
   }
   function matchModel(u,m,term='',filter={}){
     const g=groupsOf(u,m);
+    if(u.character||m.character)g.tags.push('Character');
     if(Object.entries(filter).some(([k,t])=>t&&(k==='tag'?!g.tags.some(v=>v.toLowerCase()===t.toLowerCase()):g[k]!==t)))return false;
     const fold=s=>s.toLowerCase().normalize('NFKD').replace(/['’\u0300-\u036f]/g,'');
     const text=fold([u.name,u.loreName,m.name,m.notes,m.stage,milestone(m),g.game,g.faction,g.army,g.tribe,...g.tags].join(' '));
@@ -154,6 +155,14 @@ const Desk = (() => {
       identityText(v.game)===identityText(u.game)).map(v=>v.formation?.base).filter(Boolean));
     return known.length===1?known[0]:'';
   }
+  function sharedSteps(u){
+    return u.models[0].steps.filter(s=>u.models.every(m=>m.steps.some(x=>x.id===s.id&&x.part===s.part&&x.pass===s.pass)));
+  }
+  function instruction(s){
+    return {id:s.id,part:s.part,pass:s.pass,title:s.title,detail:s.detail,
+      ...(s.exceptSchemes?{exceptSchemes:[...s.exceptSchemes]}:{}),
+      paints:!s.extra&&(s.finish||s.id===s.done?.id)?[]:[...s.paints]};
+  }
   // Carry only full-unit instructions across a match. Model records and events stay local.
   function syncUnits(db){
     const groups=new Map();
@@ -167,12 +176,7 @@ const Desk = (() => {
       const library=new Map(),plan=new Map();
       for(const u of units){
         for(const s of schemes(u))library.set(JSON.stringify([s.part,s.name]),s);
-        for(const s of u.models[0].steps){
-          if(plan.has(s.id)||!u.models.every(m=>m.steps.some(x=>x.id===s.id&&x.part===s.part&&x.pass===s.pass)))continue;
-          plan.set(s.id,{source:u.models[0].steps,template:{id:s.id,part:s.part,pass:s.pass,title:s.title,detail:s.detail,
-            ...(s.exceptSchemes?{exceptSchemes:[...s.exceptSchemes]}:{}),
-            paints:!s.extra&&(s.finish||s.id===s.done?.id)?[]:[...s.paints]}});
-        }
+        for(const s of sharedSteps(u))if(!plan.has(s.id))plan.set(s.id,{source:u.models[0].steps,template:instruction(s)});
       }
       for(const u of units){
         const known=schemes(u);
@@ -310,10 +314,90 @@ const Desk = (() => {
       return {...r,groups:[...groups.values()],done:r.waiting.length?null:r.events[0]};
     });
   }
+  function blankModel(number){
+    return {id:id(),name:'Model '+number,stage:'Unpainted',notes:'',tags:[],choices:{},steps:[]};
+  }
   function unit(name,count,group={}) {
-    const models=Array.from({length:count},(_,i)=>({id:id(),name:'Model '+(i+1),
-      stage:'Unpainted',notes:'',tags:[],choices:{},steps:[]}));
+    const models=Array.from({length:count},(_,i)=>blankModel(i+1));
     return {id:id(),name,type:'blank',models,...group};
+  }
+  function resizedWidths(u,count){
+    if(!Number.isInteger(count)||count<1||count>50)throw Error('Choose between 1 and 50 models.');
+    const widths=[...layout(u).widths],wide=widths[0];
+    const delta=count-u.models.length;
+    if(delta<0){
+      let trim=-delta;
+      while(trim>=widths.at(-1))trim-=widths.pop();
+      widths[widths.length-1]-=trim;
+    }
+    if(delta>0){
+      const fill=Math.min(delta,Math.max(0,wide-widths.at(-1)));
+      widths[widths.length-1]+=fill;
+      widths.push(...rankWidths(delta-fill,{wide}));
+    }
+    return widths;
+  }
+  // A log spanning both units needs independent editing and photo references.
+  // Keep recipe step IDs stable so matching units still share instructions.
+  function splitLogs(db,kept,moved){
+    const retained=new Set(kept.flatMap(m=>m.steps.map(s=>s.done?.id).filter(Boolean)));
+    const copies=new Map();
+    for(const m of moved)for(const s of m.steps){
+      const d=s.done;
+      if(!d||!retained.has(d.id))continue;
+      if(!copies.has(d.id))copies.set(d.id,id());
+      const key=copies.get(d.id);
+      if(d.photo)db.photos[key]=db.photos[d.photo];
+      s.done={...d,id:key,photo:d.photo?key:''};
+    }
+  }
+  function moveModels(db,u,moved,destination,loreName){
+    let target=db.units.find(v=>v.id===destination&&v!==u);
+    if(destination==='new'){
+      if(!loreName?.trim())throw Error('Name the new unit.');
+      const {models,formation,character,...metadata}=u;
+      const widths=rankWidths(moved.length,{wide:layout(u).widths[0]});
+      target={...structuredClone(metadata),id:id(),models:[],loreName:loreName.trim(),
+        formation:{widths,...(formation?.base?{base:formation.base}:{})}};
+      db.units.push(target);
+    }else{
+      if(!target)throw Error('Choose another unit.');
+      const widths=resizedWidths(target,target.models.length+moved.length);
+      target.formation={widths,...(target.formation?.base?{base:target.formation.base}:{})};
+      if(db.unit===target.id&&db.selection.length===target.models.length)db.selection.push(...moved.map(m=>m.id));
+    }
+    splitLogs(db,u.models.filter(m=>!moved.includes(m)),moved);
+    target.models.push(...moved);
+  }
+  function resizeUnit(db,u,count,remove=[],destination='',loreName=''){
+    const widths=resizedWidths(u,count),old=u.models.length,ids=new Set(remove);
+    const removed=u.models.filter(m=>ids.has(m.id));
+    if(ids.size!==remove.length||removed.length!==ids.size||ids.size!==Math.max(0,old-count))
+      throw Error('Choose exactly the models to remove from this unit.');
+    if(count===old)return;
+    if(count<old){
+      if(!destination)throw Error('Choose where the selected models should go.');
+      const known=schemes(u);
+      if(destination!=='delete')moveModels(db,u,removed,destination,loreName);
+      if(known.length)u.schemes=known;
+      u.models=u.models.filter(m=>!ids.has(m.id));
+      const photos=removed.flatMap(m=>m.steps.map(s=>s.done?.photo).filter(Boolean));
+      for(const key of new Set(photos))releasePhoto(db,key);
+    }else{
+      const steps=sharedSteps(u).map(instruction),names=new Set(u.models.map(m=>identityText(m.name)));
+      let n=old;
+      while(u.models.length<count){
+        do{n++}while(names.has('model '+n));
+        const m=blankModel(n);
+        m.steps=structuredClone(steps);
+        u.models.push(m);
+      }
+    }
+    u.formation={widths,...(u.formation?.base?{base:u.formation.base}:{})};
+    if(db.unit===u.id){
+      const kept=db.selection.filter(id=>!ids.has(id));
+      focus(db,u,db.selection.length===old?undefined:kept.length?kept:[u.models[0].id]);
+    }
   }
   const active=db=>db.units.find(u=>u.id===db.unit);
   const group=db=>db.selection.map(i=>active(db)?.models.find(m=>m.id===i)).filter(Boolean);
@@ -770,7 +854,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
           recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();

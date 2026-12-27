@@ -160,8 +160,8 @@ const Formation=(()=>{
     const grid=C.ranks(u).map((rank,i)=>{
       const active=rank.some(m=>visible.has(m));
       const cells=rank.map(m=>{
-        const stage=C.milestone(m),number=numbers.get(m),info='#'+number+' · '+m.name+' · '+stage;
-        return '<button type="button" style="--milestone:'+colour(stage)+'" class="baseCell '+shape+(C.complete(m)?' complete':'')+'" data-model="'+m.id+'" title="'+esc(info)+'" aria-label="'+esc(info)+'" aria-pressed="false" '+(visible.has(m)?'':'disabled')+'>'+number+'</button>';
+        const stage=C.milestone(m),number=numbers.get(m),info='#'+number+' · '+m.name+' · '+stage+(m.character?' · Character':'');
+        return '<button type="button" style="--milestone:'+colour(stage)+'" class="baseCell '+shape+(C.complete(m)?' complete':'')+(m.character?' characterBase':'')+'" data-model="'+m.id+'" title="'+esc(info)+'" aria-label="'+esc(info)+'" aria-pressed="false" '+(visible.has(m)?'':'disabled')+'>'+number+'</button>';
       }).join('');
       return '<div class="rank"><button class="rankToggle" data-rank="'+i+'" aria-label="Select rank '+(i+1)+'" '+(active?'':'disabled')+'>R'+(i+1)+'</button>'+cells+'</div>';
     }).join('');
@@ -177,7 +177,7 @@ const Formation=(()=>{
       (stats.all!==u.models.length?sub('Dimmed bases are outside the filter and excluded from totals.'):'')+
       '<div class="rankHint">'+sub('Select a model or rank to view its progress.')+'<button class="plain" data-all>All</button></div>'+
       '<div class="rankTools" hidden><div class="rankSelection" aria-live="polite"></div><div class="links">'+
-      '<button class="secondary" data-work>Workbench</button>'+(editor?'<button class="plain" data-milestone>Set stage</button>':'')+'<button class="plain" data-clear-selection>Clear</button></div>'+
+      '<button class="secondary" data-work>Workbench</button>'+(editor?'<button class="plain" data-edit-model hidden>Edit model</button><button class="plain" data-milestone>Set stage</button>':'')+'<button class="plain" data-clear-selection>Clear</button></div>'+
       '</div></div></article>';
   }
   function selected(root){
@@ -188,6 +188,7 @@ const Formation=(()=>{
   function update(root){
     const [,picked]=selected(root);
     root.querySelector('.rankTools').hidden=!picked.length;
+    if(editor)root.querySelector('[data-edit-model]').hidden=picked.length!==1;
     const next=picked.length===1&&C.next(picked[0]);
     const summary=picked.length===1?picked[0].name+' · '+C.milestone(picked[0])+(next?' · Next planned · '+next.pass+' / '+next.title:''):picked.length+' selected · '+C.totals(picked).done+' painted or later';
     root.querySelector('.rankSelection').textContent=summary;
@@ -203,6 +204,7 @@ const Formation=(()=>{
     const [unit,picked]=selected(root);
     try{
       if(b.matches('[data-work]'))return focusModels(unit,picked.map(m=>m.id));
+      if(editor&&b.matches('[data-edit-model]')&&picked.length===1)return modelForm(picked[0]);
       if(editor&&b.matches('[data-milestone]')){
         const ids=picked.map(m=>m.id);
         show('Set collection stage',sub(unitLabel(unit)+' · '+modelCount(ids.length))+

@@ -8,7 +8,7 @@ One shared painting journal lives on Cloudflare. Everyone can read saved models,
 
 ## Return to a view
 
-[Home](https://patient-hunter.space/) shows your four latest published painting entries, recent photographs when available and shortcuts to the rest of the journal. A session logged across multiple models appears once. Select a photo or entry to read the full log. **Open recipe** takes you to the stage and models recorded in that entry and expands the relevant steps.
+[Home](https://patient-hunter.space/) shows your four latest published painting entries and recent photographs when available. Owners also see **New unit** and **Bulk scan**. A session logged across multiple models in one unit appears once. Select a photo or entry to read the full log. **Open recipe** takes you to the stage and models recorded in that entry and expands the relevant steps.
 
 Bookmark [Workbench](https://patient-hunter.space/workbench), [Collection](https://patient-hunter.space/collection) or [Paint rack](https://patient-hunter.space/paint-rack). Each section has its own link. The address includes your selected unit, models and painting stage, or the collection view, searches, filters and collapsed rack groups for the current section. Check the visible search terms before sharing a link. Draft text, photos and sign-in details stay out of the address.
 
@@ -50,6 +50,13 @@ The formation and army totals count **Painted**, **Based**, **Game-ready** and *
 Choose **Edit formation** or **New unit → Formation**. Enter **Ranks** to distribute the models evenly, or **Models per rank** to fill the front ranks first. Choose **Adjust individual widths** for an uneven formation. Widths must add up to the number of models in the unit. Changing ranks only changes the layout. **Base size & shape** overrides automatic sizing. When the same product in the same game has one known base size, automatic sizing uses it. Otherwise it uses the game default.
 
 Use **Edit unit** in the workbench or collection to set a product name, optional in-game / lore name and base size. Search works with either name. The unit picker also shows model counts.
+
+Change **Models** to resize a unit from 1 to 50 models. Increasing the count adds unpainted models with the shared instructions. Reducing it lets you choose exactly which models leave. Compare their formation numbers, names, schemes and progress, then review the selection before confirming. The back ranks adjust automatically.
+
+- **Move to a new unit** splits off the selected models under a new in-game name with the same product and army. Moving to an existing unit adds them to its formation. Both options keep individual painting history, notes, photos and character status. A log shared across the split becomes independently editable in each unit.
+- **Delete from collection** reduces the total inventory. Unique work on deleted models leaves the journal. Use **Undo** immediately after saving to reverse the change.
+
+Select one base in **Collection → Formations**, choose **Edit model** and tick **Character**. For an entire unit use **Edit unit → Character unit**. Gold stars and borders identify characters. Search for `#character` to find them.
 
 **Shared recipe** appears when product, game, faction, army, tribe and tags match. Capitalisation, tag order, lore names, counts and base sizes do not affect the match. Matching units share their scheme library and new whole-unit steps in both directions. Assign the relevant schemes locally and open a pending step to reuse the recipe. Save only after painting. Changing the match fields stops future sharing with the previous group. Existing steps stay in the journal. Deleting a whole step applies to the selected models in the current unit.
 
