@@ -7,6 +7,25 @@ const L=require('../app/storage.js');
 const vm=require('node:vm');
 const rows=vm.runInNewContext(require('node:fs').readFileSync('app/paints.js','utf8')+';paintSource');
 const list=D.catalogue(Array.from(rows));
+t('Scheme and part edits preserve completed history and keep other assignments intact',()=>{
+  const db=dbWithRiders(2),u=D.active(db),[a,b]=u.models;
+  D.changeFinish(a,'Fur','Grey');D.changeFinish(b,'Fur','Red');
+  const fur=a.steps.find(s=>s.part==='Fur'),pending=b.steps.find(s=>s.id===fur.id);
+  D.finishLog(db,{ids:[a.id],keys:[fur.id],title:'Fur',part:'Fur',next:'',note:'Grey',uses:[]});
+  const history=structuredClone(fur);
+  assert.throws(()=>D.updateScheme(u,1,' GREY '));
+  D.updateScheme(u,1,'Copper');assert.equal(pending.finish,'Copper');
+  assert.throws(()=>D.updatePart(u,'Fur','Boots'));
+  D.updatePart(u,'Fur','Pelt');
+  assert.equal(pending.part,'Pelt');assert.equal(a.choices.Pelt,'Grey');
+  assert.equal(b.choices.Pelt,'Copper');assert.ok(!D.parts(u).includes('Fur'));
+  D.updateScheme(u,0,null);assert.equal(a.choices.Pelt,undefined);assert.equal(b.choices.Pelt,'Copper');
+  D.updatePart(u,'Pelt',null);assert.equal(pending.part,'General');assert.equal(pending.finish,undefined);
+  assert.equal(D.schemes(u).length,0);assert.deepEqual(fur,history);
+  const saved=D.active(L.validate(structuredClone(db)));
+  assert.ok(!D.parts(saved).some(p=>['Fur','Pelt'].includes(p)));
+  assert.ok(D.parts(saved).includes('Boots'));
+});
 t('Adding fur variants preserves old choices and assignments affect only the selected models',()=>{
   const db=dbWithRiders(15),u=D.active(db);
   for(const m of u.models)D.changeFinish(m,'Fur','Dark Grey');

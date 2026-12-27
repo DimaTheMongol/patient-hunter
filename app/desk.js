@@ -41,7 +41,7 @@ const paths={
   settings:'M3 7h3m4 0h11M3 17h10m4 0h4M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m7 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
 };
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const editOnly=new Set(['scheme','saveScheme','markScheme','reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
+const editOnly=new Set(['manageParts','editComponent','deleteComponent','renameComponent','removeComponent','scheme','saveScheme','markScheme','reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
 const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
@@ -65,7 +65,7 @@ const navs=[['bench','Workbench','dial'],['units','Collection','layers'],['rack'
 
 function toast(msg){
   const t=$('#toast');t.textContent=msg;t.className='on';clearTimeout(timer);
-  if(undo&&['Saved to journal','Step deleted'].includes(msg))t.insertAdjacentHTML('beforeend',btn('undo','Undo','undo'));
+  if(undo&&['Saved to journal','Step deleted','Part deleted','Scheme deleted','Part renamed','Scheme renamed'].includes(msg))t.insertAdjacentHTML('beforeend',btn('undo','Undo','undo'));
   timer=setTimeout(()=>t.className='',3300);
 }
 function error(e){
@@ -263,7 +263,6 @@ function art(u){
   return '';
 }
 const currentRows=()=>C.planned(models()).filter(s=>C.pass(s)===phase);
-const currentRow=()=>currentRows().find(x=>!x.done);
 const stats=rows=>{
   const all=rows.reduce((n,r)=>n+r.members.length,0),left=rows.reduce((n,r)=>n+r.waiting.length,0);
   return {all,count:all-left};
@@ -285,7 +284,7 @@ function bench(){
     <div class="intro">
     <div class="eyebrow"><i></i> ${esc(labelOf(u))} &nbsp; / &nbsp; ${u.models.length} ${u.models.length===1?'model':'models'}</div>
     <button class="unitSwitch" data-act="pickUnit"><h1>${esc(u.name)}</h1>${icon('down',21)}</button>
-    <div class="actions">${btn(draft?'draft':'log',draft?'Resume draft':chosen?'Log next':'Log step',draft?'edit':'plus','primary') + btn('select',esc(summary())+icon('down',14),'models','secondary') +btn('history','History','circle','plain','','Painting history')}</div>
+    <div class="actions">${btn(draft?'draft':'log',draft?'Resume draft':'Log step',draft?'edit':'plus','primary') + btn('select',esc(summary())+icon('down',14),'models','secondary') +btn('history','History','circle','plain','','Painting history')}</div>
     </div>
   </section>
   <div class="passbar" aria-label="Painting passes">${tabs}</div>
@@ -408,16 +407,15 @@ function editUnit(id){
   const u=db.units.find(u=>u.id===id);
   show('Unit details',field('Unit name',input('name',u.name))+'<div id="unitSuggestions"></div>'+organisation(u)+sub('Unit details apply to every model unless you give it an override.'),primary('updateUnit','Save unit',id));
 }
-const genericPart=(part,pass)=>!part||part==='General'||part===pass||part===({Priming:'Primer',Basing:'Base'})[pass];
+const genericPart=C.genericPart;
 function partNames(){
-  const names=db.units.flatMap(u=>u.models.flatMap(m=>[
-    ...Object.keys(m.choices),...m.steps.filter(s=>!genericPart(s.part,s.pass)).map(s=>s.part)
-  ]));
-  return C.unique(names.concat(db.units.flatMap(u=>(u.schemes||[]).map(s=>s.part)))).sort((a,b)=>a.localeCompare(b));
+  const u=unit(),here=C.parts(u);
+  return C.unique([...here,...db.units.flatMap(C.parts),'Armour','Boots','Cloak','Fur','Mount','Rider','Shield','Skin','Weapon'])
+    .filter(p=>here.includes(p)||!u.hiddenParts?.includes(p)).sort((a,b)=>a.localeCompare(b));
 }
 function partPicker(id,part,pass,required=false){
   const specific=required?part:genericPart(part,pass)?'':part;
-  const choices=C.unique([specific,...partNames(),'Armour','Boots','Cloak','Fur','Mount','Rider','Shield','Skin','Weapon'].filter(Boolean));
+  const choices=C.unique([specific,...partNames()].filter(Boolean));
   const selector='<select id="'+id+'Choice" data-part-choice="'+id+'"><option value="">'+(required?'Choose a part':'Whole model')+'</option>'+
     opts(choices,specific)+'<option value="__new__">+ Add a part</option></select>';
   const contents=field('Model part',selector)+'<div hidden id="'+id+'New">'+field('New part',input(id+'Text','','e.g. Saddle'))+'</div>';
@@ -453,9 +451,46 @@ function schemeRows(part=''){
       '<span>'+count+' / '+g.length+'</span>'+icon('next',15)+'</button>';
   }).join('');
 }
+function manageParts(){
+  if(draft)return draftBlock();
+  const u=unit(),list=C.schemes(u);
+  function controls(key,label){
+    return '<div class="partActions"><strong>'+esc(label)+'</strong>'+
+      btn('editComponent','Rename','','plain',key)+btn('deleteComponent','Delete','','plain deleteLink',key)+'</div>';
+  }
+  show('Manage components',sub('Changes apply to '+u.name+' across all models. Completed logs retain their original labels.')+
+    C.parts(u).map((p,i)=>'<section class="partGroup">'+controls('p'+i,p)+
+      list.map((s,j)=>s.part===p?controls('s'+j,s.name):'').join('')+'</section>').join(''));
+}
+function componentInfo(key){
+  const u=unit(),list=C.schemes(u),index=Number(key.slice(1)),isPart=key[0]==='p';
+  const s=isPart?null:list[index],part=isPart?C.parts(u)[index]:s.part;
+  const count=u.models.filter(m=>isPart?Object.hasOwn(m.choices,part):C.assigned(m,s)).length;
+  const total=list.filter(item=>item.part===part).length;
+  return {index,isPart,label:isPart?part:s.name,kind:isPart?'part':'scheme',
+    scope:u.name+' · '+(isPart?total+' scheme(s) · ':part+' · ')+count+' assigned model(s)'};
+}
+function componentForm(key,deleting){
+  const {label,kind,scope,isPart}=componentInfo(key);
+  const effect=deleting?(isPart?'This removes the part, its schemes and assignments from this unit. Pending instructions stay in the recipe as whole-model steps.':
+    'This removes the scheme and clears its assignments across the unit. Other schemes stay available.'):
+    'Assignments and pending steps will use the new name throughout this unit.';
+  show((deleting?'Delete ':'Rename ')+kind+(deleting?'?':''),sub(scope)+
+    (deleting?'<strong>'+esc(label)+'</strong>':field('New name',input('componentName',label)))+
+    sub(effect+' Completed logs stay unchanged.'),btn('manageParts','Cancel')+
+    (deleting?btn('removeComponent','Delete '+kind,'','primary destructive',key):primary('renameComponent','Save name',key)));
+}
+function saveComponent(key,name){
+  const {isPart,index,label,kind}=componentInfo(key);
+  return change(d=>{
+    if(isPart)C.updatePart(C.active(d),label,name);
+    else C.updateScheme(C.active(d),index,name);
+  },(isPart?'Part':'Scheme')+(name===null?' deleted':' renamed'));
+}
 function schemePanel(){
   const rows=schemeRows();
   return '<section class="paper"><div class="sectionhead"><h2>'+icon('layers',19)+'Component schemes</h2>'+btn('finishes','Add','plus')+'</div>'+
+    (editor&&C.parts(unit()).length?btn('manageParts','Manage components','edit','plain manageParts'):'')+
     (rows?sub(editor?'Tap a scheme to assign it. Counts reflect selected models.':'Counts reflect selected models.')+rows:
     sub('Save colour options for a part, then assign them to models.'))+'</section>';
 }
@@ -472,7 +507,7 @@ function finishOptions(part){
 function scheme(i){
   if(draft)return draftBlock();
   const s=C.schemes(unit())[i],g=models();
-  show(s.part+' · '+s.name,sub('Check models to assign this scheme in place of their current '+s.part+' scheme. Unchecking removes this assignment. Completed steps keep their original colours.')+
+  show(s.part+' · '+s.name,'<div class="links">'+btn('editComponent','Rename scheme','edit','plain','s'+i)+btn('deleteComponent','Delete scheme','','plain deleteLink','s'+i)+'</div>'+sub('Check models to assign this scheme in place of their current '+s.part+' scheme. Unchecking removes this assignment. Completed steps keep their original colours.')+
     '<div class="rowActions">'+btn('markScheme','Select all','','plain','yes')+btn('markScheme','Clear','','plain','no')+'</div>'+
     g.map(m=>'<label class="checkrow"><input type="checkbox" data-scheme-model value="'+m.id+'" '+(C.assigned(m,s)?'checked':'')+'><span class="grow"><strong>'+esc(m.name)+'</strong><small>'+esc(Object.hasOwn(m.choices,s.part)?m.choices[s.part]:'Unassigned')+'</small></span></label>').join(''),
     primary('saveScheme','Save assignments',i));
@@ -607,12 +642,11 @@ function use(name){
   const pots=C.stock(db,name).pots.filter(p=>['Open','Low'].includes(p.status));
   return {name,pot:pots.length===1?pots[0].id:'',status:''};
 }
-function startLog(free,rows){
+function startLog(chosen=[]){
   if(draft)editing=structuredClone(draft);
   else {
-    const chosen=rows||(free?[]:[currentRow()].filter(Boolean));
     const s=chosen[0],ids=s?C.unique(chosen.flatMap(r=>r.waiting)):db.selection;
-    const title=chosen.length>1?phase+' · '+chosen.length+' parts':s?.title||(!free&&phase==='Priming'?'Prime the model':'');
+    const title=chosen.length>1?phase+' · '+chosen.length+' parts':s?.title||(phase==='Priming'?'Prime the model':'');
     const part=s?C.unique(chosen.map(r=>r.part)).join(', '):defaultPart();
     editing={unit:unit().id,ids,pass:phase,keys:chosen.map(r=>r.id),step:s?.id||'',title,part,
       uses:C.unique(chosen.flatMap(x=>x.paints)).map(use),removed:[],note:'',next:'',photo:''};
@@ -626,7 +660,7 @@ function logForm(){
   show(e.event?'Edit log':e.pass==='Priming'?'Log priming':'Log step',`<div class="context"><strong>${action}</strong><p>${who} · ${esc(unit().name)}</p></div>
   ${e.event?sub('Changes apply to the original '+e.ids.length+' model'+(e.ids.length===1?'':'s')+'. Stock and the log date stay unchanged.'+(e.keys.length>1?' This shared log covers '+e.keys.length+' parts. Each part keeps its own instruction.':'')):''}
   ${!e.step?(e.keys?.length>1?'':partPicker('logPart',e.part,e.pass))+field('Title',input('logTitle',e.title,'Painting note')):sub((genericPart(e.part,e.pass)?'':e.part+' · ')+(e.pass||phase)+'. Remove any paints you did not use.'+(e.keys?.length>1?' Each part keeps its selected colours. New colours apply to all selected parts.':''))}
-  ${e.step&&!draft?btn('free','Log a different step','plus','plain'):''}
+  ${!e.step&&!e.event&&currentRows().some(x=>x.waiting.length)?sub('This adds a new entry. To complete a planned step, use Log on its row.'):''}
   <div id="photo">${photoHTML()}</div>
   ${field('What did you do?',`<textarea id="logNote" rows="3" placeholder="Type or dictate a note, including paints and results…">${esc(e.note)}</textarea>`)}
   <div class="sectionhead"><b>Paints & materials</b><div class="links">${(e.event?'':btn('scan','Scan','barcode','plain','log'))+btn('findPaint','Add paint','plus')}</div></div>
@@ -843,6 +877,8 @@ const actions={
   },'Unit saved'),
   editModel:v=>modelForm(modelBy(v)),
   updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),
+  manageParts,editComponent:key=>componentForm(key,false),deleteComponent:key=>componentForm(key,true),
+  renameComponent:key=>saveComponent(key,val('componentName')),removeComponent:key=>saveComponent(key,null),
   finishes:finishForm,finish:finishOptions,scheme,
   markScheme:v=>document.querySelectorAll('[data-scheme-model]').forEach(el=>el.checked=v==='yes'),
   saveScheme:i=>{
@@ -862,15 +898,15 @@ const actions={
   },
   pass:v=>{phase=v;render()},
   step:viewStep,
-  logRow:v=>startLog(false,[currentRows()[Number(v)]]),
+  logRow:v=>startLog([currentRows()[Number(v)]]),
   batch:batchForm,
   batchLog:()=>{
     const rows=currentRows();
     const chosen=Array.from(document.querySelectorAll('[data-row]:checked'),el=>rows[Number(el.dataset.row)]);
     if(!chosen.length)throw Error('Select the parts you painted.');
-    startLog(false,chosen);
+    startLog(chosen);
   },
-  history, log:()=>startLog(false),free:()=>startLog(true),draft:()=>startLog(false),
+  history, log:()=>startLog(),draft:()=>startLog(),
   skip:i=>{
     if(draft)return draftBlock();
     const s=currentRows()[i];

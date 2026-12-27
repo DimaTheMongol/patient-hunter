@@ -9,7 +9,7 @@ One shared painting journal lives on Cloudflare. Everyone can read saved models,
 1. Open **Sign in** and paste your private owner code. Do this once in each browser. The cookie lasts up to 180 days unless you sign out, clear browser data or rotate the code. Anyone with the code can edit. Store it in a password manager and keep it out of screenshots, notes and issues.
 2. Choose **New unit → Scan box barcode** or type a few letters in **Unit name** and tap a suggestion. Check the count, which defaults to one. Picking an army fills in game and faction. Choose a tribe, clan or sept if applicable. Tap tags to add or remove them, or use **All tags**. Each model inherits unit details. Use the pencil in **Collection → Model list** for individual overrides. Filter or search by name, game, notes, stage or #tag.
 3. Select the models you are working on. In **Priming**, choose **Log step**. Enter paints, method, coverage and a photo. Check the suggested supplies and leave a reminder. Choose **Save & next** to publish the entry.
-4. Switch freely between priming, basecoats, washes, highlights, varnish and basing. **Plan steps** lists work for later. **Log next** opens the next pending instruction. Choose **Log a different step** there to record extra work while leaving that instruction pending. **Log together** covers multiple parts. **History** shows the most recent work first.
+4. Switch freely between priming, basecoats, washes, highlights, varnish and basing. **Log step** creates a new entry in the current stage and keeps pending instructions open. **Plan steps** lists work for later. Tap **Log** beside a specific instruction to complete it. **Log together** covers multiple parts. **History** shows the most recent work first.
 5. To pause, wait for **Private draft saved**. Choose **Resume draft** to continue on either device. Finish or discard this draft before switching models. Open idle pages check for changes every 30 seconds and on return. If two devices make changes at once, the older save is blocked. Copy unsaved text before reloading.
 6. Choose **Paint rack → Check a list** to paste or import paint names and quantities. Only the missing quantities are proposed. Confirm physical condition while logging a step using **Add my pot** or an existing pot. **Log only / borrowed** leaves stock unchanged.
 
@@ -42,6 +42,8 @@ Choose a tool for each paint while logging or editing a step. **Airbrush** revea
 Tool settings follow the paint through drafts, history and exports. **Component schemes** identify a variation for a specific part, such as grey fur. Use **Varnish** for the protective coat and its sheen.
 
 ## Assign colour variations
+
+Open **Component schemes → Manage components** to rename or delete a part or one of its colour schemes across this unit. Removing a part clears its schemes and assignments. Its pending instructions become whole-model steps. Completed entries keep their original labels. Use **Undo** before the next save to reverse a change.
 
 Use **Component schemes → Add** to save a named option for a part in this unit. For example, choose **Fur**, enter **Orange wolf** and save. Repeat for grey and white. Saving an option leaves assignments untouched. Tap an option, check the models that should use it, then choose **Save assignments**. A model uses one scheme per part. Changing that choice updates pending instructions and preserves completed work. Counts refer to the models selected on the workbench.
 

@@ -224,10 +224,21 @@ async function run(){
     assert.equal(await p.locator('.schemeRow').count(),4);
     assert.match(await p.innerText('.schemeRow'),/14 \/ 15/);
     await p.locator('.schemeRow').first().scrollIntoViewIfNeeded();await snap('schemes');
+    await act('manageParts');await snap('manage');await act('editComponent','s1');
+    await fill('componentName','Rust wolf');await act('renameComponent');await noModal();
+    assert.equal((await get()).db.units[0].models[0].choices.Fur,'Rust wolf');
+    await act('manageParts');await act('editComponent','p0');await fill('componentName','Pelt');
+    await act('renameComponent');await noModal();
+    assert.equal((await get()).db.units[0].models[0].choices.Pelt,'Rust wolf');
+    await act('scheme','1');await act('deleteComponent','s1');await act('removeComponent');await noModal();
+    assert.equal(await p.locator('.schemeRow').count(),3);
+    await act('manageParts');await act('deleteComponent','p0');await snap('delete-part');
+    await act('removeComponent');await noModal();assert.equal(await p.locator('.schemeRow').count(),0);
+    await act('undo',undefined,'footer ');await p.waitForSelector('.schemeRow');
     await act('insert');
     await fill('steps','Black primer\nGrey zenithal\nFinal check');await act('addSteps');await noModal();
     for(const note of ['Sprayed Vallejo 70.605','Lightly sprayed Vallejo 70.600']){
-      await act('log');await fill('logNote',note);await act('complete');await noModal();
+      await act('logRow');await fill('logNote',note);await act('complete');await noModal();
     }
     assert.equal(await p.locator('.stageSupplies .potrow').count(),2);
     assert.equal(await p.locator('.stageSupplies .status.check').count(),2);
@@ -273,7 +284,10 @@ async function run(){
     await act('complete');await noModal();
     await act('insert');await p.click('.partPicker summary');await p.selectOption('#partChoice','Wolf saddle');
     await fill('steps','Prime buckle');await act('addSteps');await noModal();
-    await act('log');await act('free');await fill('logNote','Extra pass');await act('complete');await noModal();
+    for(const stage of ['Basecoats','Washes','Highlights','Varnish','Basing','Priming']){
+      await act('pass',stage);assert.equal(await p.innerText('[data-act=log]'),'Log step');
+    }
+    await act('log');await fill('logNote','Extra pass');await act('complete');await noModal();
     assert.ok((await get()).db.units[0].models.every(m=>m.steps.some(s=>s.title==='Prime buckle'&&!s.done)));
     assert.ok((await put((await get()).db.rev,afterAdd)).ok);
     await p.reload();await p.waitForSelector('body[data-access=owner]');
@@ -333,7 +347,7 @@ async function run(){
     assert.match(await p.innerText('.history'),/21 PSI · 0.35 mm nozzle · Very thin/);
     assert.match(await p.innerText('.history'),/size 00 · Thin/);await snap('settings-history');await act('close');
     await act('pass','Basecoats');await act('insert');await fill('steps','Use Khorne Red');await act('addSteps');await noModal();
-    await act('log');await act('scan','log');await scanPhoto('5011921196166');await scan('confirm');
+    await act('logRow');await act('scan','log');await scanPhoto('5011921196166');await scan('confirm');
     await p.selectOption('[data-pot]','new');await act('complete');await noModal();
     assert.equal((await get()).db.paintCodes['5011921196166'],'Khorne Red');
     assert.equal((await get()).db.pots.length,1);

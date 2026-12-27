@@ -129,6 +129,48 @@ const Desk = (() => {
     u.schemes=[...list,{part,name}];
   }
   const assigned=(m,s)=>Object.hasOwn(m.choices,s.part)&&schemeKey(m.choices[s.part])===schemeKey(s.name);
+  function updateScheme(u,index,name){
+    const list=schemes(u),s=list[index];
+    if(!s)throw Error('Reopen the list of schemes.');
+    if(name!==null){
+      name=name.trim().replace(/\s+/g,' ');
+      if(!name)throw Error('Enter a scheme name.');
+      if(list.some(x=>x!==s&&x.part===s.part&&schemeKey(x.name)===schemeKey(name)))throw Error('That scheme already exists.');
+    }
+    for(const m of u.models)if(assigned(m,s))changeFinish(m,s.part,name);
+    if(name===null)list.splice(index,1);
+    else s.name=name;
+    u.schemes=list;
+  }
+  const genericPart=(part,pass)=>!part||part==='General'||part===pass||part===({Priming:'Primer',Basing:'Base'})[pass];
+  function parts(u){
+    const past=u.models.flatMap(m=>m.steps.filter(s=>s.done&&!genericPart(s.part,s.pass)&&!u.hiddenParts?.includes(s.part)).map(s=>s.part));
+    return unique([...(u.parts||[]),...schemes(u).map(s=>s.part),...past,
+      ...u.models.flatMap(m=>m.steps.filter(s=>!s.done&&!genericPart(s.part,s.pass)).map(s=>s.part))]);
+  }
+  function updatePart(u,part,name){
+    if(!parts(u).includes(part))throw Error('Reopen the list of parts.');
+    if(name!==null){
+      name=name.trim().replace(/\s+/g,' ');
+      if(!name||['General','Primer','Varnish','Base','__new__',...passes].includes(name))throw Error('Enter a distinct part name.');
+      if(parts(u).some(p=>p!==part&&schemeKey(p)===schemeKey(name)))throw Error('That part already exists.');
+      if(name===part)return;
+    }
+    const list=schemes(u);
+    u.schemes=name?list.map(s=>s.part===part?{...s,part:name}:s):list.filter(s=>s.part!==part);
+    u.parts=unique([...(u.parts||[]).filter(p=>p!==part),...(name?[name]:[])]);
+    u.hiddenParts=unique([...(u.hiddenParts||[]).filter(p=>p!==name),part]);
+    for(const m of u.models){
+      if(Object.hasOwn(m.choices,part)){
+        const choice=m.choices[part];delete m.choices[part];
+        if(name)changeFinish(m,name,choice);
+      }
+      for(const step of m.steps)if(!step.done&&step.part===part){
+        step.part=name||'General';
+        if(!name)delete step.finish;
+      }
+    }
+  }
   function assignScheme(db,index,ids){
     const u=active(db),list=schemes(u),s=list[index],selected=group(db);
     if(!s||ids.some(id=>!selected.some(m=>m.id===id)))throw Error('Reopen the scheme and check the selection.');
@@ -406,6 +448,6 @@ const Desk = (() => {
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
           methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
-          changeFinish,schemes,addScheme,assigned,assignScheme,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
+          changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

@@ -156,6 +156,14 @@ aside .paper+.paper,aside .reference{margin-top:18px}
 .schemeRow .grow small{color:var(--cyan)}
 .schemeRow span:nth-of-type(2){white-space:nowrap}
 .schemeRow:disabled{opacity:1}
+.manageParts{margin:6px 12px 0;color:var(--cyan)}
+.partGroup{margin-top:14px;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.partActions{display:flex;align-items:center;gap:6px;padding:4px 10px}
+.partActions:first-child{background:var(--strong)}
+.partActions strong{flex:1;min-width:0;font-size:15px}
+.partActions:not(:first-child) strong{padding-left:10px;font-weight:450}
+.partActions button,.links .deleteLink{font-size:13px;min-height:42px}
+.partActions .deleteLink,.links .deleteLink{color:var(--danger)}
 .paper:has(.schemeRow)>.tip,.stageSupplies>.tip{padding-inline:16px}
 footer{color:var(--soft);font-size:13px;border-top:1px solid var(--edge);margin-top:32px;padding:16px 0 28px}footer div{gap:9px}
 .reference{position:relative;background:var(--panel);border:1px solid var(--edge);display:flex;flex-direction:column;align-items:center;border-radius:9px;text-decoration:none;overflow:hidden;color:var(--sub)}
