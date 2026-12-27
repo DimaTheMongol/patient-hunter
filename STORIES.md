@@ -22,12 +22,13 @@
 - I can tap one of my saved clans, tribes or septs when creating a unit for the same army.
 - I can give individual models different affiliations and extra tags.
 - I can combine filters with searches across names, stages, notes and tags.
-- I can give models names, stories and nine milestones from on sprue to showcase-ready.
+- I can give models names, stories and 15 milestones from in box to showcase-ready.
 - I can work on one model, a subset or a whole unit.
 - I can set the number of ranks or their width and optionally vary individual ranks to fit my inventory.
 - I can edit base sizes and keep a searchable in-game name separate from the product name.
 - I can develop a recipe on either of two matching units and reuse it on the other while tracking each model independently.
 - I can see the most advanced models at the front and recognise them by their original numbers.
+- I can compare unit segments by size and painting stage, inspect a 5 mm formation grid and change milestones for selected models.
 - I can select individual bases or whole ranks to inspect their progress and log work.
 - I can see how many models are painted or further along by unit, faction and army as inventory milestones change.
 
@@ -57,7 +58,7 @@
 
 ### Paints and supplies
 
-- I can search 3,569 Citadel, Vallejo, AK and AMMO by MIG products by name, code, brand or approximate hex colour.
+- I can search 3,721 Warhammer, Citadel, Vallejo, AK and AMMO by MIG products by name, code, brand or approximate hex colour.
 - I can filter the catalogue for primers and pigments and recognise product numbers in notes.
 - I can record or edit each paint’s air pressure and nozzle size or paintbrush size and see them in the saved recipe.
 - I can record each paint’s consistency and mix and recover those details in drafts, history and backups.

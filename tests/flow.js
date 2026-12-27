@@ -150,6 +150,10 @@ async function run(){
     await act('create');await noModal();await act('tab','units');
     assert.equal(await p.locator('.rank').count(),4);
     assert.equal(await p.locator('.baseCell.square').count(),20);
+    assert.equal(await p.locator('.baseCell').first().evaluate(el=>el.offsetWidth),40);
+    await p.click('[data-rank="0"]');await p.click('[data-milestone]');await p.selectOption('#bulkStage','In box');
+    await act('saveMilestone');await noModal();assert.match(await p.innerText('.formationCard .rankStages'),/5 In box/);
+    await act('undo',undefined,'footer ');await p.waitForSelector('.formationCard .rankStages:not(:has-text("In box"))');
     assert.equal(await p.locator('.baseCell.complete,[data-stage],[data-apply]').count(),0);
     // Edit the last model in inventory. Its original number and database ID must move together.
     const lastID=await p.locator('.baseCell').last().getAttribute('data-model');
@@ -293,6 +297,10 @@ async function run(){
     const linkedUnits=(await get()).db.units;
     assert.equal(linkedUnits[1].formation.base,'25×50 mm rectangle');
     assert.ok(linkedUnits[1].models.every(m=>m.steps.length===2&&m.steps.every(s=>!s.done)));
+    await act('tab','units');
+    assert.deepEqual(await p.locator('.unitSegments button').evaluateAll(bs=>bs.map(b=>Number(b.style.flexGrow))),[15,5]);
+    assert.deepEqual(await p.locator('.baseCell').first().evaluate(b=>[b.offsetWidth,b.offsetHeight]),[40,80]);
+    await snap('segments');await act('tab','bench');
     await act('pass','Basecoats');await snap('linked');
     await act('finish','Fur');await act('scheme','0','dialog[open] ');await act('markScheme','yes');await act('saveScheme');await noModal();
     await act('logRow');assert.equal(await p.inputValue('#logNote'),'Used Nuln Oil');
@@ -486,6 +494,10 @@ async function run(){
     assert.deepEqual((await get()).db.savedChoices,exported.db.savedChoices);
     await p.reload();await p.waitForSelector('img.thumb');
     await act('tab','rack');await snap('rack');
+    await act('addPot');await p.selectOption('#brand','Warhammer');await fill('paintQuery','20-102');
+    assert.match(await p.innerText('#matches'),/Dataslate Grey 2/);await snap('tone-search');await act('close');
+    await act('scan','rack');await scanPhoto('5011921276561');await p.waitForSelector('.scanMatch');
+    assert.match(await p.innerText('#scanner'),/99189961257/);await snap('tone-scan');await scan('close');
     await act('addPot');await p.selectOption('#brand','AMMO by MIG');
     await fill('paintQuery','MIG-3002');await p.locator('#matches .potrow').first().click();
     assert.match(await p.innerText('dialog[open]'),/Light Dust/);await act('close');

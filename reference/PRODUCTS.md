@@ -26,4 +26,10 @@ The [Vallejo primer chart](https://www.sunwardhobbies.ca/vallejo-primers-paint-c
 
 The [supplemental pigment table](pigments.txt) adds 29 [Vallejo](https://acrylicosvallejo.com/wp-content/uploads/2025/10/Catalogo_2026-R02.pdf#page=132), 22 [AK](https://ak-interactive.com/product-category/paints/paints-pigments/) and 30 [AMMO by MIG](https://www.migjimenez.com/img/cms/PDF/A.MIG-8305-2024.pdf#page=35) entries. It records the source of each illustrative hex value. Railwaymates colour references cover 64 entries across [Vallejo](https://www.railwaymates.com/colors/vallejo-pigments--830), [AK](https://www.railwaymates.com/colors/ak-interactive--677) and [AMMO](https://www.railwaymates.com/colors/ammo-by-mig-jimenez--682). The other 17 use estimates based on the product descriptions and chart colours and are marked “est.” or “Estimated” in the journal. All colours are approximate and can vary with application, substrate and lighting.
 
-Run `node tools/package.js` to regenerate the client catalogue from these files. The result includes 481 Citadel, 1,377 Vallejo, 1,246 AK and 465 AMMO by MIG products. Reference products do not add stock or imply a known retail barcode.
+## Warhammer supplement
+
+The [supplement](tone-pro.json) adds 150 Tone Pro colours and two Tech Pro mediums. [Paintdex](https://github.com/s10-steve/paintdex/blob/main/data/paints/warhammer.json) supplies approximate swatches under its [MIT licence](PAINTDEX-LICENSE.txt). Hex represents a screen preview. Clear mediums use a neutral placeholder.
+
+SKU and GW product IDs were matched against [Alara Games](https://www.alaragames.se/collections/warhammer-tone-pro) and [Torchlight](https://torchlightgh.com/collections/warhammer-tone-pro) retail records and GW trade filenames. The build matches the original index by name to keep saved records stable. It combines both EAN sets and the original medium barcodes for 304 distinct retail codes, rejecting duplicate IDs or invalid check digits. Personal scanner links take precedence. When the upstream catalogue adds these products, match them by SKU and retain the existing names.
+
+Run `node tools/package.js` to regenerate the client catalogue from these files. The result includes 481 Citadel, 1,377 Vallejo, 1,246 AK, 465 AMMO by MIG and 152 Warhammer products. Reference products do not add stock or imply a known retail barcode.

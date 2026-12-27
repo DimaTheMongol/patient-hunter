@@ -31,9 +31,24 @@ for(const line of read('../reference/pigments.txt').trim().split(/\r?\n/).slice(
   byCode.set(key,[name,'Pigments',hex,brand,code,source]);
 }
 rows.push(...byCode.values());
+const supplement=JSON.parse(read('../reference/tone-pro.json'));
+const desk=require('../app/core.js'),products=require('../app/products.js');
+const seen=new Set(Object.keys(products.kits));
+for(const {name,code,productId,hex,barcodes} of supplement){
+  const range=code.startsWith('27-')?'Tech Pro':'Tone Pro';
+  const original=Object.entries(products.paints).find(([,label])=>desk.normal(label)===desk.normal(range+' '+name));
+  if(!original)throw Error('Missing original barcode for '+name);
+  if(!barcodes.includes(original[0]))barcodes.unshift(original[0]);
+  if(!/^991899\d{5}$/.test(productId)||!/^\d\d-\d{2,3}$/.test(code)||!barcodes.length)throw Error('Incomplete GW reference '+code);
+  for(const id of [code,productId,...barcodes]){
+    if(seen.has(id)||id.length===13&&!desk.barcode(id))throw Error('Duplicate or invalid product ID '+id);
+    seen.add(id);
+  }
+  rows.push([original[1].slice(range.length+1),range,hex,'Warhammer',code,'Paintdex',productId,barcodes]);
+}
 if(!rows.length || rows.some(r=>!r[0]||!r[1]||!/^#[a-f0-9]{6}$/i.test(r[2])))throw Error('Check paint import');
 const encoded=v=>JSON.stringify(v).replaceAll('<','\\u003c');
-write('paints.js','// Miniature Painter Pro and supplemental pigments. See reference/PRODUCTS.md.\nconst paintSource='+encoded(rows)+';\nconst paintLicence='+encoded(read('../reference/PAINT-LICENSE.txt'))+';\n');
+write('paints.js','// Miniature Painter Pro, Paintdex and supplements. See reference/PRODUCTS.md.\nconst paintSource='+encoded(rows)+';\nconst paintLicence='+encoded(read('../reference/PAINT-LICENSE.txt')+'\n'+read('../reference/PAINTDEX-LICENSE.txt'))+';\n');
 console.log('Catalogue entries:', rows.length);
 if(process.argv.includes('--catalogue')) process.exit();
 require('esbuild').buildSync({entryPoints:[path.join(root,'tools/decoder.mjs')],outfile:path.join(app,'zxing.js'),

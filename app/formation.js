@@ -84,26 +84,65 @@ const Formation=(()=>{
       ['formations','list'].map(k=>btn('collectionMode',k==='list'?'Model list':'Formations',k==='list'?'layers':'formation',view===k?'selected':'',k)).join('')+'</div>';
   }
   const included=(u,m)=>C.matchModel(u,m,collectionQuery,facets);
+  const colours=['#525f73','#687891','#899db6','#a6b8cb','#a89ced','#779bf1','#59b5fa','#359bc8','#56d8e8','#65e0c6','#9cd6a1','#90e688','#bae76e','#ffcf68','#ff9852'];
+  const colour=stage=>colours[C.stages.indexOf(stage)]||colours[0];
+  function distribution(models){
+    const counts=new Map();
+    for(const m of models){
+      const stage=C.milestone(m);
+      counts.set(stage,(counts.get(stage)||0)+1);
+    }
+    const parts=C.stages.filter(s=>counts.has(s)).map(s=>[s,counts.get(s)]);
+    let at=0;
+    const stops=parts.map(([stage,n])=>{
+      const start=at;at+=n;
+      return colour(stage)+' '+100*start/models.length+'% '+100*at/models.length+'%';
+    });
+    return {parts,fill:parts.length===1?colour(parts[0][0]):'linear-gradient(to right,'+stops.join(',')+')'};
+  }
+  function progressBar(label,entries){
+    const total=C.totals(entries.flatMap(x=>x.models));
+    const segments=entries.map(({u,models})=>{
+      const {parts,fill}=distribution(models);
+      const title=unitLabel(u)+' · '+parts.map(([s,n])=>n+' '+s).join(', ');
+      return '<button type="button" data-jump="'+u.id+'" title="'+esc(title)+'" aria-label="'+esc(title)+'" style="flex:'+models.length+' 1 0;background:'+fill+'"></button>';
+    }).join('');
+    const key=entries.map(({u,models})=>'<button class="plain" data-jump="'+u.id+'">'+
+      esc(u.loreName||u.name)+' · '+models.length+'</button>').join('');
+    const legend=distribution(entries.flatMap(x=>x.models)).parts.map(([stage,n])=>
+      '<span><i style="background:'+colour(stage)+'"></i>'+n+' '+esc(stage)+'</span>').join('');
+    return '<div class="armyProgress"><span>'+esc(label)+'</span><strong>'+percent(total)+'</strong>'+
+      '<div class="unitSegments">'+segments+'</div><div class="segmentsKey">'+key+'</div><div class="rankStages">'+legend+'</div></div>';
+  }
   function board(){
     const all=[],groups=new Map(),cards=[];
     for(const u of db.units){
       const matches=[];
       for(const m of u.models){
         if(!included(u,m))continue;
-        const g=C.groupsOf(u,m),group=[g.game,g.faction,g.army].filter(Boolean).join(' · ')||'Unassigned';
-        if(!groups.has(group))groups.set(group,[]);
-        groups.get(group).push(m);matches.push(m);all.push(m);
+        const g=C.groupsOf(u,m),group=[g.game,g.faction].filter(Boolean).join(' · ')||'Unassigned';
+        if(!groups.has(group))groups.set(group,new Map());
+        const armies=groups.get(group),army=g.army||'Other';
+        if(!armies.has(army))armies.set(army,new Map());
+        const units=armies.get(army);
+        if(!units.has(u))units.set(u,{u,models:[]});
+        units.get(u).models.push(m);matches.push(m);all.push(m);
       }
       if(matches.length)cards.push(card(u,matches));
     }
     if(!all.length)return sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
     const overall=C.totals(all);
-    const breakdown=[...groups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([label,matches])=>{
-      const n=C.totals(matches);
-      return '<div class="armyProgress"><span>'+esc(label)+'</span><strong>'+percent(n)+'</strong><progress max="'+n.all+'" value="'+n.done+'"></progress></div>';
+    const breakdown=[...groups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([label,armies])=>{
+      const byUnit=new Map();
+      for(const units of armies.values())for(const {u,models} of units.values()){
+        if(!byUnit.has(u))byUnit.set(u,{u,models:[]});
+        byUnit.get(u).models.push(...models);
+      }
+      return (armies.size>1?progressBar(label,[...byUnit.values()]):'')+
+        [...armies].map(([army,units])=>progressBar(armies.size===1?(army==='Other'?label:label+' · '+army):army,[...units.values()])).join('');
     }).join('');
     return '<section class="paper overview"><div class="sectionhead"><h2>'+cards.length+' '+(cards.length===1?'unit':'units')+' · '+all.length+' '+(all.length===1?'model':'models')+'</h2><b>'+overall.percent+'% complete</b></div>'+
-      '<div class="breakdown">'+breakdown+'</div></section><div class="unitgrid">'+cards.join('')+'</div>';
+      '<div class="breakdown">'+breakdown+'</div>'+sub('One segment per unit, sized by model count. Tap a segment to find its formation. Percentages count painted or later.')+'</section><div class="unitgrid">'+cards.join('')+'</div>';
   }
   function card(u,matches){
     const f=C.layout(u),stats=C.totals(matches);
@@ -112,16 +151,17 @@ const Formation=(()=>{
     const columns=Math.max(...f.widths),visible=new Set(matches);
     const widthLabel=(f.widths.some(n=>n!==columns)?'up to ':'')+columns+' wide';
     const numbers=new Map(u.models.map((m,i)=>[m,i+1]));
-    const stages=C.stages.slice().reverse().map(stage=>{
-      const count=matches.filter(m=>m.stage===stage).length;
-      return count?'<span>'+count+' '+esc(stage)+'</span>':'';
-    }).join('');
-    const size=Math.max(36,Math.min(65,Math.round(37*Math.sqrt(w/25))));
+    const {parts,fill}=distribution(matches);
+    const upcoming=matches.map(m=>C.next(m)?.pass);
+    const next=C.passes.map(pass=>[pass,upcoming.filter(p=>p===pass).length]).filter(([,n])=>n)
+      .map(([pass,n])=>n+' '+pass).join(' · ');
+    const stages=parts.map(([stage,count])=>'<span><i style="background:'+colour(stage)+'"></i>'+count+' '+esc(stage)+'</span>').join('');
+    const size=w*8/5;
     const grid=C.ranks(u).map((rank,i)=>{
       const active=rank.some(m=>visible.has(m));
       const cells=rank.map(m=>{
-        const number=numbers.get(m),info='#'+number+' · '+m.name+' · '+m.stage;
-        return '<button type="button" class="baseCell '+shape+(C.complete(m)?' complete':'')+'" data-model="'+m.id+'" title="'+esc(info)+'" aria-label="'+esc(info)+'" aria-pressed="false" '+(visible.has(m)?'':'disabled')+'>'+number+'</button>';
+        const stage=C.milestone(m),number=numbers.get(m),info='#'+number+' · '+m.name+' · '+stage;
+        return '<button type="button" style="--milestone:'+colour(stage)+'" class="baseCell '+shape+(C.complete(m)?' complete':'')+'" data-model="'+m.id+'" title="'+esc(info)+'" aria-label="'+esc(info)+'" aria-pressed="false" '+(visible.has(m)?'':'disabled')+'>'+number+'</button>';
       }).join('');
       return '<div class="rank"><button class="rankToggle" data-rank="'+i+'" aria-label="Select rank '+(i+1)+'" '+(active?'':'disabled')+'>R'+(i+1)+'</button>'+cells+'</div>';
     }).join('');
@@ -130,13 +170,14 @@ const Formation=(()=>{
       btn('editUnit','Edit unit','edit','plain',u.id)+'</div>'+
       '<div class="formationEdit"><span>'+esc(f.base)+'</span>'+btn('editRanks','Edit formation','','plain',u.id)+'</div>'+
       '<div class="formationBody"><div class="rankInfo"><span>'+f.widths.length+(f.widths.length===1?' rank':' ranks')+' · '+widthLabel+'</span><b>'+percent(stats)+'</b></div>'+
-      '<div class="rankLegend"><span>Front</span><span><i></i>Painted or later</span></div>'+
+      '<div class="unitMeter" style="background:'+fill+'"></div><div class="rankLegend"><span>Front</span><span>Grid · 5 × 5 mm</span></div>'+
       '<div class="rankScroll"><div class="rankBoard" style="--unit-size:'+size+'px;--ratio:'+w+'/'+h+';--cols:'+columns+'">'+grid+'</div></div>'+
       '<div class="rankStages">'+stages+'</div>'+
+      (next?sub('Next planned · '+next):'')+
       (stats.all!==u.models.length?sub('Dimmed bases are outside the filter and excluded from totals.'):'')+
       '<div class="rankHint">'+sub('Select a model or rank to view its progress.')+'<button class="plain" data-all>All</button></div>'+
       '<div class="rankTools" hidden><div class="rankSelection" aria-live="polite"></div><div class="links">'+
-      '<button class="secondary" data-work>Workbench</button><button class="plain" data-clear-selection>Clear</button></div>'+
+      '<button class="secondary" data-work>Workbench</button>'+(editor?'<button class="plain" data-milestone>Set stage</button>':'')+'<button class="plain" data-clear-selection>Clear</button></div>'+
       '</div></div></article>';
   }
   function selected(root){
@@ -147,15 +188,28 @@ const Formation=(()=>{
   function update(root){
     const [,picked]=selected(root);
     root.querySelector('.rankTools').hidden=!picked.length;
-    const summary=picked.length===1?picked[0].name+' · '+picked[0].stage:picked.length+' selected · '+C.totals(picked).done+' painted or later';
+    const next=picked.length===1&&C.next(picked[0]);
+    const summary=picked.length===1?picked[0].name+' · '+C.milestone(picked[0])+(next?' · Next planned · '+next.pass+' / '+next.title:''):picked.length+' selected · '+C.totals(picked).done+' painted or later';
     root.querySelector('.rankSelection').textContent=summary;
   }
   document.addEventListener('click',e=>{
     const b=e.target.closest('button'),root=b?.closest('.formationCard');
+    if(b?.dataset.jump){
+      const card=document.querySelector('.formationCard[data-unit="'+b.dataset.jump+'"]');
+      card?.scrollIntoView({block:'center'});card?.querySelector('.unitCard').focus({preventScroll:true});
+      return;
+    }
     if(!root||b.hasAttribute('data-act')||progress)return;
     const [unit,picked]=selected(root);
     try{
       if(b.matches('[data-work]'))return focusModels(unit,picked.map(m=>m.id));
+      if(editor&&b.matches('[data-milestone]')){
+        const ids=picked.map(m=>m.id);
+        show('Set collection stage',sub(unitLabel(unit)+' · '+modelCount(ids.length))+
+          field('Current stage','<select id="bulkStage"><option value="">Choose stage</option>'+opts(C.stages)+'</select>')+
+          sub('Updates only the selected models. Recipe logs are preserved.'),primary('saveMilestone','Save stage',ids.join(',')));
+        return;
+      }
       const region=b.matches('[data-rank]')?b.parentElement:root;
       const targets=b.matches('[data-model]')?[b]:Array.from(region.querySelectorAll('[data-model]:enabled'));
       const on=!b.matches('[data-clear-selection]')&&targets.some(t=>t.getAttribute('aria-pressed')!=='true');

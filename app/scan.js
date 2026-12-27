@@ -125,6 +125,7 @@ const Scanner=(()=>{
       '<option value="new">Add '+(pots.length?'another':'one')+' pot</option>';
     const log=context==='log';
     layout(mark()+'<div class="scanMatch"><strong>'+swatch(name)+'</strong>'+button('change','Change','plain')+'</div>'+
+      (palette.get(name)?.productId?sub(productInfo(palette.get(name),true)):'')+
       sub(pots.length?pots.length+(pots.length===1?' pot already recorded.':' pots already recorded.'):'No pots recorded yet.')+
       (log?sub('Review stock and condition in the painting step before saving.'):
         field('Inventory action','<select id="whichPot">'+which+'</select>')+

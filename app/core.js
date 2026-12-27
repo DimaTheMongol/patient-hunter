@@ -12,8 +12,12 @@ const Desk = (() => {
   const paint = (name, status='Check') => ({id:id(),name,status,checked:now(),used:''});
   const passes=['Priming','Basecoats','Washes','Highlights','Varnish','Basing'];
   const pass=s=>passes.includes(s.pass)?s.pass:'Basecoats';
-  const stages=['On sprue','Assembled','Unpainted','Primed','Painting','Painted','Based','Game-ready','Showcase-ready'];
-  const stageIndex=m=>stages.indexOf(m.stage);
+  const stages=['In box','On sprue','Assembled','Unpainted','Primed','Painting','Basecoats','Washes','Highlights','Varnish','Basing','Painted','Based','Game-ready','Showcase-ready'];
+  function milestone(m){
+    if(m.stage!=='Painting')return m.stage;
+    return m.steps.reduce((best,s)=>s.done&&!s.done.skipped&&stages.indexOf(s.pass)>stages.indexOf(best)?s.pass:best,'Painting');
+  }
+  const stageIndex=m=>stages.indexOf(milestone(m));
   const complete=m=>stageIndex(m)>=stages.indexOf('Painted');
   const methods=['Airbrush','Paintbrush','Spray can','Sponge','Other'];
   const consistencies=['Very thin','Thin','Medium','Thick','Viscous'];
@@ -75,7 +79,7 @@ const Desk = (() => {
     const g=groupsOf(u,m);
     if(Object.entries(filter).some(([k,t])=>t&&(k==='tag'?!g.tags.some(v=>v.toLowerCase()===t.toLowerCase()):g[k]!==t)))return false;
     const fold=s=>s.toLowerCase().normalize('NFKD').replace(/['’\u0300-\u036f]/g,'');
-    const text=fold([u.name,u.loreName,m.name,m.notes,m.stage,g.game,g.faction,g.army,g.tribe,...g.tags].join(' '));
+    const text=fold([u.name,u.loreName,m.name,m.notes,m.stage,milestone(m),g.game,g.faction,g.army,g.tribe,...g.tags].join(' '));
     return fold(term).trim().split(/\s+/).every(t=>t.startsWith('#')
       ?g.tags.some(tag=>fold(tag).includes(t.slice(1))):text.includes(t));
   }
@@ -533,7 +537,8 @@ const Desk = (() => {
         target.done={...event,applied:applied.length?applied:event.paints};
       }
       const priming=(d.pass||pass(targets[i][0]))==='Priming';
-      if(stages.indexOf(model.stage)<stages.indexOf('Painting')) model.stage=priming?'Primed':'Painting';
+      if(stageIndex(model)<stages.indexOf('Painting'))model.stage=priming?'Primed':'Painting';
+      else if(model.stage!=='Painting'&&stages.indexOf(d.pass)>stageIndex(model))model.stage=d.pass;
     }
     for(const use of d.uses) {
       if(use.barcode)rememberPaint(db,use.barcode,use.name);
@@ -560,17 +565,18 @@ const Desk = (() => {
     const rank=['Base','Layer','Shade','Contrast','Technical','Dry','Spray','Air'];
     const score=s=>rank.includes(s)?rank.indexOf(s):99;
     const used=new Set();
-    return rows.slice().sort((a,b)=>score(a[1])-score(b[1])).map(([title,range,hex,brand='Citadel',code='',source='Miniature Painter Pro'])=>{
-      const name=code?((brand==='Vallejo'?'Vallejo ':brand==='AMMO by MIG'&&code.startsWith('IONIC')?'MIG ':'')+code+' · '+title):
+    return rows.slice().sort((a,b)=>score(a[1])-score(b[1])).map(([title,range,hex,brand='Citadel',code='',source='Miniature Painter Pro',productId='',barcodes=[]])=>{
+      const name=productId?range+' '+title:code?((brand==='Vallejo'?'Vallejo ':brand==='AMMO by MIG'&&code.startsWith('IONIC')?'MIG ':'')+code+' · '+title):
         used.has(title)?title+' ('+range+')':title;
       if(used.has(name))throw Error('Duplicate product '+name);
       used.add(name);
       const category=/primer/i.test(range)?'Primers':range==='Pigments'?'Pigments':/wash|shade/i.test(range)?'Washes':'Paints';
       const codes=code?[lookup(code)]:[];
+      if(productId)codes.push(productId,...barcodes);
       if(brand==='Vallejo'&&range==='Surface Primer'&&/^70\.6(?:0\d|1[0-3])$/.test(code)){
         codes.push('73'+code.slice(-3),'74'+code.slice(-3));
       }
-      const product={name,title,range,brand,hex,code,source,category,codes};
+      const product={name,title,range,brand,hex,code,source,category,codes,productId,barcodes};
       product.search=lookup([name,range,brand,category,hex,...codes,brand==='AK'?'Interactive':''].join(' '));
       return product;
     }).sort((a,b)=>a.title.localeCompare(b.title)||a.name.localeCompare(b.name));
@@ -601,6 +607,7 @@ const Desk = (() => {
     for(const p of list){
       put(p.name,p);
       if(!p.code)continue;
+      if(p.productId){put(p.title,p);put(p.range+' '+p.title,p)}
       const brand=p.brand==='AMMO by MIG'?'MIG':p.brand;
       for(const code of p.codes)put(code,p);
       put(brand+' '+p.title,p);
@@ -655,7 +662,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
           methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();

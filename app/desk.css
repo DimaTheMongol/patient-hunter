@@ -625,10 +625,17 @@ footer,footer div{flex-wrap:wrap}
 .overview .sectionhead b,.rankInfo b{color:var(--cyan);font-family:var(--title);font-size:16px;font-weight:600;white-space:nowrap}
 .breakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px 24px;padding:14px 18px}
 .armyProgress{display:grid;grid-template-columns:1fr auto;gap:7px 10px;font-size:14px;overflow-wrap:anywhere}
-.armyProgress progress{appearance:none;grid-column:1/-1;width:100%;height:6px;background:var(--edge);border:0;border-radius:3px;overflow:hidden;accent-color:var(--cyan)}
-.armyProgress progress::-webkit-progress-bar{background:var(--edge)}
-.armyProgress progress::-webkit-progress-value{background:var(--cyan)}
-.armyProgress progress::-moz-progress-bar{background:var(--cyan)}
+.unitSegments,.segmentsKey{grid-column:1/-1;display:flex;gap:3px;min-width:0}
+.unitSegments{border-radius:5px;overflow:hidden}
+.unitSegments button{min-height:22px;border-radius:0;min-width:0}
+.unitSegments button:hover,.unitSegments button:focus-visible{box-shadow:inset 0 0 0 2px var(--ink)}
+.segmentsKey{flex-wrap:wrap;gap:0 12px}
+.segmentsKey button.plain{min-height:30px;padding:0;text-align:left;font-size:13px}
+.overview>.tip{font-size:13px;margin:0 18px 14px}
+.unitMeter{height:7px;border-radius:3px;margin-top:10px}
+.rankStages i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+.armyProgress .rankStages{grid-column:1/-1;font-size:13px;margin:0}
+.rankTools .links{flex-wrap:wrap}
 .formationCard{min-width:0;overflow:hidden}
 .formationCard .unitCard{padding:14px 17px}
 .formationCard .cardHead .round{flex-shrink:0}
@@ -639,13 +646,13 @@ footer,footer div{flex-wrap:wrap}
 .rankLegend{margin:16px 0 6px;font:12px var(--mono);color:var(--sub)}
 .rankLegend span:first-child{letter-spacing:1.5px;text-transform:uppercase}
 .rankLegend i{display:inline-block;background:var(--cyan);width:9px;height:9px;margin-right:6px}
-.rankScroll{border-radius:8px;border:1px solid var(--edge);overflow-x:auto;background-color:var(--glass);background-image:linear-gradient(90deg,var(--line) 1px,transparent 1px),linear-gradient(var(--line) 1px,transparent 1px);background-size:20px 20px;overscroll-behavior-x:contain}
-.rankBoard{display:grid;gap:6px;padding:12px 9px;min-width:min-content;width:fit-content;margin:auto}
-.rank{display:grid;grid-template-columns:34px repeat(var(--cols),var(--unit-size));gap:6px;align-items:center}
-.rankToggle{min-height:38px;border-radius:5px;font:600 12px var(--mono);padding:0;color:var(--cyan);background:var(--glow);border:1px solid var(--focus)}
-.rank .baseCell{width:100%;aspect-ratio:var(--ratio);min-height:0;padding:0;border:1px solid var(--focus);color:var(--sub);background:var(--strong);box-shadow:inset 0 0 0 3px var(--panel);border-radius:3px;font:600 14px var(--title);position:relative}
+.rankScroll{border-radius:8px;border:1px solid var(--edge);overflow-x:auto;background:var(--glass);overscroll-behavior-x:contain}
+.rankBoard{display:grid;gap:8px;padding:16px 8px;min-width:min-content;width:100%;justify-content:center;background-image:linear-gradient(90deg,var(--line) 1px,transparent 1px),linear-gradient(var(--line) 1px,transparent 1px);background-size:8px 8px;background-position:calc(50% - (var(--cols) * (var(--unit-size) + 8px) + 24px)/2) 0}
+.rank{display:grid;grid-template-columns:32px repeat(var(--cols),var(--unit-size));gap:8px;align-items:center}
+.rankToggle{min-height:32px;border-radius:5px;font:600 12px var(--mono);padding:0;color:var(--cyan);background:var(--glow);border:1px solid var(--focus)}
+.rank .baseCell{width:100%;aspect-ratio:var(--ratio);min-height:0;padding:0;border:1px solid var(--milestone);color:var(--ink);background:color-mix(in srgb,var(--milestone) 27%,var(--panel));box-shadow:inset 0 -5px var(--milestone);border-radius:3px;font:600 14px var(--title);position:relative}
 .rank .baseCell.round,.rank .baseCell.oval{border-radius:50%;height:auto}
-.rank .baseCell.complete{color:var(--bg);background:var(--cyan);box-shadow:inset 0 0 0 2px var(--bg);border-color:var(--cyan)}
+.rank .baseCell.complete{color:#102331;background:var(--milestone);box-shadow:inset 0 0 0 2px var(--panel)}
 .rank .baseCell[aria-pressed=true]{outline:2px solid var(--hot);outline-offset:1px}
 .rank .baseCell[aria-pressed=true]:after{content:'';position:absolute;right:-3px;top:-3px;width:8px;height:8px;background:var(--hot);border-radius:50%;border:1px solid var(--bg)}
 .rank button:disabled{opacity:.28}
@@ -678,9 +685,6 @@ footer,footer div{flex-wrap:wrap}
  .collectionModes button{flex:1;padding:6px 8px}
  .overview .sectionhead h2,.formationCard .cardTitle{font-size:17px}
  .rankInfo,.rankHint .tip,.armyProgress{font-size:13px}
- .rankBoard{gap:5px;padding:11px 7px}
- .rank{gap:5px;grid-template-columns:32px repeat(var(--cols),min(var(--unit-size),10vw))}
- .rank .baseCell{min-width:30px}
  .paintFilters select{font-size:15px;padding:8px}
  .paper .sectionhead h2{font-size:17px}
 }

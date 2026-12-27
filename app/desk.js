@@ -1,6 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s), sheet=$('#sheet'), main=$('#main');
 const C=Desk, catalogue=C.catalogue(paintSource), palette=new Map(catalogue.map(p=>[p.name,p]));
+for(const p of catalogue)for(const code of p.barcodes)Products.paints[code]=p.name;
 let editor=false,refreshing=false,collectionQuery='',facets={},phase='Priming';
 let db, tab='bench', undo, draft=null, progress=false, search='', filter='', pending, timer;
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -446,7 +447,7 @@ function collectionResults(){
     return `<article class="paper tile">${art(u)}
       <div class="cardHead"><button class="unitCard" data-act="pick" data-v="${u.id}"><span class="grow"><small>${rows.length===u.models.length?rows.length:rows.length+' of '+u.models.length} ${u.models.length===1?'model':'models'}</small>${unitTitle(u)}${chips(u)}</span></button>
       ${btn('editUnit','Edit unit','edit','plain',u.id)}</div>
-      ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(m.name)}</strong><small>${esc(m.stage)} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
+      ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(m.name)}</strong><small>${esc(C.milestone(m))} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
       ${btn('editModel','','edit','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`
   }).join('');
   return count?sub(count+(count===1?' model':' models'))+'<div class="unitgrid">'+cards+'</div>':sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
@@ -484,6 +485,7 @@ function newUnit(){
   if(draft)return draftBlock();
   show('New unit','<div class="newHeader">'+btn('scan','Scan box barcode','barcode','secondary','kit')+'<small>or enter a name</small></div>'+
     '<div class="nameAndCount">'+field('Product name',input('name','','Search for a kit'))+field('Models','<input id="count" inputmode="numeric" type="number" min="1" max="50" value="1">')+'</div><div id="unitSuggestions"></div>'+loreField()+Formation.baseField()+
+    field('Starting stage','<select id="startStage">'+opts(C.stages,'Unpainted')+'</select>')+
     organisation()+Formation.fields()+sub('Choose an army to fill in the game and faction. You can override these for individual models.'),primary('create','Create unit'));
 }
 function editUnit(id){
@@ -921,11 +923,12 @@ function usesHTML(){
   }).join('')||sub('No paint selected. Add a name to the note or pick a paint.');
 }
 function productInfo(p,withHex=false){
+  if(p?.productId)return [p.code,withHex&&(p.range==='Tech Pro'?'Clear medium':'≈ '+p.hex),withHex&&'GW '+p.productId].filter(Boolean).join(' · ');
   return p?[p.brand,p.range,withHex&&p.hex,p.source==='Estimate'&&'Estimated'].filter(Boolean).join(' · '):'Personal';
 }
 let resultLimit=24;
 function paintSearch(log=true){
-  const controls='<div class="paintFilters"><select id="brand" aria-label="Paint brand"><option value="">All brands</option>'+opts(['Citadel','Vallejo','AK','AMMO by MIG','Personal'])+'</select>'+
+  const controls='<div class="paintFilters"><select id="brand" aria-label="Paint brand"><option value="">All brands</option>'+opts(['Citadel','Warhammer','Vallejo','AK','AMMO by MIG','Personal'])+'</select>'+
     '<select id="category" aria-label="Product type"><option value="">All products</option>'+opts(['Primers','Pigments','Washes','Paints'])+'</select></div>';
   show(log?'Choose a paint':'Add paint',(log?'':btn('scan','Scan a barcode','barcode','secondary','rack'))+
     field('Paint or material',input('paintQuery','','Name, brand, code or hex'))+controls+'<div id="matches"></div>',log?btn('returnLog','Back to step','back'):'');
@@ -935,7 +938,7 @@ function matches(more=false){
   if(!more)resultLimit=24;
   const q=$('#paintQuery').value.trim();
   const list=C.searchPaints(listPaints(),q,$('#brand').value,$('#category').value);
-  const exact=q&&(list.some(p=>C.normal(p.name)===C.normal(q))||list[0]?.codes?.includes(C.lookup(q)));
+  const exact=q&&(list.some(p=>C.normal(p.name)===C.normal(q)||p.productId&&C.lookup(p.title)===C.lookup(q))||list[0]?.codes?.includes(C.lookup(q)));
   const custom=q&&!exact?btn('choosePaint','Add custom “'+esc(q)+'”','plus','plain',q):'';
   $('#matches').innerHTML='<div class="matchCount"><small>'+list.length+(list.length===1?' match':' matches')+'</small>'+custom+'</div>'+
     list.slice(0,resultLimit).map(p=>'<button class="potrow" data-act="choosePaint" data-v="'+esc(p.name)+'">'+dot(p.name,true)+'<span class="grow"><strong>'+esc(p.name)+'</strong><small>'+esc(productInfo(p,true))+'</small></span>'+icon('plus',16)+'</button>').join('')+
@@ -1016,7 +1019,7 @@ function settings(){
     ${btn('snapshots','Restore an earlier version','circle','wide secondary')}
     <div class="links">${btn('backup','Export backup','save','primary')+btn('restore','Import backup','file','secondary')}</div>`:''}
     <h3>About Patient Hunter</h3>${sub('An independent painting journal inspired by Sa’cea. Colour swatches are approximate. This project is unaffiliated with Games Workshop.')}
-    <p class="tip">Barcode scanning uses <a href="/zxing-licenses.txt" target="_blank" rel="noopener">ZXing JS</a>. Photos are decoded on this device. Product matches are suggestions.</p><details><summary>Paint catalogue & credits</summary><p>Miniature Painter Pro · Citadel, Vallejo, AK Interactive, Real Colors and AMMO by MIG. Supplementary pigment swatches use Railwaymates references or estimates marked “est.”</p><pre>${esc(paintLicence)}</pre></details>`);
+    <p class="tip">Barcode scanning uses <a href="/zxing-licenses.txt" target="_blank" rel="noopener">ZXing JS</a>. Photos are decoded on this device. Product matches are suggestions.</p><details><summary>Paint catalogue & credits</summary><p>Miniature Painter Pro · Citadel, Vallejo, AK Interactive, Real Colors and AMMO by MIG. Paintdex supplies approximate Warhammer Tone Pro swatches. Supplementary pigment swatches use Railwaymates references or estimates marked “est.”</p><pre>${esc(paintLicence)}</pre></details>`);
 }
 async function snapshots(){
   if(draft)return draftBlock();
@@ -1084,6 +1087,7 @@ const actions={
     const count=Number(val('count'));
     if(!Number.isInteger(count)||count<1||count>50)throw Error('Choose between 1 and 50 models.');
     const u=C.unit(requireText(val('name')),count,readGroup());
+    for(const m of u.models)m.stage=val('startStage');
     if(val('loreName'))u.loreName=val('loreName');
     u.formation=Formation.read(u);
     return change(d=>{d.units.push(u);C.focus(d,u)},'Unit created',{tab:'bench',top:true});
@@ -1095,6 +1099,11 @@ const actions={
     const base=Formation.baseFor(u);
     u.formation={widths:C.layout(u).widths,...(base?{base}:{})};
   },'Unit saved'),
+  saveMilestone:v=>{
+    const stage=val('bulkStage'),ids=new Set(v.split(','));
+    if(!C.stages.includes(stage))throw Error('Choose a stage.');
+    return change(d=>{for(const u of d.units)for(const m of u.models)if(ids.has(m.id))m.stage=stage},'Collection updated');
+  },
   editModel:v=>modelForm(modelBy(v)),
   updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),
   partRecipes,manageParts,partSpacing:setPartSpacing,editComponent:key=>componentForm(key,false),deleteComponent:key=>componentForm(key,true),

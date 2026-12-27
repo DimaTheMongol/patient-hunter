@@ -423,9 +423,37 @@ t('Different paints from the same session stay attached to their respective comp
     assert.equal(row.done.paints.length,2);
   }
 });
+t('Tone Pro retains existing pot labels and resolves both barcode sets, IDs and numbered tones',()=>{
+  const products=require('../app/products').paints,gw=list.filter(p=>p.brand==='Warhammer');
+  assert.equal(gw.filter(p=>p.range==='Tone Pro').length,150);
+  assert.equal(gw.filter(p=>p.range==='Tech Pro').length,2);
+  assert.equal(new Set(gw.flatMap(p=>p.barcodes)).size,304);
+  for(const p of gw){
+    assert.ok(p.barcodes.some(b=>products[b]===p.name));
+    assert.ok(p.barcodes.every(b=>D.barcode(b)===b));
+    assert.match(p.productId,/^991899\d{5}$/);
+    assert.deepEqual(D.detect(p.title,list).names,[p.name]);
+  }
+  for(const q of ['20-102','99189961257','5011921275830','5011921276561','Dataslate Gray 2','#3E3D35']){
+    assert.equal(D.searchPaints(list,q,'Warhammer')[0].name,'Tone Pro Dataslate Grey 2');
+  }
+});
+t('Formation milestones use real sessions and preserve inventory completion',()=>{
+  const db=D.fresh(),unit=D.unit('Riders',2);
+  db.units.push(unit);D.focus(db,unit);
+  const [a,b]=unit.models;b.stage='In box';
+  for(const pass of ['Priming','Basecoats','Washes','Highlights','Varnish','Basing']){
+    D.finishLog(db,{ids:[a.id],pass,title:pass,part:'Model',note:'Done',uses:[],next:''});
+    assert.equal(D.milestone(a),pass==='Priming'?'Primed':pass);
+    assert.equal(D.complete(a),false);
+  }
+  assert.equal(D.milestone(b),'In box');
+  a.stage='Painted';assert.equal(D.totals(unit.models).percent,50);
+  L.validate(structuredClone(db));
+});
 t('Brand and category filters keep primers, pigments and like-named paints distinct',()=>{
   const search=(q,brand,category)=>D.searchPaints(list,q,brand,category);
-  assert.equal(list.length,3569);
+  assert.equal(list.length,3721);
   assert.equal(search('','','Primers').length,53);
   assert.equal(search('','','Pigments').length,81);
   assert.equal(list.filter(p=>p.source==='Estimate').length,17);

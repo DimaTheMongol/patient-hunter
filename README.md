@@ -31,7 +31,9 @@ Choose the models, open the stage and tap **Reorder**. Use the arrows to move co
 
 Open **Collection → Formations**. Each numbered base represents one model in **Model list**. The most advanced inventory milestones appear in front, at the top. Models at the same milestone keep their inventory order. A model keeps its number, name, notes and painting history as it moves. Tap a base or a rank to inspect it or open the selection on the **Workbench**.
 
-The formation and army totals count **Painted**, **Based**, **Game-ready** and **Showcase-ready** as complete. Each model contributes once. Logging prep and painting work advances early milestones. Later milestones come from the individual model in **Model list**. The formation has no separate completion setting. Filters by faction, army, tribe, game or tag dim excluded models and leave them out of counts and rank selections.
+Each grid square represents 5 × 5 mm. A 25 × 50 mm base spans 5 × 10 squares. Each faction or army bar has one segment per unit sized by the number of matching models. The colours show how many models are at each stage. Tap the segment or name to jump to the formation. Select a base, rank or all visible models and choose **Set stage** to record an inventory milestone. **Next planned** counts the first applicable pending step on each model.
+
+The formation and army totals count **Painted**, **Based**, **Game-ready** and **Showcase-ready** as complete. Each model contributes once. Logging prep and painting work advances early milestones. Models marked **Painting** display their furthest logged painting stage. Set later milestones on selected models or in **Model list**. The formation has no separate completion setting. Filters by faction, army, tribe, game or tag dim excluded models and leave them out of counts and rank selections.
 
 Choose **Edit formation** or **New unit → Formation**. Enter **Ranks** to distribute the models evenly, or **Models per rank** to fill the front ranks first. Choose **Adjust individual widths** for an uneven formation. Widths must add up to the number of models in the unit. Changing ranks only changes the layout. **Base size & shape** overrides automatic sizing. When the same product in the same game has one known base size, automatic sizing uses it. Otherwise it uses the game default.
 
@@ -41,7 +43,7 @@ Use **Edit unit** in the workbench or collection to set a product name, optional
 
 ## Choose colours and tools
 
-**Paint rack → Add paint** and **Log step → Add paint** search 3,569 reference products by brand, name, product number and hex value. Filter for primers or pigments. A product code in a note can also add the corresponding paint. Try `74.602` for Vallejo Black Surface Primer, `AK042` for European Earth or `A.MIG-3002` for Light Dust. Verify the suggested product, especially when two paints have similar names. A barcode can be linked after checking the label on the first scan.
+**Paint rack → Add paint** and **Log step → Add paint** search 3,721 reference products by brand, name, product number and hex value. Filter for primers or pigments. A product code in a note can also add the corresponding paint. Try `74.602` for Vallejo Black Surface Primer, `AK042` for European Earth or `A.MIG-3002` for Light Dust. Verify the suggested product, especially when two paints have similar names. A barcode can be linked after checking the label on the first scan.
 
 Choose a tool for each paint while logging or editing a step. **Airbrush** reveals pressure in PSI and nozzle size in millimetres. Enter decimals with a dot or comma. **Paintbrush** takes sizes such as `00` or `3/0`. Both let you select consistency from very thin to viscous and describe the mix, such as “3 drops paint, 1 drop thinner”. All settings are optional. Switching between these tools preserves consistency and mix and clears the previous tool’s size and pressure settings. Tap a selected tool again to clear it. **More** includes spray can, sponge and other.
 
@@ -118,4 +120,4 @@ Pushing code does not deploy it. After testing, check `npx wrangler@4 deploy --c
 
 ## Credits
 
-[Miniature Painter Pro](https://github.com/Arcturus5404/miniature-paints) supplies 3,488 distinct entries across four brands under the [MIT licence](reference/PAINT-LICENSE.txt). The [source notes](reference/PRODUCTS.md) cover 81 additional pigments and swatch accuracy. [Oxanium](https://fontsource.org/fonts/oxanium) is distributed under the [SIL Open Font License](app/Oxanium-OFL.txt).
+[Miniature Painter Pro](https://github.com/Arcturus5404/miniature-paints) supplies 3,488 distinct entries across four brands under the [MIT licence](reference/PAINT-LICENSE.txt). The [source notes](reference/PRODUCTS.md) cover 81 additional pigments, 150 Tone Pro colours and two Tech Pro mediums. Filter by **Warhammer** and search for a numbered shade, SKU, GW ID or barcode. For example, Dataslate Grey 2 uses SKU `20-102`, GW ID `99189961257` and approximate swatch `#3E3D35`. [Oxanium](https://fontsource.org/fonts/oxanium) is distributed under the [SIL Open Font License](app/Oxanium-OFL.txt).
