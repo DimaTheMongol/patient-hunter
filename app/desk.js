@@ -43,6 +43,7 @@ const paths={
 };
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 const editOnly=new Set(['manageParts','editComponent','deleteComponent','renameComponent','removeComponent','scheme','saveScheme','markScheme','reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
+for(const action of ['fixScheme','moveLog','clearLog','confirmLogChange'])editOnly.add(action);
 const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
@@ -324,7 +325,8 @@ function variantStep(row,i,state){
       const ref=i+':'+j,d=x.done;
       const label=x.finish||(!genericPart(x.part,x.pass)?'Unassigned':'Whole model');
       return '<section class="variantEntry"><div class="variantHeading"><span class="grow"><strong>'+esc(label)+'</strong><small>'+modelCount(x.members.length)+' · '+(d?d.skipped?'Skipped':'Completed':'Pending')+'</small></span>'+
-        (d?btn('step','View','','plain',ref):btn('logRow','Log','plus','secondary',ref,'Log '+label))+'</div>'+
+        (d?btn('step',editor?'View / edit':'View','','plain',ref):btn('logRow','Log','plus','secondary',ref,'Log '+label))+'</div>'+
+        (editor&&d?schemeFix(x,ref):'')+
         (title!==x.title?'<b>'+esc(x.title)+'</b>':'')+
         '<div class="paints">'+(d?.applied||d?.paints||x.paints).map(n=>usedSwatch(n,d)).join('')+'</div>'+
         (d?.note?'<p class="desc">'+esc(d.note)+'</p>':'')+
@@ -604,10 +606,41 @@ function entryHTML(x){
   ${d?.photo?`<img class="fullphoto" alt="Step photograph" src="${db.photos[d.photo]}">`:''}
   ${d?.next?sub('Next time · '+d.next):''}`
 }
+function schemeFix(row,i){
+  const {sync}=C.logOptions(db,row);
+  if(!sync.length)return '';
+  const names=C.unique(sync.map(x=>x.name));
+  return sub('Current assignment · '+names.join(', '))+
+    btn('fixScheme',names.length===1?'Correct log to '+esc(names[0]):'Match current schemes','edit','secondary',i);
+}
+function reviewLogChange(i,mode){
+  if(draft)return draftBlock();
+  const row=rowFor(i),{source,sync,pending}=C.logOptions(db,row);
+  const moving=mode==='move',matching=mode==='sync';
+  const title=matching?'Correct scheme':moving?'Move log':'Delete log';
+  const name=row.finish||row.part;
+  const body=matching?sub('Keep this log on the same models and correct only its scheme.')+
+    sync.map(x=>sub(x.m.name+' · '+name+' → '+x.name)).join(''):
+    sub(name+' · '+source.map(x=>x.m.name).join(', '))+
+    (moving?field('Move to pending models','<select id="moveTarget"><option value="">Choose a scheme</option>'+
+      [...pending].map(([n,list])=>'<option value="'+esc(n)+'">'+esc(n)+' · '+modelCount(list.length)+'</option>').join('')+'</select>')+
+      sub('The paints, notes, settings, photo and date will move together. Completed entries stay untouched.'):'')+
+    sub('The original models return to pending for this step. Other logs, the step number and inventory remain unchanged.');
+  show(title+'?',body+entryHTML(row),btn('step','Back','','plain',i)+
+    btn('confirmLogChange',title,'',mode==='clear'?'primary destructive':'primary',mode+'|'+i));
+}
+function confirmLogChange(ref){
+  if(draft)return draftBlock();
+  const [mode,i]=ref.split('|'),row=rowFor(i),to=mode==='move'?val('moveTarget'):'';
+  return change(d=>C.correctLog(d,row,mode,to),{sync:'Scheme corrected',move:'Log moved',clear:'Log deleted'}[mode]);
+}
 function viewStep(i){
   const x=rowFor(i);
   const edits=editor?x.events.filter(d=>!d.skipped).map(d=>btn('editLog','Edit log','edit','secondary',d.id+'|'+i)).join(''):'';
-  show('Step '+(Number(i.split(':')[0])+1)+' · '+x.title,entryHTML(x)+edits+(x.waiting.length?btn('editPlan','Edit planned step','edit','plain',i):''),
+  const corrections=editor&&x.done?schemeFix(x,i)+
+    (!x.done.skipped&&C.logOptions(db,x).pending.size?btn('moveLog','Move to another scheme','','secondary',i):'')+
+    btn('clearLog',x.done.skipped?'Remove skip':'Delete only this log','','plain deleteLink',i):'';
+  show('Step '+(Number(i.split(':')[0])+1)+' · '+x.title,entryHTML(x)+edits+corrections+(x.waiting.length?btn('editPlan','Edit planned step','edit','plain',i):''),
     (i.includes(':')?'':btn('reviewDelete','Delete step','','plain deleteLink',x.id))+(x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i)));
 }
 function editPlan(i){
@@ -936,6 +969,7 @@ async function restore(file){
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
+  fixScheme:i=>reviewLogChange(i,'sync'),moveLog:i=>reviewLogChange(i,'move'),clearLog:i=>reviewLogChange(i,'clear'),confirmLogChange,
   reviewDelete,confirmDelete:id=>draft?draftBlock():change(d=>C.deleteStep(d,id),'Step deleted'),
   editLog,editPlan,savePlan,sortSteps,saveOrder,
   collectionMode:Formation.switchTo,editRanks:Formation.edit,saveRanks:Formation.save,

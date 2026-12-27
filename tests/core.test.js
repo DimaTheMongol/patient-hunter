@@ -168,6 +168,41 @@ t('Logging one boots scheme creates one step with a pending sibling and independ
   assert.deepEqual(boots().variants.map(v=>v.done.paints),[['Grey'],['Bone']]);
   L.validate(structuredClone(db));
 });
+t('Matching a historical White log to Light Grey leaves the White rider pending',()=>{
+  const db=dbWithRiders(3),u=D.active(db),[a,b,c]=u.models;
+  D.focus(db,u);
+  for(const m of u.models)D.changeFinish(m,'Fur',m===c?'Brown':'White');
+  const fur=m=>m.steps.find(s=>s.part==='Fur');
+  const d={part:'Fur',keys:[fur(a).id],title:'Bottom Coat',note:'Test',next:'',uses:[{name:'Nuln Oil'}]};
+  D.finishLog(db,{...d,ids:[a.id]});D.finishLog(db,{...d,ids:[c.id],uses:[{name:'Agrax Earthshade'}]});
+  D.changeFinish(a,'Fur','Light Grey');
+  const before=structuredClone(db);
+  const row=()=>D.planned([a]).find(s=>s.part==='Fur');
+  assert.throws(()=>D.correctLog(db,row(),'move','Brown'));
+  D.correctLog(db,row(),'sync');
+  before.units[0].models[0].steps.find(s=>s.part==='Fur').finish='Light Grey';
+  assert.deepEqual(db,before);
+  D.correctLog(db,row(),'clear');
+  assert.equal(fur(a).finish,'Light Grey');assert.ok(!fur(a).done&&!fur(b).done);
+  assert.deepEqual(fur(c).done.paints,['Agrax Earthshade']);
+  L.validate(structuredClone(db));
+});
+t('Moving part of a shared log preserves photos and only affects selected pending models',()=>{
+  const db=dbWithRiders(4),u=D.active(db),[a,b,c,d]=u.models;
+  D.focus(db,u,[a.id,b.id]);
+  for(const m of u.models)D.changeFinish(m,'Fur',m===a||m===c?'White':'Grey');
+  const fur=m=>m.steps.find(s=>s.part==='Fur'),photo='/api/photo/'+'c'.repeat(64);
+  const event=D.finishLog(db,{ids:[a.id,c.id],part:'Fur',keys:[fur(a).id],title:'Fur',note:'Test',next:'',photo,uses:[{name:'Nuln Oil',method:'Airbrush',psi:20}]});
+  const row=m=>D.planned([m]).find(s=>s.part==='Fur');
+  D.correctLog(db,row(a),'move','Grey');
+  assert.ok(!fur(a).done&&!fur(d).done);
+  const moved=fur(b).done;
+  assert.equal(moved.date,event.date);assert.deepEqual(moved.applications,event.applications);
+  assert.equal(db.photos[moved.photo],photo);assert.notEqual(moved.id,event.id);
+  D.correctLog(db,row(b),'clear');
+  assert.equal(db.photos[moved.photo],undefined);assert.equal(db.photos[fur(c).done.photo],photo);
+  L.validate(structuredClone(db));
+});
 t('New journals contain zero entries, even for old demo callers',()=>{
   assert.deepEqual(D.fresh(true,'wolf'),{units:[],pots:[],photos:{},selection:[],unit:'',rev:0});
   const db=D.fresh(),unit=D.unit('Mine',1);

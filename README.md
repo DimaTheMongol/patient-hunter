@@ -53,6 +53,8 @@ Expand a numbered step to log each scheme separately. Each has its own paints, t
 
 Open **Component schemes → Fur → View recipes** to compare the selected riders across stages. Select one model on the workbench to see its own recipe.
 
+For a mistaken log, expand the step and choose **View / edit** on the completed scheme. **Correct log to …** matches a historical label to the current model assignment. **Move to another scheme** transfers the log to pending models of that scheme in the selection. **Delete only this log** returns the selected entry to pending. None of these changes other steps or reverses stock checks. Use **Undo** immediately after a correction if needed.
+
 ## Review stage supplies
 
 Open a stage on the workbench. **Used** lists paints actually logged on the selected models. **Planned** lists additional paints from pending instructions. A shared paint appears once. Tap a paint to check its pots. **Ready** means an open or sealed pot is available. **Low** warns that only low stock remains. **Check** indicates unverified stock and **Missing** means the recorded pots are unavailable. Logging a borrowed paint keeps stock unchanged.

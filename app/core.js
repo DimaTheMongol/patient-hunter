@@ -224,6 +224,62 @@ const Desk = (() => {
     const planned=unique(steps.flatMap(s=>s.done?[]:s.paints)).filter(name=>!used.includes(name));
     return {used,planned};
   }
+  function releasePhoto(db,id){
+    if(id&&!db.units.some(u=>u.models.some(m=>m.steps.some(s=>s.done?.photo===id))))delete db.photos[id];
+  }
+  const currentFinish=(m,s)=>Object.hasOwn(m.choices,s.part)?m.choices[s.part]:'';
+  function logOptions(db,row){
+    const source=[],pending=new Map(),sync=[];
+    for(const m of group(db)){
+      const s=m.steps.find(x=>x.id===row.id&&x.part===row.part);
+      if(!s)continue;
+      const name=currentFinish(m,s);
+      if(row.members.includes(m.id)&&s.done&&s.done.id===row.done?.id&&s.finish===row.finish){
+        source.push({m,s});
+        if(name&&name!==s.finish)sync.push({m,s,name});
+      }else if(!s.done&&name&&name!==row.finish&&name===s.finish){
+        if(!pending.has(name))pending.set(name,[]);
+        pending.get(name).push({m,s});
+      }
+    }
+    if(!source.length||source.length!==row.members.length)throw Error('Reopen the log to check its models.');
+    // Prefer correcting the historical label on the same model.
+    for(const {name} of sync)pending.delete(name);
+    return {source,sync,pending};
+  }
+  function correctLog(db,row,mode,to){
+    const {source,sync,pending}=logOptions(db,row);
+    const event=source[0].s.done;
+    if(mode==='sync'){
+      if(!sync.length)throw Error('The saved schemes already match.');
+      for(const {s,name} of sync)s.finish=name;
+      return;
+    }
+    if(mode==='move'){
+      const targets=pending.get(to);
+      if(!targets?.length||event.skipped)throw Error('Choose a pending scheme.');
+      // Separate this part from any shared session, retaining its own paint list.
+      const moved={...event,id:id(),parts:row.part,action:row.title};
+      if(event.applied){
+        moved.paints=event.applied;
+        delete moved.applied;
+        if(event.applications)moved.applications=event.applications.filter(a=>moved.paints.includes(a.name));
+      }
+      if(event.photo){moved.photo=moved.id;db.photos[moved.id]=db.photos[event.photo]}
+      for(const {m,s} of targets){
+        s.done=moved;
+        const stage=s.pass==='Priming'?'Primed':'Painting';
+        if(stages.indexOf(m.stage)<stages.indexOf(stage))m.stage=stage;
+      }
+    }else if(mode!=='clear')throw Error('Choose a log correction.');
+    for(const {m,s} of source){
+      delete s.done;
+      // Direct entries copy used paints to the step. Keep genuine planned paints.
+      if(s.id===event.id)s.paints=[];
+      s.finish=currentFinish(m,s);
+    }
+    releasePhoto(db,event.photo);
+  }
   function deleteStep(db,key){
     const affected=group(db).filter(m=>m.steps.some(s=>s.id===key));
     if(!affected.length)throw Error('This step has changed. Reopen the recipe.');
@@ -233,9 +289,7 @@ const Desk = (() => {
       const [step]=model.steps.splice(index,1);
       if(step.done?.photo)photos.add(step.done.photo);
     }
-    for(const id of photos){
-      if(!db.units.some(u=>u.models.some(m=>m.steps.some(s=>s.done?.photo===id))))delete db.photos[id];
-    }
+    for(const id of photos)releasePhoto(db,id);
   }
   function reorder(models,phase,order){
     const positions=new Map(order.map((id,i)=>[id,i]));
@@ -472,7 +526,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
           methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
