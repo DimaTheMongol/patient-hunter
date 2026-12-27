@@ -37,7 +37,7 @@ t('Units share tags and defaults while a model can override tribe',()=>{
   const u=D.unit('Scouts',2,{army:'First',tribe:'North',faction:'Orks',tags:D.tags('#Nob,   Mob  one; nob')});
   const [m,n]=u.models;
   Object.assign(m,{tribe:'South',tags:['NOB','Leader']});
-  assert.deepEqual(D.groupsOf(u,m),{army:'First',faction:'Orks',tribe:'South',tags:['Nob','Mob one','Leader']});
+  assert.deepEqual(D.groupsOf(u,m),{game:'',army:'First',faction:'Orks',tribe:'South',tags:['Nob','Mob one','Leader']});
   assert.ok(D.matchModel(u,m,'first #leader',{faction:'Orks',tribe:'South',tag:'nob'}));
   assert.ok(!D.matchModel(u,n,'leader'));
   assert.ok(!D.matchModel(u,m,'',{tribe:'North'}));

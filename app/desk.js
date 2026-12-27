@@ -6,6 +6,7 @@ let db, tab='bench', undo, draft=null, progress=false, search='', filter='', pen
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const day=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const paths={
+  barcode:'M3 8V3H8M16 3h5v5M21 16v5h-5M8 21H3v-5M6 7v10M9 7v10M13 7v10M15 7v10M18 7v10',
   brush:'M14 8 20 2l2 2-6 7-5 5-4-4 7-4ZM7 14c-5 0-2 5-5 7 6 1 9-1 8-5',
   wash:'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13ZM9 14c-.5 2 .5 4 2 4',
   spark:'M10 4Q9 12 2 13q7 1 8 9 2-8 9-9-7-1-9-9ZM18 2v6m-3-3h6',
@@ -36,7 +37,7 @@ const paths={
   settings:'M3 7h3m4 0h11M3 17h10m4 0h4M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m7 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
 };
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const editOnly=new Set(['newUnit','editUnit','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
+const editOnly=new Set(['scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
 const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
@@ -93,12 +94,12 @@ function loadData(data,keepView=false){
   render(!keepView);
 }
 async function refresh(){
-  if(!db||refreshing||progress||sheet.open||document.hidden||draftTimer||savingDraft||document.activeElement?.matches('input,select,textarea'))return;
+  if(!db||refreshing||progress||$('dialog[open]')||document.hidden||draftTimer||savingDraft||document.activeElement?.matches('input,select,textarea'))return;
   const before=db.rev;
   refreshing=true;
   try {
     const data=await Library.api('journal?since='+before+'&editor='+editor);
-    if(data&&db.rev===before&&!sheet.open&&!progress&&!draftTimer&&!savingDraft){
+    if(data&&db.rev===before&&!$('dialog[open]')&&!progress&&!draftTimer&&!savingDraft){
       loadData(data,true);
       toast('Journal refreshed');
     }
@@ -315,22 +316,14 @@ const field=(name,input)=>`<label class="field"><span>${name}</span>${input}</la
 const input=(id,value='',placeholder='',limit=100)=>`<input id="${id}" maxlength="${limit}" value="${esc(value)}" placeholder="${esc(placeholder)}">`;
 const primary=(action,title,v='')=>btn(action,title,'','primary',v);
 const sub=t=>`<p class="tip">${esc(t)}</p>`;
-const groupFields=['faction','army','tribe','tag'];
+const groupFields=['game','faction','army','tribe','tag'];
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 function groupOptions(k){
   return C.unique(db.units.flatMap(u=>[u,...u.models].flatMap(item=>k==='tag'?item.tags||[]:item[k]||[]))).sort((a,b)=>a.localeCompare(b));
 }
-function organisation(data={},parent={}){
-  return '<div class="orgFields">'+groupFields.slice(0,3).map(k=>field(cap(k),
-    `<input id="org-${k}" list="known-${k}" maxlength="80" placeholder="${esc(parent[k]?'Inherit '+parent[k]:'Optional')}" value="${esc(data[k])}">
-    <datalist id="known-${k}">${groupOptions(k).map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>`)).join('')+
-    field('Tags',input('org-tags',(data.tags||[]).join(', '),'Separate with commas',400))+'</div>';
-}
-function readGroup(){
-  return {faction:val('org-faction'),army:val('org-army'),tribe:val('org-tribe'),tags:C.tags(val('org-tags'))};
-}
+const organisation=Choices.form,readGroup=Choices.read;
 function chips(g){
-  const list=[g.faction,g.army,g.tribe,...(g.tags||[]).map(t=>'#'+t)].filter(Boolean);
+  const list=[g.game,g.faction,g.army,g.tribe,...(g.tags||[]).map(t=>'#'+t)].filter(Boolean);
   return list.length?'<span class="labels">'+list.map(v=>'<span>'+esc(v)+'</span>').join('')+'</span>':'';
 }
 function unitsPage(){
@@ -354,7 +347,7 @@ function collectionResults(){
   return count?sub(count+(count===1?' model':' models'))+'<div class="unitgrid">'+cards+'</div>':sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
 }
 function rackPage(){
-  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','secondary')+btn('addPot','Add paint','plus','primary')}</div></div>
+  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','plain')+btn('addPot','Add paint','plus','secondary')+btn('scan','Scan','barcode','primary','rack')}</div></div>
     <div class="filters">${input('rackSearch',search,'Search paints and supplies…')}<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Ready','Low','Check','Missing'],filter)}</select></div>
     <div id="potlist">${rackList()}</div>`
 }
@@ -383,12 +376,13 @@ function modelForm(m){
 }
 function newUnit(){
   if(draft)return draftBlock();
-  show('New unit',field('Unit name',input('name','','Name your unit'))+field('Number of models','<input id="count" type="number" min="1" max="50" value="1">')+
-    organisation()+sub('Start with 1–50 models. Each model inherits these fields and can be edited separately.'),primary('create','Create unit'));
+  show('New unit','<div class="newHeader">'+btn('scan','Scan box barcode','barcode','secondary','kit')+'<small>or enter a name</small></div>'+
+    '<div class="nameAndCount">'+field('Unit name',input('name','','Search or name a unit'))+field('Models','<input id="count" inputmode="numeric" type="number" min="1" max="50" value="1">')+'</div><div id="unitSuggestions"></div>'+
+    organisation()+sub('Choose an army to fill in the game and faction. You can override these for individual models.'),primary('create','Create unit'));
 }
 function editUnit(id){
   const u=db.units.find(u=>u.id===id);
-  show('Unit details',field('Unit name',input('name',u.name))+organisation(u)+sub('Unit details apply to every model unless you give it an override.'),primary('updateUnit','Save unit',id));
+  show('Unit details',field('Unit name',input('name',u.name))+'<div id="unitSuggestions"></div>'+organisation(u)+sub('Unit details apply to every model unless you give it an override.'),primary('updateUnit','Save unit',id));
 }
 function finishForm(part=''){
   if(draft)return draftBlock();
@@ -482,7 +476,7 @@ function logForm(){
   ${!e.step?field('Component',input('logPart',e.part))+field('Title',input('logTitle',e.title,'Painting note')):sub(e.part+' · '+(e.pass||phase)+'. Remove any paints you did not use.'+(e.keys?.length>1?' Each part keeps its selected colours. New colours apply to all selected parts.':''))}
   <div id="photo">${photoHTML()}</div>
   ${field('What did you do?',`<textarea id="logNote" rows="3" placeholder="Type or dictate a note, including paints and results…">${esc(e.note)}</textarea>`)}
-  <div class="sectionhead"><b>Paints & materials</b>${btn('findPaint','Add paint','plus')}</div>
+  <div class="sectionhead"><b>Paints & materials</b><div class="links">${btn('scan','Scan','barcode','plain','log')+btn('findPaint','Add paint','plus')}</div></div>
   <div id="uses">${usesHTML()}</div>
   ${field('Next time (optional)',input('logNext',e.next,'What should you do next?',500))}
   <div class="rowActions">${btn('discard','Discard draft')}<small id="draftStatus">${dirtyDraft?'Saving draft…':draft?'Private draft saved':'Saved steps are public'}</small></div>`,
@@ -582,7 +576,7 @@ function settings(){
     ${btn('snapshots','Restore an earlier version','circle','wide secondary')}
     <div class="links">${btn('backup','Export backup','save','primary')+btn('restore','Import backup','file','secondary')}</div>`:''}
     <h3>About Patient Hunter</h3>${sub('An independent painting journal inspired by Sa’cea. Colour swatches are approximate. This project is unaffiliated with Games Workshop.')}
-    <details><summary>Paint catalogue & credits</summary><p>Miniature Painter Pro · Citadel Colour table</p><pre>${esc(paintLicence)}</pre></details>`);
+    <p class="tip">Barcode scanning uses <a href="/zxing-licenses.txt" target="_blank" rel="noopener">ZXing JS</a>. Photos are decoded on this device. Product matches are suggestions.</p><details><summary>Paint catalogue & credits</summary><p>Miniature Painter Pro · Citadel Colour table</p><pre>${esc(paintLicence)}</pre></details>`);
 }
 async function snapshots(){
   if(draft)return draftBlock();
@@ -598,7 +592,7 @@ async function replaceJournal(){
   const confirm=$('[data-act=replace]');
   confirm.textContent='Restoring…';confirm.disabled=true;
   try{
-    await change(async d=>Object.assign(d,await Library.restoreMedia(structuredClone(pending))),'Journal restored',{tab:'bench',top:true});
+    await change(async d=>Object.assign(d,{paintCodes:{}},await Library.restoreMedia(structuredClone(pending))),'Journal restored',{tab:'bench',top:true});
   }finally{
     confirm.textContent='Restore for everyone';confirm.disabled=false;
   }
@@ -624,6 +618,8 @@ async function restore(file){
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
+  scan:v=>Scanner.open(v),chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
+  dropTag:i=>Choices.drop(i),quickTag:v=>Choices.tag(v),clearKit:Choices.unlink,reuseGroup:Choices.reuse,
   display:displayForm,
   theme:v=>{setDisplay(v);close();render()},
   close,
@@ -634,7 +630,7 @@ const actions={
   issues:()=>IssueReport.open(navs.find(n=>n[0]===tab)[1]),
   restore:()=>draft?draftBlock():show('Restore a backup','<input type="file" id="restore" accept=".json,application/json">'),
   replace:replaceJournal,
-  undo:()=>draft?draftBlock():change(d=>Object.assign(d,undo),'Undone',{noUndo:true}),
+  undo:()=>draft?draftBlock():change(d=>Object.assign(d,{paintCodes:{}},undo),'Undone',{noUndo:true}),
   pickUnit:()=>show('Choose a unit',db.units.map(u=>btn('pick',esc(u.name),'layers','secondary wide',u.id)).join('')+btn('newUnit','New unit','plus','wide')),
   pick:v=>openUnit(v,false),single:v=>openUnit(v,true),
   select:selection,
@@ -646,7 +642,10 @@ const actions={
     const u=C.unit(requireText(val('name')),count,readGroup());
     return change(d=>{d.units.push(u);C.focus(d,u)},'Unit created',{tab:'bench',top:true});
   },
-  editUnit,updateUnit:v=>change(d=>Object.assign(d.units.find(u=>u.id===v),{name:requireText(val('name')),...readGroup()}),'Unit saved'),
+  editUnit,updateUnit:v=>change(d=>{
+    const u=d.units.find(u=>u.id===v);delete u.barcode;
+    Object.assign(u,{name:requireText(val('name')),...readGroup()});
+  },'Unit saved'),
   editModel:v=>modelForm(modelBy(v)),
   updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),
   finishes:()=>finishForm(),finish:finishForm,
@@ -704,7 +703,7 @@ const actions={
     }
     if(val('plusPot')!=='None')d.pots.push(C.paint(n,val('plusPot')));
   },'Rack updated'),
-  addPot:()=>show('Add paint',field('Paint or material',input('paintQuery','','Start typing…'))+'<div id="matches"></div>'),
+  addPot:()=>show('Add paint',btn('scan','Scan a barcode','barcode','secondary','rack')+field('Paint or material',input('paintQuery','','Start typing…'))+'<div id="matches"></div>'),
   import:importList,preview,
   importSave:()=>change(d=>{
     for(const el of document.querySelectorAll('[data-count]:checked')){
@@ -727,6 +726,7 @@ document.addEventListener('click',async e=>{
 sheet.addEventListener('cancel',e=>{e.preventDefault();if(!progress&&!photoReading)close()});
 document.addEventListener('input',e=>{
   const el=e.target;
+  if(el.id==='name'&&$('#unitSuggestions'))Choices.suggest();
   if(el.id==='collectionQuery'){collectionQuery=el.value;$('#collectionResults').innerHTML=collectionResults()}
   if(el.id==='rackSearch'){search=el.value;$('#potlist').innerHTML=rackList()}
   if(el.id==='paintQuery')matches();

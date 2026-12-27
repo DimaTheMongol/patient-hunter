@@ -20,16 +20,17 @@ const Desk = (() => {
   }
   function groupsOf(u,m){
     const result={};
-    for(const k of ['faction','army','tribe']) result[k]=m?.[k]||u[k]||'';
+    for(const k of ['game','faction','army','tribe']) result[k]=m?.[k]||u[k]||'';
     result.tags=tags([...(u.tags||[]),...(m?.tags||[])].join(','));
     return result;
   }
   function matchModel(u,m,term='',filter={}){
     const g=groupsOf(u,m);
     if(Object.entries(filter).some(([k,t])=>t&&(k==='tag'?!g.tags.some(v=>v.toLowerCase()===t.toLowerCase()):g[k]!==t)))return false;
-    const text=[u.name,m.name,m.notes,m.stage,g.faction,g.army,g.tribe,...g.tags].join(' ').normalize('NFKD').toLowerCase();
-    return term.toLowerCase().normalize('NFKD').trim().split(/\s+/).every(t=>t.startsWith('#')
-      ?g.tags.some(tag=>tag.toLowerCase().normalize('NFKD').includes(t.slice(1))):text.includes(t));
+    const fold=s=>s.toLowerCase().normalize('NFKD').replace(/['’\u0300-\u036f]/g,'');
+    const text=fold([u.name,m.name,m.notes,m.stage,g.game,g.faction,g.army,g.tribe,...g.tags].join(' '));
+    return fold(term).trim().split(/\s+/).every(t=>t.startsWith('#')
+      ?g.tags.some(tag=>fold(tag).includes(t.slice(1))):text.includes(t));
   }
   function planned(group) {
     const map=new Map();
@@ -80,6 +81,16 @@ const Desk = (() => {
       pots.some(p=>p.status==='Low')?'Low':(!pots.length||pots.some(p=>p.status==='Check'))?'Check':'Missing';
     return {state,pots};
   }
+  function barcode(value){
+    let s=String(value||'').replace(/[\s-]/g,'');
+    if(!/^(?:\d{8}|\d{12,13})$/.test(s)||/^0+$/.test(s))return '';
+    const total=[...s].reverse().reduce((t,c,i)=>t+Number(c)*(i%2?3:1),0);
+    return total%10?'':s.length===12?'0'+s:s;
+  }
+  function rememberPaint(db,code,name){
+    if(!barcode(code)||!name)throw Error('Check the paint and barcode.');
+    (db.paintCodes??={})[barcode(code)]=name;
+  }
   function supplies(models) {
     return unique(models.flatMap(m=>m.steps.filter(s=>!s.done).flatMap(s=>s.paints)));
   }
@@ -115,6 +126,7 @@ const Desk = (() => {
       if(stages.indexOf(model.stage)<stages.indexOf('Painting')) model.stage=priming?'Primed':'Painting';
     }
     for(const use of d.uses) {
+      if(use.barcode)rememberPaint(db,use.barcode,use.name);
       if(!use.pot) continue;
       let p;
       if(use.pot==='new'){
@@ -175,7 +187,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,
+  return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
           changeFinish,insert,stock,supplies,finishLog,catalogue,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

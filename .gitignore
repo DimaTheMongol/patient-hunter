@@ -5,6 +5,7 @@
 /reference/*
 !/reference/Citadel_Colour.md
 !/reference/PAINT-LICENSE.txt
+!/reference/PRODUCTS.md
 /app/hunters.*
 /app/GrenzeGotisch.ttf
 /app/OFL.txt
@@ -15,6 +16,8 @@
 /backups/
 /qa/
 /private/
+/app/zxing.js
+/app/zxing-licenses.txt
 patient-hunter-*.json
 *.zip
 *.log

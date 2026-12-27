@@ -22,7 +22,7 @@ for(const mobile of [true,false]){
     await page.screenshot({path:path.join(root,label+'-display.png')});
     for(const key of ['halo','night','sacea']){
       await page.locator('dialog [data-act=theme][data-v="'+key+'"]').click();
-      await page.locator('dialog').waitFor({state:'hidden'});
+      await page.locator('#sheet').waitFor({state:'hidden'});
       await page.waitForTimeout(210);
       await page.screenshot({path:path.join(root,label+'-'+key+'.png')});
       if(key!=='sacea')await page.locator('[data-act=display]').first().click();

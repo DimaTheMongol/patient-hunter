@@ -13,14 +13,17 @@ const Library=(()=>{
       Array.isArray(d.uses)&&d.uses.every(p=>p && string(p.name)&&string(p.pot));
   }
   function validate(db,core=Desk,archive=false){
-    const group=g=>['faction','army','tribe'].every(k=>g[k]==null||string(g[k]))&&strings(g.tags||[]);
+    const group=g=>['game','faction','army','tribe'].every(k=>g[k]==null||string(g[k]))&&strings(g.tags||[]);
     check(db&&Array.isArray(db.units)&&Array.isArray(db.pots)&&strings(db.selection));
+    if(db.paintCodes!==undefined)check(db.paintCodes&&typeof db.paintCodes==='object'&&!Array.isArray(db.paintCodes)&&
+      Object.entries(db.paintCodes).every(([k,v])=>k&&core.barcode(k)===k&&string(v)&&v.trim()&&v.length<=150));
     check(db.photos&&!Array.isArray(db.photos)&&typeof db.photos==='object'&&Object.entries(db.photos).every(([key,value])=>
       id(key)&&(media(value)||(archive&&string(value)&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(value)))));
     const ids=new Set();
     const register=k=>{check(id(k)&&!ids.has(k));ids.add(k)};
     for(const u of db.units){
       register(u.id);
+      if(u.barcode)check(core.barcode(u.barcode)===u.barcode);
       check(string(u.name)&&u.type==='blank'&&group(u)&&Array.isArray(u.models)&&u.models.length);
       for(const m of u.models){
         register(m.id);

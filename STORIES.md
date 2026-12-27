@@ -16,7 +16,9 @@
 ### Collection
 
 - I start with an empty collection and create units of 1–50 models.
-- I organise a unit by faction, army, tribe and tags.
+- I select a game, faction, army and tribe, sept or clan from searchable choices.
+- I can scan a kit barcode or select a suggested unit to prefill its group and tags.
+- I can reuse a recent combination of fields or save custom names and tags.
 - I can give individual models different affiliations and extra tags.
 - I can combine filters with searches across names, stages, notes and tags.
 - I can give models names, stories and nine milestones from on sprue to showcase-ready.
@@ -42,6 +44,9 @@
 - I can track a pot’s condition, last check and last use.
 - I can confirm or add a pot as I log a step, or record a borrowed paint.
 - I can search the rack, filter by availability and review supplies for planned steps.
+- I can scan a barcode with the camera, choose a photo or type the digits to identify a paint.
+- I can teach the journal a missing barcode, update an existing pot or explicitly add another.
+- I can scan a paint during a painting step and review stock before saving it.
 
 ### Using the site
 
@@ -54,8 +59,4 @@
 | --- | --- | --- |
 | P2 | I can import a miniature collection from a spreadsheet or pasted list. | Preview model counts, grouping and possible duplicates before confirming. |
 | P2 | I can reuse a versioned recipe and name a variant for a character. | Insert extra steps, return to the common recipe and keep completed history unchanged. |
-| P3 | I can use my iPhone camera to identify a paint pot. | Show a proposed match and let me confirm the pot and condition before changing stock. |
-
-### P3 proposal
-
-Read the barcode in the browser using [ZXing](https://github.com/zxing-js/browser). The current paint list has names and colours but lacks barcode mappings. Ask for the matching paint once per unfamiliar code and remember the link. For damaged or missing barcodes, try reading the printed name locally with [Tesseract.js](https://github.com/naptha/tesseract.js) and offer a shortlist. Distinguish a new pot from another scan of a pot already in the rack. Keep manual search available and require confirmation before updating inventory. This avoids a paid recognition service and keeps camera frames on the phone.
+| P3 | Recognise printed names on damaged or missing labels. | Evaluate on-device text recognition after the barcode workflow has been tried with real pots. |

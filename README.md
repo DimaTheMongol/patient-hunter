@@ -7,13 +7,24 @@ One shared painting journal lives on Cloudflare. Everyone can read saved models,
 ## First session
 
 1. Open **Sign in** and paste your private owner code. Do this once in each browser. The cookie lasts up to 180 days unless you sign out, clear browser data or rotate the code. Anyone with the code can edit. Store it in a password manager and keep it out of screenshots, notes and issues.
-2. Choose **New unit**, enter a name and count, then optionally set faction, army, tribe and comma-separated tags. Each model inherits unit details. Use the pencil in **Collection** to change model details or add extra tags. Use filters or search by name, notes, stage or #tag.
+2. Choose **New unit → Scan box barcode** or type a few letters in **Unit name** and tap a suggestion. Check the count, which defaults to one. Picking an army fills in game and faction. Choose a tribe, clan or sept if applicable. Tap tags to add or remove them, or use **All tags**. Each model inherits unit details. Use the pencil in **Collection** for individual overrides. Filter or search by name, game, notes, stage or #tag.
 3. Select the models you are working on. In **Priming**, choose **Log step**. Enter paints, method, coverage and a photo. Check the suggested supplies and leave a reminder. Choose **Save & next** to publish the entry.
 4. Switch freely between priming, basecoats, washes, highlights, varnish and basing. Use **Add steps** for planned work, **Log together** for multiple parts or **Separate note** for unplanned work. A character can have extra instructions alongside common steps. **History** shows the most recent work first.
 5. To pause, wait for **Private draft saved**. Choose **Resume draft** to continue on either device. Finish or discard this draft before switching models. Open idle pages check for changes every 30 seconds and on return. If two devices make changes at once, the older save is blocked. Copy unsaved text before reloading.
 6. Choose **Paint rack → Check a list** to paste or import paint names and quantities. Only the missing quantities are proposed. Confirm physical condition while logging a step using **Add my pot** or an existing pot. **Log only / borrowed** leaves stock unchanged.
 
 The header colour control switches between Sa’cea, Hologram and Night watch. This preference stays in the browser. Journal changes need a connection.
+
+## Scan a shelf
+
+Choose **Paint rack → Scan** or use **Scan** in a step. Choose **Live camera**, **Take or choose photo** or enter the digits. Keep the vertical bars facing you with a little blank space on both ends. For a curved pot, hold it at the camera’s focusing distance in soft light.
+
+- The first scan suggests a product. Check the label, use **Change** if needed and confirm condition. For an unknown barcode, search for a colour or enter a custom name. Saving links it to future scans across devices.
+- Two pots of the same product usually share a barcode. Pick an existing pot or choose **Add another pot**. **Save & scan next** continues through the shelf.
+- In a painting step, **Use in step** lets you review stock before publishing the step. The match is remembered on save.
+- For a new kit, barcode and name suggestions fill in editable details. **Unlink** removes a mistaken box code before you save. Recent group shortcuts reuse prior choices. Pickers let you search, find similar spellings and explicitly add a new name.
+
+The [reference tables](reference/PRODUCTS.md) provide a starting set of 477 paint and 69 kit codes. Product references never populate the journal by themselves. Barcode images are decoded in the browser with a self-hosted ZXing build. The scanner sends no camera images to the site or an AI service. Saved matches are part of the public journal. The separate **Add photo** option publishes a painting photo when the step is saved.
 
 ## Recovery
 
@@ -29,7 +40,7 @@ Choose **Report an issue**. Select a bug or suggestion, check the area and enter
 
 ## Development
 
-Use Node.js 22 or later. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step copies 13 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
+Use Node.js 22 or later. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 19 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
 
 Run this fixture locally with Wrangler 4, Playwright, WebKit and Chrome. The example code below works only in the isolated local test instance. Never use it as a production credential.
 

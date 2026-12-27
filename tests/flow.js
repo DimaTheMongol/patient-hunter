@@ -51,7 +51,7 @@ async function run(){
     p.on('response',r=>{if(r.status()>=400&&r.url().startsWith(url))console.log(name,r.status(),r.url())});
     const snap=label=>p.screenshot({path:path.join(root,name+'-'+label+'.png')});
     const act=async (a,v,scope='')=>p.locator(scope+'[data-act="'+a+'"]'+(v===undefined?'':'[data-v="'+v+'"]')).first().click();
-    const noModal=()=>p.waitForSelector('dialog',{state:'hidden'});
+    const noModal=()=>p.waitForSelector('dialog[open]',{state:'hidden'});
     const fill=(id,t)=>p.fill('#'+id,t);
     async function login(){
       await act('access');await fill('ownerCode',code);await p.click('[form=accessForm]');
@@ -68,11 +68,63 @@ async function run(){
     await snap('public');await desk.snap('public');
     await phone.login();await snap('empty');
     await desk.login();await desk.snap('empty');
-    await act('newUnit');await fill('name','QA unit');await fill('count','2');
-    await fill('org-faction','Faction one');await fill('org-army','Army one');await fill('org-tribe','North');await fill('org-tags','infantry, metal, Metal');
+    const bwip=require('bwip-js');
+    // Exercise real video decoding without requesting access to any hardware.
+    const fake=await bwip.toBuffer({bcid:'ean13',text:'5011921197736',scale:4,height:16,padding:15,backgroundcolor:'FFFFFF'});
+    await desk.p.evaluate(async image=>{
+      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+      const frame=new Image();
+      frame.src='data:image/png;base64,'+image;
+      await frame.decode();canvas.width=frame.width;canvas.height=frame.height;
+      const draw=()=>ctx.drawImage(frame,0,0);
+      draw();setInterval(draw,80);
+      navigator.mediaDevices.getUserMedia=async()=>{
+        const feed=canvas.captureStream(12);
+        window.testTrack=feed.getVideoTracks()[0];
+        return feed;
+      };
+    },fake.toString('base64'));
+    await desk.act('tab','rack');await desk.act('scan','rack');
+    await desk.p.click('[data-scan=camera]');await desk.p.waitForSelector('.scanMatch');
+    assert.match(await desk.p.innerText('.scanMatch'),/Fenrisian Grey/);
+    assert.equal(await desk.p.evaluate(()=>window.testTrack.readyState),'ended');
+    await desk.p.click('[data-scan=close]');await desk.p.reload();await desk.p.waitForSelector('body[data-access=owner]');
+    async function scanPhoto(code,rotate='N',format='ean13'){
+      const png=await bwip.toBuffer({bcid:format,text:code,scale:4,height:15,padding:20,backgroundcolor:'FFFFFF',rotate});
+      await p.setInputFiles('#barcodeFile',{name:'label.png',mimeType:'image/png',buffer:png});
+    }
+    async function choose(k,text,custom=false){
+      await act('chooseGroup',k);await fill('pickSearch',text);
+      await p.locator('#pickList .pickOption'+(custom?'.custom':'')).first().click();
+      if(k==='tags')await p.click('#chooser .foot button');
+    }
+    const scan=action=>p.click('#scanner [data-scan="'+action+'"]');
+    const pickText=k=>p.locator('[data-act=chooseGroup][data-v="'+k+'"]').innerText();
+    const noUploads=[];
+    p.on('request',r=>{if(r.method()!=='GET')noUploads.push(r.url())});
+    await act('newUnit');await snap('new');
+    await act('scan','kit');await snap('kit-scan');
+    await scanPhoto('5011921206322','R');
+    await p.waitForSelector('#organisation .scanMark');
+    assert.equal(await p.inputValue('#name'),'Goblin Wolf Riders');
+    assert.equal(await pickText('army'),'Orc & Goblin Tribes');
+    assert.equal(await pickText('game'),'The Old World');await snap('kit');
+    assert.deepEqual(noUploads,[]);
+    await act('close');await act('newUnit');
+    await fill('name','Ork Nobz');await act('unitPick');
+    assert.equal(await pickText('army'),'Orks');await act('chooseGroup','tribe');await snap('clans');
+    await p.click('#chooser [data-dismiss]');
+    await act('close');await act('newUnit');
+    await choose('army','Tau');await choose('tribe','Sacea');await snap('sept');
+    assert.equal(await pickText('faction'),'Xenos');
+    assert.equal(await pickText('tribe'),'Sa’cea');
+    await act('close');await act('newUnit');await fill('name','QA unit');await fill('count','2');
+    await choose('faction','Faction one',true);await choose('army','Army one',true);await choose('tribe','North',true);await act('quickTag','Infantry');await choose('tags','Metal',true);
     await act('create');await noModal();
     await p.waitForSelector('[data-v=Priming].active');await snap('unit');
-    await act('tab','units');await act('editModel');await fill('mname','Captain');await fill('org-tribe','South');await fill('org-tags','character');await act('updateModel');await noModal();
+    await act('tab','units');await act('newUnit');await act('reuseGroup');
+    assert.equal(await pickText('tribe'),'North');await act('close');
+    await act('tab','units');await act('editModel');await fill('mname','Captain');await choose('tribe','South',true);await choose('tags','character');await act('updateModel');await noModal();
     await fill('collectionQuery','south #character');assert.equal(await p.locator('.modelrow').count(),1);
     await snap('search');await act('resetFilters');
     await p.selectOption('[data-facet=tribe]','North');assert.equal(await p.locator('.modelrow').count(),1);
@@ -92,7 +144,9 @@ async function run(){
     assert.equal((await fetch(url+draft.photo)).status,200);
     await p.reload();await p.waitForSelector('.thumb');
     await act('pass','Basecoats');await act('insert');await fill('steps','Use Khorne Red');await act('addSteps');await noModal();
-    await act('log');await p.selectOption('[data-pot]','new');await act('complete');await noModal();
+    await act('log');await act('scan','log');await scanPhoto('5011921196166');await scan('confirm');
+    await p.selectOption('[data-pot]','new');await act('complete');await noModal();
+    assert.equal((await get()).db.paintCodes['5011921196166'],'Khorne Red');
     assert.equal((await get()).db.pots.length,1);
     await act('settings');await act('snapshots');await act('snapshot');await act('replace');await noModal();
     assert.equal((await get()).db.pots.length,0);
@@ -112,6 +166,24 @@ async function run(){
     assert.equal((await fetch(url+draft.photo)).status,200);
     assert.deepEqual((await get()).db.units,exported.db.units);
     await p.reload();await p.waitForSelector('img.thumb');
+    await act('tab','rack');await snap('rack');
+    await act('scan','rack');
+    await p.evaluate(()=>{if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async()=>{throw Error('Permission denied')}});
+    await scan('camera');await p.getByText(/Camera unavailable/).waitFor();
+    await scanPhoto('5011921196166');
+    await p.waitForSelector('.scanMatch');await snap('known');
+    assert.match(await p.innerText('.scanMatch'),/Khorne Red/);
+    await scan('confirm');await noModal();
+    await act('scan','rack');await scanPhoto('5011921185948');
+    await scan('confirm');await p.waitForSelector('.scanError:not(:empty)');
+    assert.equal((await get()).db.pots.length,1);
+    await p.selectOption('#whichPot',{index:1});await p.selectOption('#scanCondition','Low');
+    await scan('again');await p.waitForSelector('#barcodeFile',{state:'attached'});
+    await scanPhoto('4006381333931');
+    await fill('identify','My custom ink');await scan('paint0');await scan('confirm');await noModal();
+    await p.reload();await act('tab','rack');await act('scan','rack');await fill('barcodeNumber','4006381333931');
+    await scan('check');assert.match(await p.innerText('.scanMatch'),/My custom ink/);await scan('close');
+    assert.equal((await get()).db.pots.length,2);
     await act('settings');await act('issues',undefined,'dialog ');await p.fill('[name=summary]','A & B');await p.fill('[name=details]','Steps');
     const outbound=phone.context.waitForEvent('request',{predicate:r=>r.url().startsWith('https://github.com/')});
     await p.click('#sendIssue');assert.equal(new URL((await outbound).url()).searchParams.get('title'),'[Bug] A & B');
@@ -119,7 +191,7 @@ async function run(){
     await p.waitForSelector('img.thumb');
     assert.equal(await p.locator('[data-act=log],[data-act=addPot],[data-act=editModel]').count(),0);
     assert.deepEqual(errors,[]);
-    console.log('Passed: empty start, reader permissions, owner login, tags, inheritance, search, private photo draft, cross-device priming, paint logging, rollback, reporting and sign-out.');
+    console.log('Passed: empty start, reader permissions, owner login, tags, inheritance, search, private photo draft, box and paint scanning, retakes, code reuse, cross-device priming, paint logging, rollback, reporting and sign-out.');
   }catch(e){
     console.error(errors,e);
     for(const item of [phone,desk])if(item)await item.snap('failure').catch(()=>{});
