@@ -19,7 +19,7 @@ html=html.replace('</body>','<!-- '+read('Oxanium-OFL.txt').replaceAll('--','—
 write('../output/Patient Hunter.html',html);
 const dist=path.join(root,'output','patient-hunter.space');
 fs.mkdirSync(dist,{recursive:true});
-const approvedFiles=['index.html','mark.svg','mark-192.png','mark-512.png','manifest.webmanifest','desk.css','Oxanium.woff2','Oxanium-OFL.txt','paints.js','core.js','storage.js','desk.js'];
+const approvedFiles=['index.html','mark.svg','mark-192.png','mark-512.png','manifest.webmanifest','desk.css','Oxanium.woff2','Oxanium-OFL.txt','paints.js','core.js','storage.js','issues.js','desk.js'];
 for(const item of fs.readdirSync(dist,{withFileTypes:true})){
   if(!item.isFile()||!approvedFiles.includes(item.name))throw Error('Unexpected file in website folder: '+item.name);
 }

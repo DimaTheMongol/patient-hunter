@@ -211,6 +211,28 @@ dialog::backdrop{background:#020c19aa;backdrop-filter:blur(5px)}
 .inside summary{cursor:pointer;color:var(--cyan)}
 .inside pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #err{padding:12px 0;color:var(--danger)}#err:empty{display:none}
+footer,footer div{flex-wrap:wrap}
+.issueSource,.issueSource a,.issueKinds span{display:flex;align-items:center}
+.issueSource{justify-content:space-between;gap:10px;font-size:13px}
+.issueSource a,.issueResult a{color:var(--cyan);font-weight:600;text-decoration:none}
+.issueSource a:hover,.issueResult a{text-decoration:underline}
+.issueSource a{gap:4px;min-height:34px}
+.issueSource span{padding:2px 7px;border:1px solid var(--edge);color:var(--sub);border-radius:4px;font:12px var(--mono)}
+.issueKinds{border:0;padding:0;margin:12px 0 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+.issueKinds legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.issueKinds label{position:relative;cursor:pointer}
+.issueKinds input[type=radio]{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0}
+.issueKinds span{justify-content:center;gap:7px;font-size:14px;font-weight:600;min-height:44px;border-radius:6px;background:var(--glass);border:1px solid var(--edge);color:var(--sub)}
+.issueKinds input:checked+span{color:var(--cyan);background:var(--focusbg);border-color:var(--cyan)}
+.issueKinds input:focus-visible+span{outline:2px solid var(--cyan);outline-offset:3px}
+.issueResult{color:var(--ink);font-size:14px}
+#issueForm .tip{margin-bottom:6px}
+#issueForm select{background-color:var(--bg)}
+#clearIssueDraft{font-size:13px;min-height:44px}
+@media(max-width:450px){
+ footer{flex-direction:column;align-items:flex-start}footer div{width:100%;justify-content:space-between}
+ #sendIssue{font-size:13px;padding:0 8px;gap:2px}
+}
 #toast{display:none;max-width:92%;position:fixed;bottom:26px;left:50%;transform:translateX(-50%);border-radius:8px;padding:12px 18px;color:var(--ink);background:var(--strong);border:1px solid var(--focus);box-shadow:0 4px 30px var(--shadow);z-index:12}
 #toast.on{display:flex;align-items:center;gap:16px;width:max-content}#toast.on button{min-height:29px}
 /* Display chooser */

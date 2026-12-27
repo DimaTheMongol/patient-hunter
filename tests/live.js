@@ -50,7 +50,7 @@ async function check() {
   const redirect = await request(http, '/', address);
   console.log('HTTP', redirect.status, redirect.headers.location || '');
   const files = fs.readdirSync(dir);
-  assert.equal(files.length, 12);
+  assert.equal(files.length, 13);
   for (const file of ['index.html', ...files.filter(name => name !== 'index.html')]) {
     const pathname = file === 'index.html' ? '/' : '/' + file;
     const result = await request(https, pathname, address);
@@ -60,7 +60,7 @@ async function check() {
   }
   assert.ok([301, 302, 307, 308].includes(redirect.status), 'Missing HTTPS redirect');
   assert.equal(redirect.headers.location, 'https://' + domain + '/');
-  console.log('Valid TLS, same-domain redirect and all 12 production files verified.');
+  console.log('Valid TLS, same-domain redirect and all', files.length, 'production files verified.');
 }
 
 check().catch(error => {

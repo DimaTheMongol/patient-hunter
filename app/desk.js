@@ -173,7 +173,7 @@ function render(top=false){
   <nav aria-label="Journal">${navs.map(([key,title,ico])=>btn('tab',title,ico,key===tab?'selected':'',key)).join('')}</nav>
   <div class="right">${displayButton()}${btn('space',(sample?'Sample':'My')+'<span>journal</span>'+icon('down',13),'','mode '+(sample?'demo':''),'',libraryNames[space])}${btn('settings','','settings','gear','','Settings and backup')}</div></div>`;
   main.innerHTML=`<div class="wrap">${tab==='bench'?bench():tab==='units'?unitsPage():rackPage()}
-  <footer><span>${space==='sample'?'Sample journal · separate from My journal':'My journal · this browser only'}</span><div>${undo?btn('undo','Undo','undo'):''}${btn('settings','Backup','save')}</div></footer></div>`;
+  <footer><span>${space==='sample'?'Sample journal · separate from My journal':'My journal · this browser only'}</span><div>${undo?btn('undo','Undo','undo'):''}${btn('issues','Report an issue','flag')}${btn('settings','Backup','save')}</div></footer></div>`;
   const activeFur=$('.variation.active');
   if(activeFur)activeFur.parentElement.scrollLeft=Math.max(0,activeFur.offsetLeft-activeFur.parentElement.offsetLeft-70);
   if(top)window.scrollTo(0,0);
@@ -492,6 +492,7 @@ function preview(){
 function settings(){
   show('Settings & backup',`<div class="context"><strong>${libraryNames[space]}</strong><p>Saved on this device. No cloud sync.</p></div>
   <div class="links">${btn('space','Switch journal','book','secondary')}${btn('display','Display theme','dial','secondary')}</div>
+  ${btn('issues','Report an issue or suggest a change','flag','wide plain')}
   <h3>Keep a copy</h3>${sub('The backup includes photos, stock and completed entries. Save any draft first. Keep a copy outside the app and check that the file opens.')}
   <div class="links">${btn('backup','Export backup','save','primary')+btn('restore','Restore','file','secondary')}</div>
   <h3>About Patient Hunter</h3>${sub('Use your keyboard microphone for dictation. Your work is saved in this browser. Model reference photos are linked from Warhammer Community. Sample recipes and colour swatches are illustrative. The display colours are inspired by Sa’cea and the Kauyon strategy. This independent fan journal is unaffiliated with Games Workshop.')}
@@ -526,6 +527,7 @@ const actions={
   space:()=>show('Choose journal',sub('Your journal and the sample have separate photos, entries and stock in this browser.')+Object.entries(libraryNames).map(([k,n])=>btn('switch',n+(k===space?' · current':''),'book','wide secondary',k)).join('')),
   switch:async v=>{await writing;close();await load(v)},
   settings,backup,
+  issues:()=>IssueReport.open(navs.find(n=>n[0]===tab)[1]),
   restore:()=>draft?draftBlock():show('Restore a backup','<input type="file" id="restore" accept=".json,application/json">'),
   replace:()=>change(d=>{Object.assign(d,pending)},'Journal restored',{tab:'bench',top:true}),
   undo:()=>draft?draftBlock():change(d=>Object.assign(d,undo),'Undone',{noUndo:true}),

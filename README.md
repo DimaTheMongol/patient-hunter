@@ -1,6 +1,14 @@
 # Patient Hunter | Painting journal
 
+[What works and what’s next](STORIES.md) · [Issue tracker](https://github.com/DimaTheMongol/patient-hunter/issues)
+
 Open [Patient Hunter](https://patient-hunter.space/) or run `node tools/package.js` to generate the local copy at `output/Patient Hunter.html`. Each browser and site address keeps its own journal, photos and paint rack. Use **Export backup** and **Restore** to move records between the local copy, the website and another device. Official reference photos need an internet connection.
+
+## Report an issue
+
+From the footer or **Settings & backup**, choose **Report an issue**. Select a bug or suggestion, enter a title and details, check the area, then choose **Review on GitHub**. Sign in with repository access and choose **Create**. Use the issue number when requesting a fix.
+
+The form sends its fields to GitHub in the link, which may appear in browser history. Keep credentials and private notes out of reports. The form never attaches journal data. **Clear draft** removes the copy in this tab.
 
 ## Compare displays
 

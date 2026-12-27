@@ -32,6 +32,27 @@ async function test(mobile){
     await open();
     await snap('start');
     const initialState=await state();
+    // Exercise both entry points without sending a test issue to GitHub.
+    await act('settings');await dialog('issues');
+    await page.locator('#issueForm [value=Idea]').check();
+    await page.fill('#issueForm [name=summary]','Record a primer & colour');
+    await page.fill('#issueForm textarea','Add a primer choice before the first coat.');
+    await snap('issue');
+    await dialog('close');await wait();await act('issues');
+    assert.equal(await page.inputValue('#issueForm [name=summary]'),'Record a primer & colour');
+    assert.ok(await page.isChecked('#issueForm [value=Idea]'));
+    const request=context.waitForEvent('request',{predicate:r=>r.url().startsWith('https://github.com/'),timeout:5000});
+    await page.click('#sendIssue');
+    const dest=new URL((await request).url());
+    assert.equal(dest.pathname,'/DimaTheMongol/patient-hunter/issues/new');
+    assert.equal(dest.searchParams.get('title'),'[Idea] Record a primer & colour');
+    assert.equal(dest.searchParams.get('labels'),'enhancement');
+    assert.equal(dest.searchParams.get('body'),'**Area** · Workbench\n\nAdd a primer choice before the first coat.');
+    await page.click('#clearIssueDraft');
+    assert.equal(await page.inputValue('#issueForm textarea'),'');
+    await dialog('close');await wait();
+    assert.deepEqual(await state(),initialState);
+    await page.evaluate(()=>window.scrollTo(0,0));
     const initialSwatch=await page.locator('.step .daub').first().evaluate(el=>getComputedStyle(el).backgroundColor);
     for(const theme of ['halo','night','sacea']){
       await act('display');await act('theme',theme);await wait();

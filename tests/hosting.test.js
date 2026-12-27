@@ -25,7 +25,7 @@ test('The static hosting configuration maps only the owner’s domain',()=>{
 });
 test('Only the journal, its catalogue, font, icons and credits are packaged',()=>{
   const expected=['core.js','desk.css','desk.js','Oxanium.woff2','index.html','manifest.webmanifest',
-    'mark-192.png','mark-512.png','mark.svg','Oxanium-OFL.txt','paints.js','storage.js'];
+    'mark-192.png','mark-512.png','mark.svg','Oxanium-OFL.txt','paints.js','storage.js','issues.js'];
   assert.deepEqual(fs.readdirSync(folder).sort(),expected.sort());
   for(const name of expected){
     const file=path.join(folder,name);
