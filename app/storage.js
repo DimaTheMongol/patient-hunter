@@ -29,11 +29,14 @@ const Library=(()=>{
     for(const u of db.units){
       register(u.id);
       if(u.barcode)check(core.barcode(u.barcode)===u.barcode);
+      check(string(u.name)&&u.type==='blank'&&group(u)&&Array.isArray(u.models)&&u.models.length);
       if(u.formation!==undefined){
         const f=u.formation;
-        check(f&&core.bases.includes(f.base)&&core.thresholds.includes(f.goal)&&Number.isInteger(f.wide)&&f.wide>=1&&f.wide<=50);
+        check(f&&(f.base===undefined||core.bases.includes(f.base)));
+        if(f.widths!==undefined)check(core.validWidths(f.widths,u.models.length));
+        else check(core.bases.includes(f.base)&&core.stages.slice(core.stages.indexOf('Painted')).includes(f.goal)&&
+          Number.isInteger(f.wide)&&f.wide>=1&&f.wide<=50);
       }
-      check(string(u.name)&&u.type==='blank'&&group(u)&&Array.isArray(u.models)&&u.models.length);
       for(const m of u.models){
         register(m.id);
         check(group(m)&&[m.name,m.notes,m.stage].every(string)&&m.choices&&typeof m.choices==='object'&&

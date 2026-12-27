@@ -159,25 +159,60 @@ t('Applications remain attached to the right paint in a backup, without adding s
   apps[1].method='Sponge';assert.throws(()=>L.validate(restored));
   apps[1].method='Invalid';delete apps[1].brushSize;assert.throws(()=>L.validate(restored));
 });
-t('Formation progress uses existing model IDs, unit goals and model-weighted totals',()=>{
+t('Inventory status alone determines the front ranks, completion and army totals',()=>{
   const db=dbWithRiders(20),u=D.active(db),singlet=D.unit('Commander',1,{game:'40K'});
   db.units.push(singlet);
   assert.equal(D.layout(singlet).base,'32 mm round');
-  assert.deepEqual(D.layout(u),{base:'25 mm square',wide:5,goal:'Painted'});
-  const ranks=D.ranks(u);
-  assert.deepEqual(ranks.map(r=>r.length),[5,5,5,5]);
-  for(const m of ranks[0])m.stage='Painted';
-  for(const m of ranks[1])m.stage='Based';
+  assert.deepEqual(D.layout(u),{base:'25 mm square',widths:[5,5,5,5]});
+  for(const [i,m] of u.models.entries())m.stage=['On sprue','Painted','Painting','Based'][i%4];
   singlet.models[0].stage='Game-ready';
-  const pairs=u.models.map(m=>[u,m]);
-  assert.deepEqual(D.totals(pairs),{done:10,all:20,percent:50});
-  assert.deepEqual(D.totals([...pairs,[singlet,singlet.models[0]]]),{done:11,all:21,percent:52});
-  u.formation={wide:7,base:'25×50 mm rectangle',goal:'Based'};
-  assert.deepEqual(D.ranks(u).map(r=>r.length),[7,7,6]);
-  assert.deepEqual(D.totals(pairs),{done:5,all:20,percent:25});
-  assert.deepEqual(D.ranks(u).flat(),u.models);
+  const saved=structuredClone(db);
+  const ordered=D.ranks(u).flat();
+  assert.deepEqual(ordered.map(m=>m.stage),['Based','Painted','Painting','On sprue'].flatMap(s=>Array(5).fill(s)));
+  assert.deepEqual(ordered.slice(0,5),u.models.filter(m=>m.stage==='Based'));
+  assert.deepEqual(D.totals(u.models),{done:10,all:20,percent:50});
+  assert.deepEqual(D.totals([...u.models,...singlet.models]),{done:11,all:21,percent:52});
+  assert.deepEqual(db,saved);
+  // A newly advanced model moves to the front, retaining its number, identity and history.
+  u.models[18].stage='Showcase-ready';
+  assert.equal(D.ranks(u)[0][0],u.models[18]);
+  assert.equal(D.totals(u.models).done,11);
+  u.models[18].stage='Primed';
+  assert.equal(D.totals(u.models).done,10);
+  u.formation={wide:7,base:'25×50 mm rectangle',goal:'Showcase-ready'};
   L.validate(db);
+  assert.deepEqual(D.ranks(u).map(r=>r.length),[7,7,6]);
+  assert.equal(D.totals(u.models).done,10);
   for(const invalid of [{wide:0},{wide:1.5},{wide:51},{goal:'anything'},{base:'invalid'}]){
     const bad=structuredClone(db);Object.assign(bad.units[0].formation,invalid);assert.throws(()=>L.validate(bad));
   }
+});
+t('Rank count, uniform width and custom widths always account for each inventory item once',()=>{
+  for(let n=1;n<=50;n++)for(let k=1;k<=n;k++){
+    const byCount=D.rankWidths(n,{rows:k}),byWidth=D.rankWidths(n,{wide:k});
+    assert.ok(D.validWidths(byCount,n)&&D.validWidths(byWidth,n));
+    assert.equal(byCount.length,k);
+    assert.equal(Math.max(...byWidth),k);
+  }
+  assert.deepEqual(D.rankWidths(17,{wide:5}),[5,5,5,2]);
+  assert.deepEqual(D.rankWidths(17,{rows:4}),[5,4,4,4]);
+  const db=dbWithRiders(15),u=D.active(db);u.formation={widths:[6,5,4]};
+  L.validate(db);
+  assert.deepEqual(D.ranks(u).map(r=>r.length),[6,5,4]);
+  assert.deepEqual(D.ranks(u).flat(),u.models);
+  for(const widths of [[],[5,5],[0,15],[14,2],[15,-1,1],[7.5,7.5],['15'],null]){
+    u.formation.widths=widths;
+    assert.throws(()=>L.validate(db));
+    assert.deepEqual(D.ranks(u).flat(),u.models);
+  }
+});
+t('Journal updates move the exact models involved without inferring completion from a partial recipe',()=>{
+  const db=dbWithRiders(3),u=D.active(db),m=u.models[2];
+  D.finishLog(db,{ids:[m.id],pass:'Priming',title:'Primer',part:'Model',note:'Spray',next:'',uses:[]});
+  assert.equal(D.ranks(u)[0][0],m);
+  assert.equal(m.stage,'Primed');
+  assert.equal(D.totals(u.models).done,0);
+  D.focus(db,u,[u.models[1].id]);log(db,D.next(u.models[1]));
+  assert.deepEqual(D.ranks(u).flat(),[u.models[1],m,u.models[0]]);
+  assert.equal(D.totals(u.models).done,0);
 });

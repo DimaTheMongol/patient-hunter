@@ -145,16 +145,40 @@ async function run(){
     assert.equal(await pickText('tribe'),'Sa’cea');
     await act('close');await act('newUnit');await fill('name','Goblin Mob');await act('unitPick');
     await fill('count','20');await p.click('.formConfig summary');
-    await p.selectOption('#baseShape','25 mm square');await fill('rankWidth','5');
+    assert.equal(await p.inputValue('#rankCount'),'4');assert.equal(await p.inputValue('#rankWidth'),'5');
+    assert.equal(await p.locator('#goal,#baseShape').count(),0);
     await act('create');await noModal();await act('tab','units');
     assert.equal(await p.locator('.rank').count(),4);
     assert.equal(await p.locator('.baseCell.square').count(),20);
-    await p.click('[data-rank="0"]');await p.click('[data-rank="1"]');
-    await p.selectOption('[data-stage]','Painted');await p.click('[data-apply]');
-    await p.waitForSelector('.baseCell.complete');
+    assert.equal(await p.locator('.baseCell.complete,[data-stage],[data-apply]').count(),0);
+    // Edit the last model in inventory. Its original number and database ID must move together.
+    const lastID=await p.locator('.baseCell').last().getAttribute('data-model');
+    await act('collectionMode','list');await p.locator('[data-act=editModel]').last().click();
+    await fill('mname','Goblin Boss');await p.selectOption('#mstage','Showcase-ready');await act('updateModel');await noModal();
+    await act('collectionMode','formations');
+    assert.equal(await p.innerText('.baseCell'),'20');
+    assert.equal(await p.getAttribute('.baseCell','data-model'),lastID);
+    assert.match(await p.innerText('.armyProgress'),/1 \/ 20 · 5%/);
+    await p.locator('.baseCell').first().click();assert.match(await p.innerText('.rankSelection'),/Goblin Boss · Showcase-ready/);
+    await p.click('[data-work]');assert.match(await p.innerText('[data-act=select]'),/Goblin Boss/);
+    // Simulate inventory updated on a different device, including a previous version's layout.
+    const roster=(await get()).db,unit=roster.units[0];
+    unit.formation={base:'25 mm square',wide:5,goal:'Showcase-ready'};
+    for(let i=0;i<19;i++)unit.models[i].stage=i%2?'Painted':i%4?'Primed':'Unpainted';
+    assert.ok((await put(roster.rev,roster)).ok);
+    await p.reload();await act('tab','units');await p.waitForSelector('.baseCell.complete');
+    const ids=()=>p.locator('.baseCell').evaluateAll(nodes=>nodes.map(node=>node.dataset.model));
+    const order=await ids();
+    assert.equal(new Set(order).size,20);
+    assert.deepEqual(order.slice(0,10),[lastID,...unit.models.filter(m=>m.stage==='Painted').map(m=>m.id)]);
+    assert.equal(await p.locator('.rank').nth(0).locator('.complete').count(),5);
+    assert.equal(await p.locator('.rank').nth(1).locator('.complete').count(),5);
     assert.equal(await p.locator('.baseCell.complete').count(),10);
     assert.match(await p.innerText('.armyProgress'),/10 \/ 20 · 50%/);
-    await p.locator('.formationCard').scrollIntoViewIfNeeded();await snap('formation');
+    await p.locator('.formationCard').scrollIntoViewIfNeeded();await snap('automatic');
+    await p.click('[data-rank="0"]');assert.equal(await p.locator('.baseCell[aria-pressed=true]').count(),5);
+    assert.equal(await p.locator('[data-stage],[data-apply]').count(),0);
+    await p.click('[data-clear-selection]');
     await desk.p.reload();await desk.act('tab','units');await desk.p.waitForSelector('.baseCell.complete');
     assert.equal(await desk.p.locator('.baseCell.complete').count(),10);await desk.snap('formation');
     for(const theme of ['halo','night','sacea']){
@@ -163,13 +187,22 @@ async function run(){
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       if(theme!=='sacea')await snap('formation-'+theme);
     }
-    await act('editUnit');await p.selectOption('#baseShape','32 mm round');await fill('rankWidth','7');
-    await p.selectOption('#goal','Based');
-    await act('updateUnit');await noModal();
-    assert.equal(await p.locator('.rank').count(),3);assert.equal(await p.locator('.baseCell.round.complete').count(),0);
-    const box=await p.locator('.baseCell.round').first().boundingBox();assert.ok(Math.abs(box.width-box.height)<1);
-    await act('editUnit');await p.selectOption('#goal','Painted');await act('updateUnit');await noModal();
-    assert.equal(await p.locator('.baseCell.round.complete').count(),10);
+    await act('editRanks');assert.equal(await p.locator('#goal,#baseShape,#mstage,#name').count(),0);
+    await fill('rankCount','5');assert.equal(await p.inputValue('#rankWidth'),'4');
+    await fill('rankWidth','7');assert.equal(await p.inputValue('#rankCount'),'3');await snap('ranks');
+    await act('saveRanks');await noModal();
+    assert.equal(await p.locator('.rank').count(),3);
+    assert.equal(await p.locator('.baseCell.complete').count(),10);
+    assert.deepEqual(await ids(),order);
+    await act('editRanks');await p.click('.rankDetails summary');await fill('rowWidth0','8');
+    await act('saveRanks');await p.waitForSelector('#err:not(:empty)');
+    await fill('rowWidth1','6');await act('saveRanks');await noModal();
+    const rearranged=(await get()).db.units[0];
+    assert.deepEqual(rearranged.formation,{base:'25 mm square',widths:[8,6,6]});
+    assert.deepEqual(rearranged.models,unit.models);
+    await desk.p.reload();await desk.act('tab','units');await desk.p.waitForSelector('.rank');
+    assert.equal(await desk.p.locator('.rank').first().locator('.baseCell').count(),8);
+    assert.deepEqual(await ids(),order);
     await p.locator('.baseCell').last().click();await p.click('[data-work]');
     await p.waitForSelector('[data-v=Priming].active');
     assert.ok((await put((await get()).db.rev,afterAdd)).ok);
@@ -268,9 +301,9 @@ async function run(){
     await p.waitForSelector('img.thumb');
     assert.equal(await p.locator('[data-act=log],[data-act=addPot],[data-act=editModel]').count(),0);
     assert.match(await p.innerText('body'),/size 00/);
-    await act('tab','units');assert.equal(await p.locator('[data-apply],[data-act=editUnit]').count(),0);
+    await act('tab','units');assert.equal(await p.locator('[data-apply],[data-act=editUnit],[data-act=editRanks]').count(),0);
     assert.deepEqual(errors,[]);
-    console.log('Passed: empty start, reader permissions, owner login, tags, ranked units, cross-device formation progress, mixed paint tools, inheritance, search, private photo draft, box and paint scanning, retakes, code reuse, cross-device priming, paint logging, rollback, reporting and sign-out.');
+    console.log('Passed: empty start, reader permissions, owner login, tags, inventory-driven ranks, uneven layouts, cross-device formation progress, mixed paint tools, inheritance, search, private photo draft, box and paint scanning, retakes, code reuse, cross-device priming, paint logging, rollback, reporting and sign-out.');
   }catch(e){
     console.error(errors,e);
     for(const item of [phone,desk])if(item)await item.snap('failure').catch(()=>{});

@@ -13,19 +13,43 @@ const Desk = (() => {
   const passes=['Priming','Basecoats','Washes','Highlights','Varnish','Basing'];
   const pass=s=>passes.includes(s.pass)?s.pass:'Basecoats';
   const stages=['On sprue','Assembled','Unpainted','Primed','Painting','Painted','Based','Game-ready','Showcase-ready'];
-  const thresholds=stages.slice(stages.indexOf('Painted'));
+  const stageIndex=m=>stages.indexOf(m.stage);
+  const complete=m=>stageIndex(m)>=stages.indexOf('Painted');
   const methods=['Airbrush','Paintbrush','Spray can','Sponge','Other'];
   const sizes={Square:['20','25','30','40','50','60'],Rectangle:['25×50','30×60','40×60','50×75','50×100','60×100','100×150'],
     Round:['25','28','28.5','32','40','50','60','80','100','130','160'],Oval:['35×60','42×75','52×90','70×105','92×120','105×170']};
   const bases=Object.entries(sizes).flatMap(([shape,list])=>list.map(s=>s+' mm '+shape.toLowerCase()));
-  const layout=u=>u.formation||{base:u.game==='40K'||u.game==='Age of Sigmar'?'32 mm round':'25 mm square',wide:5,goal:'Painted'};
-  const complete=(u,m)=>stages.indexOf(m.stage)>=stages.indexOf(layout(u).goal);
-  function ranks(u){
-    const width=layout(u).wide;
-    return Array.from({length:Math.ceil(u.models.length/width)},(_,i)=>u.models.slice(i*width,(i+1)*width));
+  // Width fills from the front. A specified rank count distributes the remainder
+  // to the front ranks, so every rank has at least one real model.
+  function rankWidths(count,{wide=5,rows}={}){
+    if(!Number.isInteger(count)||count<1||!Number.isInteger(wide)||wide<1||
+       (rows!==undefined&&(!Number.isInteger(rows)||rows<1||rows>count)))return [];
+    if(rows!==undefined)return Array.from({length:rows},(_,i)=>Math.floor(count/rows)+(i<count%rows?1:0));
+    return Array.from({length:Math.ceil(count/wide)},(_,i)=>Math.min(wide,count-i*wide));
   }
-  function totals(pairs){
-    const done=pairs.filter(([u,m])=>complete(u,m)).length,all=pairs.length;
+  function validWidths(widths,count){
+    return Array.isArray(widths)&&widths.length>0&&widths.length<=count&&
+      widths.every(n=>Number.isInteger(n)&&n>=1&&n<=50)&&widths.reduce((a,b)=>a+b,0)===count;
+  }
+  function layout(u){
+    const f=u.formation||{},count=u.models.length;
+    const base=f.base||(['40K','Age of Sigmar'].includes(u.game)?'32 mm round':'25 mm square');
+    // Earlier journals stored a uniform width and a per-unit completion goal.
+    const widths=validWidths(f.widths,count)?f.widths:rankWidths(count,{wide:f.wide||5});
+    return {base,widths};
+  }
+  function ranks(u){
+    // Sort a copy. Stable ties keep the inventory order and identity of each model.
+    const sorted=u.models.slice().sort((a,b)=>stageIndex(b)-stageIndex(a));
+    let offset=0;
+    return layout(u).widths.map(width=>{
+      const row=sorted.slice(offset,offset+width);
+      offset+=width;
+      return row;
+    });
+  }
+  function totals(models){
+    const done=models.filter(complete).length,all=models.length;
     return {all,done,percent:all?Math.round(done*100/all):0};
   }
   function tags(value) {
@@ -264,7 +288,7 @@ const Desk = (() => {
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
-          methods,bases,thresholds,layout,complete,ranks,totals,
+          methods,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,insert,stock,supplies,finishLog,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

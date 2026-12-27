@@ -41,7 +41,7 @@ const paths={
   settings:'M3 7h3m4 0h11M3 17h10m4 0h4M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m7 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
 };
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const editOnly=new Set(['scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
+const editOnly=new Set(['scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','free','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
 const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
 const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
@@ -405,7 +405,7 @@ function newUnit(){
 }
 function editUnit(id){
   const u=db.units.find(u=>u.id===id);
-  show('Unit details',field('Unit name',input('name',u.name))+Formation.fields(u)+'<div id="unitSuggestions"></div>'+organisation(u)+sub('Unit details apply to every model unless you give it an override.'),primary('updateUnit','Save unit',id));
+  show('Unit details',field('Unit name',input('name',u.name))+'<div id="unitSuggestions"></div>'+organisation(u)+sub('Unit details apply to every model unless you give it an override.'),primary('updateUnit','Save unit',id));
 }
 function finishForm(part=''){
   if(draft)return draftBlock();
@@ -667,7 +667,7 @@ async function restore(file){
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
-  collectionMode:Formation.switchTo,
+  collectionMode:Formation.switchTo,editRanks:Formation.edit,saveRanks:Formation.save,
   scan:v=>Scanner.open(v),chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
   dropTag:i=>Choices.drop(i),quickTag:v=>Choices.tag(v),quickTribe:Choices.quickTribe,clearKit:Choices.unlink,reuseGroup:Choices.reuse,
   display:displayForm,
@@ -696,7 +696,6 @@ const actions={
   editUnit,updateUnit:v=>change(d=>{
     const u=d.units.find(u=>u.id===v);delete u.barcode;
     Object.assign(u,{name:requireText(val('name')),...readGroup()});
-    u.formation=Formation.read(u);
   },'Unit saved'),
   editModel:v=>modelForm(modelBy(v)),
   updateModel:v=>change(d=>Object.assign(d.units.flatMap(u=>u.models).find(m=>m.id===v),{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()}),'Model saved'),

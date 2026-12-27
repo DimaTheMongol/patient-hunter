@@ -17,9 +17,11 @@ The header colour control switches between Sa’cea, Hologram and Night watch. T
 
 ## Track an army
 
-Open **Collection → Formations**. Filter by faction, army, tribe, game or tag. Each numbered base represents an existing model. The first rank is at the top. Use the unit pencil or **New unit → Formation & base size** to choose a square, rectangular, round or oval base, the models per rank and the completion milestone. A formation starts five wide. The default is 32 mm round for 40K and Age of Sigmar and 25 mm square otherwise. These are editable display defaults. Check your actual bases.
+Open **Collection → Formations**. Each numbered base represents one model in **Model list**. The most advanced inventory milestones appear in front, at the top. Models at the same milestone keep their inventory order. A model keeps its number, name, notes and painting history as it moves. Tap a base or a rank to inspect it or open the selection on the **Workbench**.
 
-Tap individual bases or rank labels, then open **Workbench** for those models or choose a milestone and apply it to the selection. Set the first two ranks of a 20-model unit five wide to **Painted** to see 10 / 20 and 50%. The default threshold is **Painted** or later. You can raise it to **Based**, **Game-ready** or **Showcase-ready**. Each matching model contributes once to the totals, even when units have different goals. Dimmed bases stay in their original positions and are excluded from the filtered totals and rank selection.
+The formation and army totals count **Painted**, **Based**, **Game-ready** and **Showcase-ready** as complete. Each model contributes once. Logging prep and painting work advances early milestones. Later milestones come from the individual model in **Model list**. The formation has no separate completion setting. Filters by faction, army, tribe, game or tag dim excluded models and leave them out of counts and rank selections.
+
+Choose the formation pencil or **New unit → Formation**. Enter **Ranks** to distribute the models evenly, or **Models per rank** to fill the front ranks first. Choose **Adjust individual widths** for an uneven formation. Widths must add up to the number of models in the unit. Changing ranks only changes the layout. The starting width is five or fewer for small units. Previous base shapes are retained, with round bases for new 40K and Age of Sigmar units and square bases otherwise.
 
 ## Choose colours and tools
 

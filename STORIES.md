@@ -24,10 +24,10 @@
 - I can combine filters with searches across names, stages, notes and tags.
 - I can give models names, stories and nine milestones from on sprue to showcase-ready.
 - I can work on one model, a subset or a whole unit.
-- I can view each unit from above, choose base shape and size and set the models per rank.
-- I can choose the milestone that lights up a completed base for each unit.
-- I can select individual bases or whole ranks to log work or update milestones together.
-- I can see how many models meet their targets by faction and army, including a filtered total.
+- I can set the number of ranks or their width and optionally vary individual ranks to fit my inventory.
+- I can see the most advanced models at the front and recognise them by their original numbers.
+- I can select individual bases or whole ranks to inspect their progress and log work.
+- I can see how many models are painted or further along by unit, faction and army as inventory milestones change.
 
 ### Painting
 
