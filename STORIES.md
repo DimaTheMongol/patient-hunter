@@ -32,6 +32,8 @@
 - I can resize a unit, review the exact models leaving it and move them with their painting history or delete erroneous entries.
 - I can mark a model or a whole unit as a character and spot it in the formation or find it with `#character`.
 - I can assign a special role to an individual model, identify it in the formation and search by role independently of character status.
+- I can see schemes in the model list, change one model’s assignments and correct individual past scheme labels without losing the paint record.
+- I can distinguish inherited tags from tags on the model and suggested tags.
 - I can develop a recipe on either of two matching units and reuse it on the other while tracking each model independently.
 - I can see the most advanced models at the front and recognise them by their original numbers.
 - I can compare unit segments by size and painting stage, inspect a 5 mm formation grid and change milestones for selected models.

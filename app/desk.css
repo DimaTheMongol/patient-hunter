@@ -581,6 +581,7 @@ footer,footer div{flex-wrap:wrap}
 .unitMeta span,.unitSwitch h1{overflow-wrap:anywhere}
 .labels{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;font-size:12px;font-weight:500;color:var(--cyan);line-height:1.35}
 .labels span{padding:3px 7px;border:1px solid var(--focus);border-radius:4px;background:var(--glass);overflow-wrap:anywhere}
+.unitCard .groupPath,.groupPath{font:400 13px/1.45 var(--ui);letter-spacing:normal;text-transform:none;color:var(--sub);overflow-wrap:anywhere}
 #syncState{font-variant-numeric:tabular-nums}
 .pass{padding-inline:10px;gap:6px}
 @media(max-width:1130px){
@@ -634,6 +635,20 @@ footer,footer div{flex-wrap:wrap}
 .paper:has(>.cardHead .characterBadge){border-color:var(--gold)}
 .roleField{background:var(--strong);border:1px solid var(--edge);padding:10px 12px;margin:14px 0}
 .roleField:has(:checked){border-color:var(--gold)}
+.modelSchemes{border:1px solid var(--edge);border-radius:8px;padding:13px;background:var(--glass);overflow-wrap:anywhere}
+.inside .modelSchemes h3{font-size:17px;margin:0 0 4px}
+.schemeSummary{color:var(--cyan);overflow-wrap:anywhere}
+.modelScheme{padding:10px 0;border-bottom:1px solid var(--line)}
+.inside .modelScheme .field,.inside .modelScheme details{margin:0}
+.modelScheme .field{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:9px}
+.modelScheme .field>span{margin:0}
+.modelScheme select{min-width:0}
+.modelScheme small,.modelSchemes>small{display:block;margin-top:7px;line-height:1.45}
+.modelScheme summary{padding:7px 0 2px;line-height:1.45}
+.modelScheme .different summary{color:var(--warm)}
+.schemeLog{padding:9px 0;color:var(--ink)}
+.schemeLog+.schemeLog{border-top:1px solid var(--line)}
+.schemeLog label:not([hidden]){display:flex;align-items:center;gap:9px;min-height:42px;cursor:pointer;color:var(--cyan)}
 .rank .baseCell.characterBase{border:2px solid var(--gold)}
 .rank .baseCell.characterBase:before{content:'★';position:absolute;top:-5px;left:-4px;padding:0 2px;background:var(--panel);color:var(--gold);font-size:12px;line-height:14px;border-radius:50%}
 .specialBadge{display:inline-flex;align-items:center;gap:5px;color:var(--good);font:600 13px/1.4 var(--ui);letter-spacing:.2px;overflow-wrap:anywhere}
@@ -663,6 +678,11 @@ footer,footer div{flex-wrap:wrap}
 .chip.selected{background:var(--glow);color:var(--ink);border-color:var(--cyan)}
 .chip svg{width:14px;flex-shrink:0}
 .tagsTitle{margin:10px 0 3px}
+.tagGroup+.tagGroup{margin-top:12px}
+.tagGroup small,.pickField>span small{font:400 12px/1.4 var(--ui);color:var(--sub)}
+.tagGroup small{display:block;margin-bottom:5px}
+.pickField>span small{margin-left:7px}
+.chip.inherited{display:inline-flex;align-items:center;color:var(--sub);border-radius:6px;font-weight:600;line-height:1.25}
 .recentGroups{align-items:center;margin:0 0 13px;color:var(--sub)}
 .recentGroups small{font-size:12px}
 .savedGroups{margin-top:12px;align-items:center}

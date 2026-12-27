@@ -58,7 +58,7 @@ const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 2
 const editOnly=new Set(['manageParts','editComponent','deleteComponent','renameComponent','removeComponent','scheme','saveScheme','markScheme','reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
 for(const action of ['fixScheme','moveLog','clearLog','confirmLogChange','followStep','editScope','saveScope','renameStep','saveStepTitle'])editOnly.add(action);
 const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
-const opts=(list,value)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
+const opts=(list,value,label=esc)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${label(x)}</option>`).join('');
 const conditionOptions=(value,keys=C.modes)=>keys.map(k=>'<option value="'+k+'" '+(value===k?'selected':'')+'>'+esc(C.potLabels[k])+'</option>').join('');
 const potLabel=(p,i)=>'Pot '+(i+1)+(p.label?' · '+p.label:'');
 const potWarning=stock=>stock.warnings.length?'<small class="potWarning">'+esc(stock.warnings.join(' · '))+'</small>':'';
@@ -115,6 +115,12 @@ const roleIcons=new Map([['Unit commander','commander'],['Champion','champion'],
 const roleIcon=role=>icon(roleIcons.get(role)||'specialist',15);
 const specialBadge=role=>'<span class="specialBadge">'+roleIcon(role)+esc(role)+'</span>';
 const modelBadges=m=>(m.character?characterBadge():'')+(m.specialRole?specialBadge(m.specialRole):'');
+function schemeSummary(m){
+  const pairs=Object.entries(m.choices).filter(([,name])=>name);
+  if(!pairs.length)return '';
+  const text=pairs.slice(0,2).map(([part,name])=>part+' · '+name).join(' / ');
+  return '<small class="schemeSummary">'+esc(text)+(pairs.length>2?' +'+(pairs.length-2):'')+'</small>';
+}
 function unitBadge(u){
   const n=u.models.filter(m=>m.character).length;
   const special=u.models.filter(m=>m.specialRole);
@@ -534,11 +540,13 @@ function groupOptions(k){
 }
 const organisation=Choices.form,readGroup=Choices.read;
 function chips(g){
-  const list=[g.game,g.faction,g.army,g.tribe,...(g.tags||[]).map(t=>'#'+t)].filter(Boolean);
-  return list.length?'<span class="labels">'+list.map(v=>'<span>'+esc(v)+'</span>').join('')+'</span>':'';
+  const group=[g.game,g.faction,g.army,g.tribe].filter(Boolean);
+  const tags=(g.tags||[]).map(t=>'<span>'+Choices.tagLabel(t)+'</span>').join('');
+  return (group.length?'<small class="groupPath">'+esc(group.join(' · '))+'</small>':'')+
+    (tags?'<span class="labels">'+tags+'</span>':'');
 }
 function unitsPage(){
-  const filters=groupFields.map(k=>`<select data-facet="${k}" aria-label="Filter by ${k}"><option value="">All ${k==='army'?'armies':k+'s'}</option>${opts(groupOptions(k),facets[k])}</select>`).join('');
+  const filters=groupFields.map(k=>`<select data-facet="${k}" aria-label="Filter by ${k}"><option value="">All ${k==='army'?'armies':k+'s'}</option>${opts(groupOptions(k),facets[k],k==='tag'?Choices.tagLabel:esc)}</select>`).join('');
   return `<div class="pageTitle"><h1>Collection</h1>${btn('newUnit','New unit','plus','primary')}</div>
     ${db.units.length?`<div class="collectionFilters"><input type="search" id="collectionQuery" placeholder="Find models, units or tags…" aria-label="Search collection" value="${esc(collectionQuery)}">${filters}${btn('resetFilters','Clear')}</div>`:''}
     ${db.units.length?Formation.tabs():''}<div id="collectionResults">${collectionResults()}</div>`
@@ -553,7 +561,7 @@ function collectionResults(){
     return `<article class="paper tile">${art(u)}
       <div class="cardHead"><button class="unitCard" data-act="pick" data-v="${u.id}"><span class="grow"><small>${rows.length===u.models.length?rows.length:rows.length+' of '+u.models.length} ${u.models.length===1?'model':'models'}</small>${unitTitle(u)}${chips(u)}</span></button>
       ${btn('editUnit','Edit unit','edit','plain',u.id)}</div>
-      ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(modelLabel(m,u))}</strong>${modelBadges(m)}<small>${esc(C.milestone(m))} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
+      ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(modelLabel(m,u))}</strong>${modelBadges(m)}${schemeSummary(m)}<small>${esc(C.milestone(m))} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
       ${btn('editModel','','edit','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`
   }).join('');
   return count?sub(count+(count===1?' model':' models'))+'<div class="unitgrid">'+cards+'</div>':sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
@@ -623,17 +631,61 @@ function openUnit(id,one){
 function selection(){
   if(draft)return draftBlock();
   show('Choose models',`<div class="sectionhead"><b>${esc(unit().name)}</b>${btn('all','Select all')}</div>
-  ${unit().models.map(m=>`<label class="checkrow"><input type="checkbox" class="choose" value="${m.id}" ${db.selection.includes(m.id)?'checked':''}><span class="grow"><strong>${esc(modelLabel(m))}</strong>${modelBadges(m)}<small>${esc(C.next(m)?.title||'No planned steps')}${chips(m)}</small></span></label>`).join('')}`,primary('setSelection','Apply selection'));
+  ${unit().models.map(m=>`<label class="checkrow"><input type="checkbox" class="choose" value="${m.id}" ${db.selection.includes(m.id)?'checked':''}><span class="grow"><strong>${esc(modelLabel(m))}</strong>${modelBadges(m)}${schemeSummary(m)}<small>${esc(C.next(m)?.title||'No planned steps')}${chips(m)}</small></span></label>`).join('')}`,primary('setSelection','Apply selection'));
+}
+function modelSchemeFields(u,m){
+  const rows=C.modelSchemes(u,m);
+  if(!rows.length)return '';
+  return '<section class="modelSchemes"><h3>Component schemes</h3>'+rows.map(({part,names,choice,logs})=>{
+    const history=C.unique(logs.map(s=>s.finish||'Unassigned')).join(', ');
+    const control=names.length?field(esc(part),'<select data-model-part="'+esc(part)+'" data-original="'+esc(choice)+'">'+
+      '<option value="">Unassigned</option>'+opts(names,choice)+'</select>'):'<strong>'+esc(part)+'</strong>';
+    const steps=logs.map(s=>{
+      const paints=s.done.applied??s.done.paints;
+      return '<div class="schemeLog" data-finish="'+esc(s.finish)+'"><strong>'+esc(s.pass+' · '+s.title)+'</strong>'+
+        '<small>'+esc([s.finish||'Unassigned',...paints].join(' · '))+'</small>'+
+        '<label hidden><input type="checkbox" value="'+esc(s.id)+'"><span></span></label></div>';
+    }).join('');
+    return '<div class="modelScheme">'+control+(steps?'<details><summary>Logged · '+esc(history)+' · '+logs.length+
+      (logs.length===1?' step':' steps')+'</summary>'+steps+'</details>':'<small>No steps logged</small>')+'</div>';
+  }).join('')+'<small>Pending steps follow your selection. Check a logged step to change its label too.</small></section>';
+}
+function showSchemeCorrections(select,changed){
+  const box=select.closest('.modelScheme'),details=box.querySelector('details');
+  if(!details)return;
+  let different=false;
+  for(const row of box.querySelectorAll('.schemeLog')){
+    const label=row.querySelector('label');
+    label.hidden=!select.value||row.dataset.finish===select.value;
+    row.querySelector('input').checked=false;
+    row.querySelector('span').textContent='Relabel this step as '+select.value;
+    if(!label.hidden)different=true;
+  }
+  details.classList.toggle('different',different);
+  if(changed)details.open=different;
+}
+function saveModelSchemes(u,m){
+  for(const select of sheet.querySelectorAll('[data-model-part]')){
+    const checked=select.closest('.modelScheme').querySelectorAll('.schemeLog input:checked');
+    if(!checked.length&&select.value===select.dataset.original)continue;
+    if(draft?.unit===u.id)throw Error('Finish or discard the draft for this unit before changing schemes.');
+    C.updateModelScheme(u,m,select.dataset.modelPart,select.value,Array.from(checked,el=>el.value));
+  }
 }
 function modelForm(m){
   const parent=db.units.find(u=>u.models.includes(m));
   const role=field('Special role','<select id="specialRole"><option value="">Regular model</option>'+
     opts(C.specialRoles(db),m.specialRole)+'<option data-custom value="">+ Add a role…</option></select>')+
     '<div id="roleCustom" hidden>'+field('New role',input('roleName','','e.g. Vox operator',36))+'</div>';
-  show('Model details',field('Name',input('mname',m.name))+field('Current milestone',`<select id="mstage">${opts(C.stages,m.stage)}</select>`)+
+  show('Model details',field('Name',input('mname',m.name))+modelSchemeFields(parent,m)+
+    field('Current milestone',`<select id="mstage">${opts(C.stages,m.stage)}</select>`)+
     role+characterField(m)+field('Story and notes (public)',`<textarea id="mnotes" rows="3">${esc(m.notes)}</textarea>`)+
-    sub('Leave a field blank to follow the unit. Model tags are added to unit tags.')+chips(parent)+organisation(m,parent),
+    '<h3>Organisation</h3>'+organisation(m,parent),
     primary('updateModel','Save model',m.id));
+  for(const select of sheet.querySelectorAll('[data-model-part]')){
+    showSchemeCorrections(select,false);
+    select.onchange=()=>showSchemeCorrections(select,true);
+  }
   $('#specialRole').onchange=e=>{
     const custom=e.target.selectedOptions[0].hasAttribute('data-custom');
     $('#roleCustom').hidden=!custom;
@@ -1404,7 +1456,8 @@ const actions={
   },
   editModel:v=>modelForm(modelBy(v)),
   updateModel:v=>change(d=>{
-    const m=d.units.flatMap(u=>u.models).find(m=>m.id===v);
+    const parent=d.units.find(u=>u.models.some(m=>m.id===v)),m=parent.models.find(m=>m.id===v);
+    saveModelSchemes(parent,m);
     Object.assign(m,{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()});
     C.setSpecialRole(d,m,$('#roleCustom').hidden?val('specialRole'):requireText(val('roleName')));
     saveCharacter(m);

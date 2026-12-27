@@ -5,6 +5,8 @@ const Choices=(()=>{
   modal.id='chooser';document.body.append(modal);
   let fields,parent,items,options,kind,recent;
   const labels={game:'Game',army:'Army',faction:'Faction',tribe:'Tribe',tags:'Tags'};
+  const tagLabel=t=>'#'+esc(t.trim().replace(/^#+/,''));
+  const inheritedTag=t=>parent.tags?.some(n=>R.key(n)===R.key(t));
   const value=k=>fields[k]||parent[k]||'';
   const label=k=>k==='tribe'?R.tribes.get(value('army'))?.[0]||'Tribe':labels[k];
   const scope=()=>({game:value('game'),army:value('army'),faction:value('faction')});
@@ -25,14 +27,16 @@ const Choices=(()=>{
     return '<div id="organisation">'+contents()+'</div>';
   }
   function contents(){
-    const tags=fields.tags.map((t,i)=>btn('dropTag',esc(t)+icon('close',14),'','chip selected',i,'Remove '+t)).join('');
+    const inherited=(parent.tags||[]).map(t=>'<span class="chip inherited">'+tagLabel(t)+'</span>').join('');
+    const tags=fields.tags.map((t,i)=>btn('dropTag',tagLabel(t)+icon('close',14),'','chip selected',i,'Remove '+t)).join('');
     const available=R.unique(saved('tags').map(t=>t.name).concat(records().filter(matchesArmy).flatMap(a=>a.tags||[]),R.tags)).filter(t=>
       ![...fields.tags,...(parent.tags||[])].some(n=>R.key(n)===R.key(t))).slice(0,5);
-    const chiplist=available.map(t=>btn('quickTag',esc(t),'plus','chip',t)).join('');
+    const chiplist=available.map(t=>btn('quickTag',tagLabel(t),'plus','chip',t)).join('');
     const props=['army','game','faction','tribe'].map(k=>{
       const title=label(k);
-      const text=fields[k]||(parent[k]?'Use '+parent[k]:k==='army'?'Choose army':'Optional');
-      return '<div class="pickField"><span>'+esc(title)+'</span>'+
+      const text=fields[k]||parent[k]||(k==='army'?'Choose army':'Optional');
+      const source=!fields[k]&&parent[k]?'<small>From unit</small>':'';
+      return '<div class="pickField"><span>'+esc(title)+source+'</span>'+
         btn('chooseGroup','<span>'+esc(text)+'</span>'+icon('down',16),'','pickValue'+(fields[k]?' chosen':''),k,title+' · '+text)+'</div>';
     }).join('');
     const reuse=fields.army?[]:recent.filter(a=>matchesGame(a)&&(!fields.faction||a.faction===fields.faction));
@@ -46,7 +50,9 @@ const Choices=(()=>{
       '<div class="orgFields">'+props+'</div>'+
       (quick?'<div class="chips savedGroups"><small>Saved '+esc(label('tribe').toLowerCase())+'s</small>'+quick+'</div>':'')+
       '<div class="sectionhead tagsTitle"><b>Tags</b>'+btn('chooseGroup','All tags','plus','plain','tags')+'</div>'+
-      '<div class="chips">'+tags+chiplist+'</div>';
+      (inherited?'<div class="tagGroup inheritedTags"><small>From unit</small><div class="chips">'+inherited+'</div></div>':'')+
+      (tags?'<div class="tagGroup ownTags"><small>'+(parent.id?'This model':'This unit')+'</small><div class="chips">'+tags+'</div></div>':'')+
+      (chiplist?'<div class="tagGroup"><small>Suggested</small><div class="chips">'+chiplist+'</div></div>':'');
   }
   function draw(){
     $('#organisation').innerHTML=contents();
@@ -136,7 +142,8 @@ const Choices=(()=>{
     if(adding)items=items.filter(o=>q&&(o===exact||R.near(o.name,q)||R.match(o.name,q))).slice(0,4);
     let html=items.map(({name,note},i)=>{
       const selected=k==='tags'?fields.tags.some(t=>R.key(t)===R.key(name)):fields[k]===name;
-      return '<button type="button" class="pickOption" data-index="'+i+'" aria-pressed="'+selected+'"><span class="grow"><strong>'+esc(name)+'</strong>'+
+      if(k==='tags'&&inheritedTag(name)&&!selected)return '<button type="button" class="pickOption" disabled><span class="grow"><strong>'+tagLabel(name)+'</strong><small>From unit</small></span>'+icon('check')+'</button>';
+      return '<button type="button" class="pickOption" data-index="'+i+'" aria-pressed="'+selected+'"><span class="grow"><strong>'+(k==='tags'?tagLabel(name):esc(name))+'</strong>'+
         (note?'<small>'+esc(note)+'</small>':'')+'</span>'+(selected?icon('check'):icon(k==='tags'?'plus':'next'))+'</button>';
     }).join('');
     $('#pickList').innerHTML=html||(adding||canAdd?'':sub(k==='tags'?'Enter one tag at a time.':'Enter a name to add your own.'));
@@ -172,6 +179,7 @@ const Choices=(()=>{
   }
   async function select(o){
     if(!o||saving||progress||!editor)return;
+    if(kind==='tags'&&inheritedTag(o.name)&&!fields.tags.some(t=>R.key(t)===R.key(o.name)))return;
     const wasAdding=adding;
     if(o.custom){
       const save=$('#saveChoice'),input=$('#pickSearch');
@@ -223,5 +231,5 @@ const Choices=(()=>{
       $('#name').focus();
     }
   }
-  return {form,read,choose,tag,drop,suggest,kit,reuse,quickTribe:name=>apply('tribe',name),unlink:()=>{fields.barcode='';draw()},select:i=>useUnit(suggested[i])};
+  return {form,read,choose,tag,tagLabel,drop,suggest,kit,reuse,quickTribe:name=>apply('tribe',name),unlink:()=>{fields.barcode='';draw()},select:i=>useUnit(suggested[i])};
 })();

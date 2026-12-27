@@ -58,6 +58,10 @@ Change **Models** to resize a unit from 1 to 50 models. Increasing the count add
 
 Select one base in **Collection → Formations**, choose **Edit model** and tick **Character**. For an entire unit use **Edit unit → Character unit**. Gold stars and borders identify characters. Search for `#character` to find them.
 
+**Collection → Model list** shows the first two assigned component schemes beside each model. Use the pencil or **Edit model** to review all components with saved schemes. Expand **Logged** to see the steps and paints recorded for that model. Choosing a different scheme updates pending steps when you save. To correct a previous label, check **Relabel this step** on each affected entry. Other models, paint records and photos stay unchanged.
+
+In **Organisation**, **From unit** identifies inherited game, army, faction and tribe values. The **Tags** section separates inherited tags, model tags and suggestions. Edit the unit to change a shared tag. Use the plus or remove buttons to change the model’s own tags.
+
 Use **Edit model → Special role** for a unit commander, champion, musician, banner bearer or specialist. Choose **Add a role** to enter a custom name. Roles in use are available across the collection. The formation shows a mint badge and a key below the bases. A character can have a special role and keep its gold star. Search for `#special` or a role such as `#musician`. Choose **Regular model** to clear just the role.
 
 **Shared recipe** appears when product, game, faction, army, tribe and tags match. Capitalisation, tag order, lore names, counts and base sizes do not affect the match. Matching units share their scheme library and new whole-unit steps in both directions. Assign the relevant schemes locally and open a pending step to reuse the recipe. Save only after painting. Changing the match fields stops future sharing with the previous group. Existing steps stay in the journal. Deleting a whole step applies to the selected models in the current unit.

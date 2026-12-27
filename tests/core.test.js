@@ -285,6 +285,34 @@ t('Bad sizes, missing decisions and stale selections never remove inventory',()=
     assert.throws(()=>D.resizeUnit(db,u,...args));assert.deepEqual(db,before);
   }
 });
+t('A single model can change its pending scheme and explicitly relabel an individual log',()=>{
+  const db=dbWithRiders(2),u=D.active(db),[a,b]=u.models;
+  D.changeFinish(a,'Fur','White');D.changeFinish(b,'Fur','Grey');
+  D.changeFinish(a,'Shirt','Green');
+  const [bottom,top]=['Bottom coat','Top coat'].map(title=>({part:'Fur',pass:'Basecoats',title,detail:'',paints:[]}));
+  D.insert([a,b],[bottom,top],'Basecoats');
+  for(const s of a.steps.filter(s=>s.part==='Fur').slice(0,2))
+    D.finishLog(db,{ids:[a.id],keys:[s.id],note:s.title,next:'',uses:[{name:'White Scar'}]});
+  const other=structuredClone(b),previous=structuredClone(a.steps.map(s=>s.done));
+  const peer=D.unit('Separate unit',1);db.units.push(peer);D.focus(db,peer);
+  const row=D.modelSchemes(u,a).find(r=>r.part==='Fur');
+  assert.equal(row.choice,'White');assert.equal(row.logs.length,2);
+  assert.deepEqual(row.names,['White','Grey']);
+  D.updateModelScheme(u,a,'Fur','Grey');
+  assert.deepEqual(row.logs.map(s=>s.finish),['White','White']);
+  assert.ok(a.steps.some(s=>s.part==='Fur'&&!s.done&&s.finish==='Grey'));
+  D.updateModelScheme(u,a,'Fur','Grey',[row.logs[1].id]);
+  assert.deepEqual(row.logs.map(s=>s.finish),['White','Grey']);
+  assert.equal(a.choices.Shirt,'Green');assert.deepEqual(b,other);
+  assert.deepEqual(a.steps.map(s=>s.done),previous);
+  assert.throws(()=>D.updateModelScheme(u,a,'Fur','Green'));
+  assert.throws(()=>D.updateModelScheme(u,a,'Fur','White',[D.id()]));
+  D.updateModelScheme(u,a,'Fur','');
+  assert.ok(!Object.hasOwn(a.choices,'Fur'));
+  assert.equal(D.active(db),peer);
+  assert.deepEqual(D.modelSchemes(u,a).find(r=>r.part==='Fur').names,['White','Grey']);
+  L.validate(db);
+});
 t('A shared fur recipe can be revised for Brown without altering the 14 Dark Grey riders',()=>{
   const db=dbWithRiders(15),models=D.active(db).models;
   models.forEach((m,i)=>D.changeFinish(m,'Fur',i?'Dark Grey':'Brown'));

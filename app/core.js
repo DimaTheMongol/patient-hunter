@@ -448,6 +448,26 @@ const Desk = (() => {
     u.schemes=[...list,{part,name}];
   }
   const assigned=(m,s)=>Object.hasOwn(m.choices,s.part)&&schemeKey(m.choices[s.part])===schemeKey(s.name);
+  function modelSchemes(u,m){
+    const list=schemes(u),logged=m.steps.filter(s=>s.done&&!s.done.skipped);
+    const parts=unique([...list.map(s=>s.part),...logged.filter(s=>s.finish).map(s=>s.part)]);
+    return parts.map(part=>{
+      const options=list.filter(s=>s.part===part);
+      return {part,names:options.map(s=>s.name),choice:options.find(s=>assigned(m,s))?.name||'',
+        logs:logged.filter(s=>s.part===part)};
+    }).sort((a,b)=>Number(!!b.choice)-Number(!!a.choice));
+  }
+  function updateModelScheme(u,m,part,name,correct=[]){
+    const list=schemes(u),options=list.filter(s=>s.part===part);
+    if(!u.models.includes(m)||!options.length||name&&!options.some(s=>s.name===name))
+      throw Error('Reopen the model and choose a saved scheme.');
+    const logs=m.steps.filter(s=>s.part===part&&s.done&&!s.done.skipped&&correct.includes(s.id));
+    if(logs.length!==correct.length||!name&&logs.length)throw Error('Check the steps to relabel.');
+    // Retain old choices in the library even when the last model switches away.
+    u.schemes=list;
+    changeFinish(m,part,name);
+    for(const s of logs)s.finish=name;
+  }
   function updateScheme(u,index,name){
     const list=schemes(u),s=list[index];
     if(!s)throw Error('Reopen the list of schemes.');
@@ -873,7 +893,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
           recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
