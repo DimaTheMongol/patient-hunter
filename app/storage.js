@@ -15,6 +15,9 @@ const Library=(()=>{
   function validate(db,core=Desk,archive=false){
     const group=g=>['game','faction','army','tribe'].every(k=>g[k]==null||string(g[k]))&&strings(g.tags||[]);
     check(db&&Array.isArray(db.units)&&Array.isArray(db.pots)&&strings(db.selection));
+    if(db.savedChoices!==undefined)check(Array.isArray(db.savedChoices)&&db.savedChoices.every(v=>
+      v&&['game','faction','army','tribe','tags'].includes(v.kind)&&string(v.name)&&v.name.trim()&&v.name.length<=80&&
+      [v.game,v.army,v.faction].every(s=>string(s)&&s.length<=80)));
     if(db.paintCodes!==undefined)check(db.paintCodes&&typeof db.paintCodes==='object'&&!Array.isArray(db.paintCodes)&&
       Object.entries(db.paintCodes).every(([k,v])=>k&&core.barcode(k)===k&&string(v)&&v.trim()&&v.length<=150));
     check(db.photos&&!Array.isArray(db.photos)&&typeof db.photos==='object'&&Object.entries(db.photos).every(([key,value])=>

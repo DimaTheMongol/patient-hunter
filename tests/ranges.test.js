@@ -41,3 +41,35 @@ t('Confirmed links survive journal restore and remain independent of reference d
   assert.equal(saved.pots.length,0);
   db.paintCodes.bad='Nope';assert.throws(()=>L.validate(db,D));
 });
+t('Custom clans survive outside unit records and only appear for matching armies and games',()=>{
+  const db=D.fresh(),ork={game:'40K',faction:'Xenos',army:'Orks'};
+  const first=R.rememberChoice(db,'tribe',' Shiny   Claws ',ork);
+  assert.equal(first.name,'Shiny Claws');
+  assert.equal(R.rememberChoice(db,'tribe','shiny-claws',ork),first);
+  assert.equal(db.savedChoices.length,1);
+  const u=D.unit('Test',1,{...ork,tribe:first.name});
+  db.units.push(u);D.focus(db,u);u.tribe='Goffs';
+  const saved=L.validate(JSON.parse(JSON.stringify(db)),D);
+  assert.deepEqual(R.savedFor(saved,'tribe',ork),[first]);
+  assert.deepEqual(R.savedFor(saved,'tribe',{game:'40K',army:'T’au Empire'}),[]);
+  assert.deepEqual(R.savedFor(saved,'tribe',{game:'The Old World',army:'Orks'}),[]);
+  assert.deepEqual(R.savedFor(saved,'tribe',{}),[]);
+});
+t('Reusable custom choices are scoped, validated and backwards compatible',()=>{
+  const db=D.fresh();
+  assert.deepEqual(R.savedFor(db,'tags'),[]);
+  for(const [kind,name] of [['game','Game A'],['army','Army A'],['faction','Faction A'],['tags','Favourites']]){
+    const context={game:'Game A',faction:'Faction A'};
+    R.rememberChoice(db,kind,name,context);
+    assert.equal(R.savedFor(db,kind,context)[0].name,name);
+  }
+  assert.equal(R.savedFor(db,'army',{game:'Other'}).length,0);
+  assert.equal(R.savedFor(db,'tags',{game:'Other'}).length,1);
+  assert.throws(()=>R.rememberChoice(db,'tribe','   '));
+  assert.throws(()=>R.rememberChoice(db,'tags','a,b'));
+  assert.throws(()=>R.rememberChoice(db,'game','x'.repeat(81)));
+  L.validate(db,D);
+  for(const bad of [{},[{}],[null],[{...db.savedChoices[0],kind:'stray'}]]){
+    assert.throws(()=>L.validate({...db,savedChoices:bad},D));
+  }
+});

@@ -7,6 +7,9 @@ const Choices=(()=>{
   const labels={game:'Game',army:'Army',faction:'Faction',tribe:'Tribe',tags:'Tags'};
   const value=k=>fields[k]||parent[k]||'';
   const label=k=>k==='tribe'?R.tribes.get(value('army'))?.[0]||'Tribe':labels[k];
+  const scope=()=>({game:value('game'),army:value('army'),faction:value('faction')});
+  const saved=k=>R.savedFor(db,k,scope());
+  const noun=()=>kind==='tags'?'tag':label(kind).toLowerCase();
   const records=()=>db.units.slice().reverse().flatMap(u=>[u,...u.models.map(m=>C.groupsOf(u,m))]);
   const matchesGame=a=>!value('game')||a.game===value('game');
   const matchesArmy=a=>!value('army')||a.army===value('army');
@@ -23,7 +26,7 @@ const Choices=(()=>{
   }
   function contents(){
     const tags=fields.tags.map((t,i)=>btn('dropTag',esc(t)+icon('close',14),'','chip selected',i,'Remove '+t)).join('');
-    const available=R.unique(records().filter(matchesArmy).flatMap(a=>a.tags||[]).concat(R.tags)).filter(t=>
+    const available=R.unique(saved('tags').map(t=>t.name).concat(records().filter(matchesArmy).flatMap(a=>a.tags||[]),R.tags)).filter(t=>
       ![...fields.tags,...(parent.tags||[])].some(n=>R.key(n)===R.key(t))).slice(0,5);
     const chiplist=available.map(t=>btn('quickTag',esc(t),'plus','chip',t)).join('');
     const props=['army','game','faction','tribe'].map(k=>{
@@ -32,11 +35,17 @@ const Choices=(()=>{
       return '<div class="pickField"><span>'+esc(title)+'</span>'+
         btn('chooseGroup','<span>'+esc(text)+'</span>'+icon('down',16),'','pickValue'+(fields[k]?' chosen':''),k,title+' · '+text)+'</div>';
     }).join('');
-    const reuse=recent.filter(a=>matchesArmy(a)&&matchesGame(a)&&(!fields.faction||a.faction===fields.faction)&&(!fields.army||!fields.tribe&&a.tribe));
+    const reuse=fields.army?[]:recent.filter(a=>matchesGame(a)&&(!fields.faction||a.faction===fields.faction));
     const shortcuts=reuse.map(a=>btn('reuseGroup',esc([a.army,a.tribe].filter(Boolean).join(' · ')),'','chip',recent.indexOf(a))).join('');
+    const names=R.unique(saved('tribe').map(a=>a.name).concat(records().filter(a=>
+      matchesGame(a)&&R.key(a.army)===R.key(value('army'))).map(a=>a.tribe)));
+    const quick=names.filter(t=>R.key(t)!==R.key(value('tribe'))).slice(0,4)
+      .map(t=>btn('quickTribe',esc(t),'','chip',t)).join('');
     return (fields.barcode?'<div class="scanMark">'+icon('barcode')+esc(fields.barcode)+btn('clearKit','Unlink')+'</div>':'')+
       (shortcuts?'<div class="chips recentGroups"><small>Recent</small>'+shortcuts+'</div>':'')+
-      '<div class="orgFields">'+props+'</div><div class="sectionhead tagsTitle"><b>Tags</b>'+btn('chooseGroup','All tags','plus','plain','tags')+'</div>'+
+      '<div class="orgFields">'+props+'</div>'+
+      (quick?'<div class="chips savedGroups"><small>Saved '+esc(label('tribe').toLowerCase())+'s</small>'+quick+'</div>':'')+
+      '<div class="sectionhead tagsTitle"><b>Tags</b>'+btn('chooseGroup','All tags','plus','plain','tags')+'</div>'+
       '<div class="chips">'+tags+chiplist+'</div>';
   }
   function draw(){
@@ -87,8 +96,11 @@ const Choices=(()=>{
     if(k==='tags'){
       for(const t of fields.tags)push(t,null,'Selected');
     }
+    for(const a of saved(k)){
+      push(a.name,a,['Saved',k==='tribe'&&a.army,k==='army'&&a.faction,a.game].filter(Boolean).join(' · '));
+    }
     for(const a of old){
-      if(k==='tribe'&&!matchesArmy(a))continue;
+      if(k==='tribe'&&(!matchesGame(a)||R.key(a.army)!==R.key(value('army'))))continue;
       if(['army','faction'].includes(k)&&!matchesGame(a))continue;
       for(const t of k==='tags'?a.tags||[]:[a[k]])push(t,a,['Saved',k==='army'&&a.faction,['army','faction'].includes(k)&&a.game].filter(Boolean).join(' · '));
     }
@@ -102,6 +114,7 @@ const Choices=(()=>{
     }
     return all;
   }
+  let adding=false,saving=false;
   function filter(){
     const q=$('#pickSearch').value.trim().replace(/^#+/,'').replace(/\s+/g,' '),k=kind;
     const official=k==='army'&&R.armyInfo(q,value('game'))?.army;
@@ -110,35 +123,81 @@ const Choices=(()=>{
     items=options.filter(o=>R.match(o.name,q)||R.key(o.note).includes(R.key(q))).concat(close);
     items=[...new Set(items)];
     if(exact)items=[exact,...items.filter(o=>o!==exact)];
+    const canAdd=q&&!exact&&R.key(q)&&!(k==='tags'&&/[,;]/.test(q));
+    $('#pickFeedback').textContent='';
+    const addButton=$('#addChoice');
+    addButton.hidden=!!q||adding;
+    const action=$('#saveChoice');
+    action.hidden=!adding&&!canAdd;
+    action.disabled=!canAdd&&!exact;
+    action.textContent=exact?'Use '+exact.name:adding?'Save '+noun():'Add “'+q+'”';
+    action.classList.toggle('custom',!!canAdd);
+    $('#pickHint').hidden=!adding&&!canAdd;
+    if(adding)items=items.filter(o=>q&&(o===exact||R.near(o.name,q)||R.match(o.name,q))).slice(0,4);
     let html=items.map(({name,note},i)=>{
       const selected=k==='tags'?fields.tags.some(t=>R.key(t)===R.key(name)):fields[k]===name;
       return '<button type="button" class="pickOption" data-index="'+i+'" aria-pressed="'+selected+'"><span class="grow"><strong>'+esc(name)+'</strong>'+
         (note?'<small>'+esc(note)+'</small>':'')+'</span>'+(selected?icon('check'):icon(k==='tags'?'plus':'next'))+'</button>';
     }).join('');
-    if(q&&!exact&&R.key(q)&&!(k==='tags'&&/[,;]/.test(q))){
-      items.push({name:q});
-      html+='<button class="pickOption custom" type="button" data-index="'+(items.length-1)+'">'+icon('plus')+'<span>Add “'+esc(q)+'”</span></button>';
-    }
-    $('#pickList').innerHTML=html||sub(k==='tags'?'Enter one tag at a time.':'Type a name to add your own.');
+    $('#pickList').innerHTML=html||(adding||canAdd?'':sub(k==='tags'?'Enter one tag at a time.':'Enter a name to add your own.'));
     $('#pickList').scrollTop=0;
+    action.onclick=()=>select(exact||{name:q,custom:true});
   }
   function choose(k){
-    kind=k;options=build(k);
+    kind=k;options=build(k);adding=false;
+    const where=k==='tribe'&&value('army')?' for '+value('army'):'';
     modal.innerHTML='<div class="dialoghead"><h2 tabindex="-1" autofocus>'+esc(label(k))+'</h2><button class="round" data-dismiss aria-label="Close choices">'+icon('close')+'</button></div>'+
-      '<div class="pickBody"><input id="pickSearch" type="search" maxlength="80" autocomplete="off" aria-label="Search or add" placeholder="Search or add '+esc(k==='tags'?'a tag':label(k).toLowerCase())+'…"><div id="pickList"></div></div>'+
+      '<div class="pickBody"><input id="pickSearch" type="search" maxlength="80" autocomplete="off" aria-label="Search or add" placeholder="Search '+esc(label(k).toLowerCase())+'…">'+
+      '<button class="secondary" id="addChoice">'+icon('plus')+'Add new '+esc(noun())+'</button>'+
+      '<p id="pickHint" class="tip">Saved immediately'+esc(where)+', even if you close this form. Visible in the public journal.</p>'+
+      '<button class="primary" id="saveChoice"></button><div id="pickFeedback" role="alert"></div><div id="pickList"></div></div>'+
       '<div class="foot">'+(k==='tags'?'<button class="primary" data-dismiss>Done</button>':'<button class="plain" data-clear>'+esc(parent[k]?'Use '+parent[k]:'Clear selection')+'</button>')+'</div>';
-    filter();modal.showModal();$('#pickSearch').oninput=filter;
+    const input=$('#pickSearch');
+    input.oninput=filter;
+    input.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.isComposing){
+        e.preventDefault();
+        const save=$('#saveChoice');
+        if(!save.hidden&&!save.disabled)save.click();
+        else if(!adding&&input.value.trim())$('#pickList [data-index]')?.click();
+      }
+    };
+    $('#addChoice').onclick=()=>{
+      adding=true;input.placeholder='New '+noun()+' name';input.setAttribute('aria-label',input.placeholder);
+      modal.querySelector('h2').textContent='Add new '+noun();
+      modal.querySelector('.foot').innerHTML='<button class="plain" data-back>'+icon('back')+'Back to choices</button>';
+      filter();input.focus();
+    };
+    filter();if(!modal.open)modal.showModal();
   }
-  modal.onclick=e=>{
-    const b=e.target.closest('button');
-    if(!b)return;
-    if(b.hasAttribute('data-dismiss'))return modal.close();
-    if(b.hasAttribute('data-clear')){apply(kind,'');modal.close();return}
-    const o=items[Number(b.dataset.index)];
-    if(!o)return;
+  async function select(o){
+    if(!o||saving||progress||!editor)return;
+    const wasAdding=adding;
+    if(o.custom){
+      const save=$('#saveChoice'),input=$('#pickSearch');
+      saving=true;save.disabled=true;input.readOnly=true;save.textContent='Saving…';
+      try{
+        await change(d=>{o.info=R.rememberChoice(d,kind,o.name,scope())},'',{keepForm:true});
+        o.name=o.info.name;
+      }catch(e){
+        $('#pickFeedback').textContent=e.message;
+        save.disabled=false;save.textContent='Try again';
+        return;
+      }finally{saving=false;input.readOnly=false}
+    }
     apply(kind,o.name,o.info);
     if(kind!=='tags')return modal.close();
+    if(wasAdding)return choose(kind);
     $('#pickSearch').value='';options=build(kind);filter();
+  }
+  modal.oncancel=e=>{if(saving)e.preventDefault()};
+  modal.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b||saving)return;
+    if(b.hasAttribute('data-dismiss'))return modal.close();
+    if(b.hasAttribute('data-back'))return choose(kind);
+    if(b.hasAttribute('data-clear')){apply(kind,'');modal.close();return}
+    if(b.hasAttribute('data-index'))select(items[Number(b.dataset.index)]);
   };
   let suggested=[];
   function suggest(){
@@ -164,5 +223,5 @@ const Choices=(()=>{
       $('#name').focus();
     }
   }
-  return {form,read,choose,tag,drop,suggest,kit,reuse,unlink:()=>{fields.barcode='';draw()},select:i=>useUnit(suggested[i])};
+  return {form,read,choose,tag,drop,suggest,kit,reuse,quickTribe:name=>apply('tribe',name),unlink:()=>{fields.barcode='';draw()},select:i=>useUnit(suggested[i])};
 })();

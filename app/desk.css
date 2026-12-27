@@ -473,6 +473,9 @@ footer,footer div{flex-wrap:wrap}
 .tagsTitle{margin:10px 0 3px}
 .recentGroups{align-items:center;margin:0 0 13px;color:var(--sub)}
 .recentGroups small{font-size:12px}
+.savedGroups{margin-top:12px;align-items:center}
+.savedGroups small{color:var(--sub);font-size:13px}
+.savedGroups button{min-height:40px;border-color:var(--focus);background:var(--glow)}
 .pickOption{width:100%;text-align:left;justify-content:space-between;min-height:48px;padding:10px 6px;gap:12px;border-bottom:1px solid var(--edge);border-radius:0}
 .pickOption:hover,.pickOption[aria-pressed=true]{background:var(--strong);color:var(--cyan)}
 .pickOption small{display:block;margin-top:4px;color:var(--sub);font-weight:400}
@@ -480,7 +483,12 @@ footer,footer div{flex-wrap:wrap}
 #unitSuggestions:not(:empty){margin:0 0 14px;background:var(--strong);padding:0 8px;border-radius:8px}
 #unitSuggestions .tip{padding:10px;margin:0}
 .pickBody{padding:16px 18px 0}
-#pickList{overflow-y:auto;overscroll-behavior:contain;max-height:49vh;max-height:49dvh;margin-top:10px}
+#chooser [hidden]{display:none}
+#addChoice,#saveChoice{width:100%;margin-top:10px;min-height:44px;overflow-wrap:anywhere}
+#pickHint{margin:10px 0 0;font-size:13px;color:var(--sub);line-height:1.45}
+#pickFeedback:not(:empty){margin-top:12px;color:var(--danger);font-size:14px}
+#saveChoice:disabled{opacity:.58;cursor:default}
+#pickList{overflow-y:auto;overscroll-behavior:contain;max-height:45vh;max-height:calc(90dvh - 262px);margin-top:10px}
 #chooser,#scanner{background:var(--card)}
 #chooser .foot{justify-content:flex-end}
 #scanner .inside{padding-top:15px}

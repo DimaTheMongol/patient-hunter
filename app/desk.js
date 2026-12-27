@@ -127,7 +127,8 @@ async function change(fn,message='',options={}){
     db=next;
     if(options.clear){draft=null;editing=null}
     if(options.tab){tab=options.tab;filter='';search='';if(db.unit!==prior.unit)phase='Priming'}
-    close(); render(Boolean(options.top));
+    if(!options.keepForm)close();
+    render(Boolean(options.top));
     if(message)toast(message);
   }finally{progress=false}
 }
@@ -592,7 +593,7 @@ async function replaceJournal(){
   const confirm=$('[data-act=replace]');
   confirm.textContent='Restoring…';confirm.disabled=true;
   try{
-    await change(async d=>Object.assign(d,{paintCodes:{}},await Library.restoreMedia(structuredClone(pending))),'Journal restored',{tab:'bench',top:true});
+    await change(async d=>Object.assign(d,{paintCodes:{},savedChoices:[]},await Library.restoreMedia(structuredClone(pending))),'Journal restored',{tab:'bench',top:true});
   }finally{
     confirm.textContent='Restore for everyone';confirm.disabled=false;
   }
@@ -619,7 +620,7 @@ const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
   scan:v=>Scanner.open(v),chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
-  dropTag:i=>Choices.drop(i),quickTag:v=>Choices.tag(v),clearKit:Choices.unlink,reuseGroup:Choices.reuse,
+  dropTag:i=>Choices.drop(i),quickTag:v=>Choices.tag(v),quickTribe:Choices.quickTribe,clearKit:Choices.unlink,reuseGroup:Choices.reuse,
   display:displayForm,
   theme:v=>{setDisplay(v);close();render()},
   close,
@@ -630,7 +631,7 @@ const actions={
   issues:()=>IssueReport.open(navs.find(n=>n[0]===tab)[1]),
   restore:()=>draft?draftBlock():show('Restore a backup','<input type="file" id="restore" accept=".json,application/json">'),
   replace:replaceJournal,
-  undo:()=>draft?draftBlock():change(d=>Object.assign(d,{paintCodes:{}},undo),'Undone',{noUndo:true}),
+  undo:()=>draft?draftBlock():change(d=>Object.assign(d,{paintCodes:{},savedChoices:[]},undo),'Undone',{noUndo:true}),
   pickUnit:()=>show('Choose a unit',db.units.map(u=>btn('pick',esc(u.name),'layers','secondary wide',u.id)).join('')+btn('newUnit','New unit','plus','wide')),
   pick:v=>openUnit(v,false),single:v=>openUnit(v,true),
   select:selection,

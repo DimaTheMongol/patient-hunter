@@ -18,7 +18,8 @@
 - I start with an empty collection and create units of 1–50 models.
 - I select a game, faction, army and tribe, sept or clan from searchable choices.
 - I can scan a kit barcode or select a suggested unit to prefill its group and tags.
-- I can reuse a recent combination of fields or save custom names and tags.
+- I can save a custom choice immediately and reuse it on either device, even if I close the unit form.
+- I can tap one of my saved clans, tribes or septs when creating a unit for the same army.
 - I can give individual models different affiliations and extra tags.
 - I can combine filters with searches across names, stages, notes and tags.
 - I can give models names, stories and nine milestones from on sprue to showcase-ready.

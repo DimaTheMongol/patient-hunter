@@ -15,6 +15,12 @@ One shared painting journal lives on Cloudflare. Everyone can read saved models,
 
 The header colour control switches between Sa’cea, Hologram and Night watch. This preference stays in the browser. Journal changes need a connection.
 
+## Save a clan or other choice
+
+Choose **New unit → Army → Orks → Clan → Add new clan**. Enter a name and tap **Save clan**. It is selected in the current form and saved immediately in the public journal, even if you close the form without creating the unit. On the next Ork unit, tap a name under **Saved clans** or open **Clan** for the full list. Select the army first so your choices stay with that army.
+
+The same controls work for tribes, septs, chapters and other army groups. You can also save games, factions, armies and tags. Matching ignores capitalisation, punctuation and spacing. Saved choices sync with the rest of the journal and are included in backups.
+
 ## Scan a shelf
 
 Choose **Paint rack → Scan** or use **Scan** in a step. Choose **Live camera**, **Take or choose photo** or enter the digits. Keep the vertical bars facing you with a little blank space on both ends. For a curved pot, hold it at the camera’s focusing distance in soft light.

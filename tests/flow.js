@@ -95,8 +95,10 @@ async function run(){
     }
     async function choose(k,text,custom=false){
       await act('chooseGroup',k);await fill('pickSearch',text);
-      await p.locator('#pickList .pickOption'+(custom?'.custom':'')).first().click();
+      await p.locator(custom?'#saveChoice.custom':'#pickList .pickOption').first().click();
+      if(custom)await p.locator('#saveChoice.custom:visible').waitFor({state:'hidden'});
       if(k==='tags')await p.click('#chooser .foot button');
+      await p.locator('#chooser').waitFor({state:'hidden'});
     }
     const scan=action=>p.click('#scanner [data-scan="'+action+'"]');
     const pickText=k=>p.locator('[data-act=chooseGroup][data-v="'+k+'"]').innerText();
@@ -113,9 +115,32 @@ async function run(){
     await act('close');await act('newUnit');
     await fill('name','Ork Nobz');await act('unitPick');
     assert.equal(await pickText('army'),'Orks');await act('chooseGroup','tribe');await snap('clans');
-    await p.click('#chooser [data-dismiss]');
+    assert.equal(await p.innerText('#addChoice'),'Add new clan');
+    await p.click('#addChoice');await fill('pickSearch','Shiny  Claws');
+    await snap('custom-clan');await p.click('#saveChoice');
+    await p.locator('#chooser').waitFor({state:'hidden'});
+    assert.equal(await pickText('tribe'),'Shiny Claws');
+    assert.equal(await p.inputValue('#name'),'Nobz');
+    await act('close');await noModal();
+    const afterAdd=(await get()).db;
+    assert.equal(afterAdd.units.length,0);
+    assert.equal(afterAdd.savedChoices.length,1);
+    await desk.p.reload();await desk.act('newUnit');await desk.act('chooseGroup','army');
+    await desk.fill('pickSearch','Orks');await desk.p.locator('#pickList .pickOption').first().click();
+    await desk.act('quickTribe','Shiny Claws');
+    assert.equal(await desk.p.innerText('[data-act=chooseGroup][data-v=tribe]'),'Shiny Claws');
+    await desk.act('close');
+    await p.reload();await act('newUnit');await choose('army','Orks');await snap('quick-clan');
+    await act('chooseGroup','tribe');await fill('pickSearch','shiny-claws');
+    assert.equal(await p.locator('#saveChoice:visible').count(),0);
+    await p.locator('#pickList .pickOption').first().click();
+    assert.equal(await pickText('tribe'),'Shiny Claws');
+    assert.equal((await get()).db.savedChoices.length,1);
     await act('close');await act('newUnit');
-    await choose('army','Tau');await choose('tribe','Sacea');await snap('sept');
+    await choose('army','Tau');
+    assert.equal(await p.locator('[data-act=quickTribe]').count(),0);
+    await act('chooseGroup','tribe');assert.doesNotMatch(await p.innerText('#pickList'),/Shiny Claws/);
+    await p.click('#chooser [data-dismiss]');await choose('tribe','Sacea');await snap('sept');
     assert.equal(await pickText('faction'),'Xenos');
     assert.equal(await pickText('tribe'),'Sa’cea');
     await act('close');await act('newUnit');await fill('name','QA unit');await fill('count','2');
@@ -165,6 +190,7 @@ async function run(){
     await desk.act('replace');await desk.noModal();
     assert.equal((await fetch(url+draft.photo)).status,200);
     assert.deepEqual((await get()).db.units,exported.db.units);
+    assert.deepEqual((await get()).db.savedChoices,exported.db.savedChoices);
     await p.reload();await p.waitForSelector('img.thumb');
     await act('tab','rack');await snap('rack');
     await act('scan','rack');

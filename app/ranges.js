@@ -36,6 +36,24 @@ const Ranges=(()=>{
     const seen=new Set();
     return values.filter(x=>{const k=key(x);if(!k||seen.has(k))return false;seen.add(k);return true});
   }
+  // Only a tribe (clan, sept, etc.) belongs to a specific army.
+  function savedFor(db,kind,{game='',army=''}={}){
+    return (db.savedChoices||[]).filter(item=>item.kind===kind&&
+      (!game||!item.game||key(game)===key(item.game))&&
+      (kind!=='tribe'||key(army)===key(item.army)));
+  }
+  function rememberChoice(db,kind,text,scope={}){
+    const name=text.trim().replace(/\s+/g,' ');
+    if(!key(name)||name.length>80||kind==='tags'&&/[,;]/.test(name))throw Error('Enter one name, up to 80 characters.');
+    const game=['faction','army','tribe'].includes(kind)?scope.game||'':'';
+    const army=kind==='tribe'?scope.army||'':'';
+    const faction=kind==='army'?scope.faction||'':'';
+    const found=savedFor(db,kind,{game,army}).find(a=>key(a.name)===key(name));
+    if(found)return found;
+    const item={kind,name,game,army,faction};
+    (db.savedChoices??=[]).unshift(item);
+    return item;
+  }
   const aliases=new Map(Object.entries({
     tau:'T’au Empire',orks40k:'Orks',imperialguard:'Astra Militarum',guard:'Astra Militarum',eldar:'Aeldari',darkeldar:'Drukhari',
     admech:'Adeptus Mechanicus',sistersofbattle:'Adepta Sororitas',adeptusastartes:'Space Marines',csm:'Chaos Space Marines',
@@ -80,6 +98,6 @@ const Ranges=(()=>{
       return k.includes(q)||key(x.army+x.name).includes(q)||x.name===variants[q]||near(x.name,name);
     }).sort((a,b)=>Number(key(b.name)===q)-Number(key(a.name)===q)).slice(0,4);
   }
-  return {games,armies,tribes,tags,key,unique,match,near,armyInfo,suggest,unitCode};
+  return {games,armies,tribes,tags,key,unique,match,near,armyInfo,suggest,unitCode,savedFor,rememberChoice};
 })();
 if(typeof module!=='undefined')module.exports=Ranges;
