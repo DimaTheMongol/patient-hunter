@@ -131,8 +131,8 @@ function loadData(data,keepView=false){
     const u=db.units.find(u=>u.id===old.unit);
     if(u&&old.selection.every(i=>u.models.some(m=>m.id===i)))C.focus(db,u,old.selection);
   }
-  if(!keepView){phase=draft?.pass||'Priming';tab='bench';filter='';search=''}
-  render(!keepView);
+  if(keepView)render();
+  else Navigation.restore(true);
 }
 async function refresh(){
   if(!db||refreshing||progress||$('dialog[open]')||document.hidden||draftTimer||savingDraft||document.activeElement?.matches('input,select,textarea'))return;
@@ -152,7 +152,7 @@ function focusModels(u,ids){
   if(draft&&editor)return draftBlock();
   C.focus(db,u,ids);
   phase=C.next(lead())?.pass||'Priming';
-  tab='bench';close();render(true);
+  tab='bench';close();render(true,true);
 }
 async function change(fn,message='',options={}){
   if(!editor)return unlock();
@@ -168,9 +168,9 @@ async function change(fn,message='',options={}){
     undo=options.noUndo?null:prior;
     db=next;
     if(options.clear){draft=null;editing=null}
-    if(options.tab){tab=options.tab;filter='';search='';rackFilters={};if(db.unit!==prior.unit)phase='Priming'}
+    if(options.tab){tab=options.tab;if(db.unit!==prior.unit)phase='Priming'}
     if(!options.keepForm)close();
-    render(Boolean(options.top));
+    render(Boolean(options.top),Boolean(options.tab));
     if(message)toast(message);
   }finally{progress=false}
 }
@@ -257,11 +257,16 @@ function holo(rows){
 }
 
 
-function render(top=false){
+function render(top=false,push=false){
   document.body.dataset.access=editor?'owner':'reader';
-  header.innerHTML=`<div class="wrap head"><button class="brand" data-act="tab" data-v="bench">${sigil}<span>Patient <b>Hunter</b></span></button>
-  <nav aria-label="Journal">${navs.map(([key,title,ico])=>btn('tab',title,ico,key===tab?'selected':'',key)).join('')}</nav>
-  <div class="right">${displayButton()}${btn('access',editor?'Owner':'Sign in',editor?'shield':'','mode','',editor?'Owner settings':'Owner sign-in')}${btn('settings','','settings','gear','','Settings and backup')}</div></div>`;
+  const headKey=editor+'-'+display();
+  if(header.dataset.mode!==headKey){
+    header.dataset.mode=headKey;
+    header.innerHTML=`<div class="wrap head"><a class="brand" data-act="tab" data-v="bench">${sigil}<span>Patient <b>Hunter</b></span></a>
+    <nav aria-label="Journal">${navs.map(([key,title,ico])=>`<a data-act="tab" data-v="${key}">${icon(ico)}${title}</a>`).join('')}</nav>
+    <div class="right">${displayButton()}${btn('access',editor?'Owner':'Sign in',editor?'shield':'','mode','',editor?'Owner settings':'Owner sign-in')}${btn('settings','','settings','gear','','Settings and backup')}</div></div>`;
+  }
+  Navigation.sync(push,top);
   main.innerHTML=`<div class="wrap">${tab==='bench'?bench():tab==='units'?unitsPage():rackPage()}
   <footer><span id="syncState">${editor?'Saved on the website':'Public journal'}</span><div>${undo?btn('undo','Undo','undo'):''}${btn('issues','Report an issue','flag')}${editor?btn('settings','Backup','save'):''}</div></footer></div>`;
   if(top)window.scrollTo(0,0);
@@ -462,7 +467,7 @@ function collectionResults(){
   }).join('');
   return count?sub(count+(count===1?' model':' models'))+'<div class="unitgrid">'+cards+'</div>':sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
 }
-let rackFilters={};
+let rackFilters={},closedGroups=new Set();
 const rackNames=()=>C.unique(db.pots.map(x=>x.name).concat(db.units.flatMap(u=>C.supplies(u.models)))).sort();
 function rackPage(){
   const choices=rackNames().map(n=>C.paintGroup(palette.get(n)));
@@ -473,6 +478,22 @@ function rackPage(){
     <div class="rackSearchBar">${input('rackSearch',search,'Search paints and supplies…')}${btn('clearRack','Clear')}</div>
     <div class="rackFilters">${facet('colour','colours')+facet('maker','makers')+facet('type','types')}<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Restock','Ready','Check','Missing'],filter)}<optgroup label="Pot condition">${conditionOptions(filter,C.modes.filter(k=>k!=='Check'))}</optgroup></select></div>
     <div id="potlist">${rackList()}</div>`
+}
+function rackTile(name){
+  const p=palette.get(name),{state,pots,counts,restock,warnings}=C.stock(db,name);
+  const levels=C.modes.filter(k=>counts[k]).map(k=>counts[k]+' × '+C.potLabels[k]);
+  const detail=esc([name,productInfo(p),...levels,...warnings].join(' · '));
+  const maker=[p?.brand||'Personal',p?.code].filter(Boolean).join(' · ');
+  const status=!pots.length?'No pot':restock?(state==='Low'?'Restock soon':counts.Empty?'Empty · replace':'Replace'):
+    state==='Ready'&&warnings.length?'Spare available':
+    pots.length===1?({Open:'In use',Check:'Check level'}[pots[0].status]||C.potLabels[pots[0].status]):state;
+  return `<button class="potrow" data-act="pot" data-v="${esc(name)}" title="${detail}" aria-label="${detail}">
+    <span class="tileSwatch" style="--paint:${p?.hex||'transparent'}">
+      ${counts.Dry?'<span>Dried out</span>':''}<span>${icon('pots',13)}${pots.length}</span>
+    </span>
+    <small>${esc(maker)}</small><strong>${esc(p?.title||name)}</strong>
+    <span class="status ${state.toLowerCase()}">${esc(status)}</span>
+  </button>`;
 }
 function rackList(){
   const names=rackNames()
@@ -490,7 +511,7 @@ function rackList(){
     types.get(type).push(name);
   }
   const sections=[...types].sort(([a],[b])=>a.localeCompare(b)).map(([type,items])=>
-    '<details open class="rackGroup"><summary>'+esc(type)+' · '+items.length+'</summary><div class="rackgrid">'+items.map(paintRow).join('')+'</div></details>').join('');
+    '<details '+(closedGroups.has(type)?'':'open')+' class="rackGroup" data-type="'+esc(type)+'"><summary>'+esc(type)+' · '+items.length+'</summary><div class="rackgrid">'+items.map(rackTile).join('')+'</div></details>').join('');
   return '<p class="tip">'+names.length+' colours and supplies · includes planned paints</p>'+(sections||sub('No matching paints. Try clearing the filters.'));
 }
 function modelBy(id){return db.units.flatMap(u=>u.models).find(m=>m.id===id)}
@@ -818,7 +839,7 @@ function editLog(ref){
   editing.selection=[...db.selection];
   logForm();
 }
-function history(){
+function paintingHistory(){
   const events=new Map();
   const plan=C.planned(models(),recipeModels());
   const positions=new Map();
@@ -1022,7 +1043,7 @@ function showPot(name){
   if(!editor){
     const p=palette.get(name);
     const pots=C.stock(db,name).pots;
-    return show(name,swatch(name)+sub(productInfo(p,true))+
+    return show(name,swatch(name)+sub(productInfo(p,true))+potWarning(C.stock(db,name))+
       (pots.map((v,i)=>sub(potLabel(v,i)+' · '+C.potLabels[v.status]+' · checked '+day(v.checked)+(v.used?' · used '+day(v.used):''))).join('')||sub('No pot recorded.')));
   }
   const p=palette.get(name);
@@ -1111,14 +1132,14 @@ const actions={
   fixScheme:i=>reviewLogChange(i,'sync'),moveLog:i=>reviewLogChange(i,'move'),clearLog:i=>reviewLogChange(i,'clear'),confirmLogChange,
   reviewDelete,confirmDelete:id=>draft?draftBlock():change(d=>C.deleteStep(d,id),'Step deleted'),
   editLog,editPlan,savePlan,sortSteps,saveOrder,
-  collectionMode:Formation.switchTo,editRanks:Formation.edit,saveRanks:Formation.save,
+  collectionMode:v=>{Formation.switchTo(v);render(false,true)},editRanks:Formation.edit,saveRanks:Formation.save,
   scan:v=>Scanner.open(v),chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
   dropTag:i=>Choices.drop(i),quickTag:v=>Choices.tag(v),quickTribe:Choices.quickTribe,clearKit:Choices.unlink,reuseGroup:Choices.reuse,
   display:displayForm,
   theme:v=>{setDisplay(v);close();render()},
   close,
-  clearRack:()=>{filter='';search='';rackFilters={};render()},
-  tab:v=>{tab=v;filter='';search='';rackFilters={};render(true)},
+  clearRack:()=>{filter='';search='';rackFilters={};closedGroups.clear();render()},
+  tab:Navigation.visit,
   access:unlock, logout, snapshots, snapshot:async v=>reviewBackup(await Library.api('backups/'+v),'Version '+v),
   resetFilters:()=>{collectionQuery='';facets={};render()},
   settings,backup,
@@ -1173,7 +1194,7 @@ const actions={
     if(!steps.length)throw Error('Enter at least one step.');
     return change(d=>{if(target)d.selection=[target,...d.selection.filter(id=>id!==target)];C.insert(C.group(d).filter(m=>!target||m.id===target),steps.map(s=>({...s,pass:phase,...(except.length?{exceptSchemes:except}:{})})),phase,after)},'Steps added',{top:true});
   },
-  pass:v=>{phase=v;render()},
+  pass:v=>{phase=v;render(false,true)},
   step:viewStep,
   logRow:v=>startLog([rowFor(v)]),
   batch:batchForm,
@@ -1184,7 +1205,7 @@ const actions={
     if(C.unique(chosen.map(x=>x.id)).length!==chosen.length)throw Error('Log each scheme separately for the same step.');
     startLog(chosen);
   },
-  history, log:()=>startLog(),draft:()=>startLog(),
+  history:paintingHistory, log:()=>startLog(),draft:()=>startLog(),
   skip:i=>{
     if(draft)return draftBlock();
     const s=rowFor(i);
@@ -1232,8 +1253,13 @@ const actions={
   },'Counts saved')
 };
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('button[data-act]');
-  if(!b||progress)return;
+  const b=e.target.closest('button[data-act],a[data-act]');
+  if(!b)return;
+  if(b.tagName==='A'){
+    if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
+    e.preventDefault();
+  }
+  if(progress)return;
   const a=b.dataset.act,v=b.dataset.v;
   try{
     if(!editor&&editOnly.has(a))return unlock();
@@ -1243,12 +1269,20 @@ document.addEventListener('click',async e=>{
     await actions[a](v);
   }catch(err){error(err)}
 });
+main.addEventListener('toggle',e=>{
+  const group=e.target;
+  if(!group.matches('.rackGroup'))return;
+  const type=group.dataset.type;
+  if(group.open!==closedGroups.has(type))return;
+  if(group.open)closedGroups.delete(type);else closedGroups.add(type);
+  Navigation.sync();
+},true);
 sheet.addEventListener('cancel',e=>{e.preventDefault();if(!progress&&!photoReading)close()});
 document.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='name'&&$('#unitSuggestions'))Choices.suggest();
-  if(el.id==='collectionQuery'){collectionQuery=el.value;$('#collectionResults').innerHTML=collectionResults()}
-  if(el.id==='rackSearch'){search=el.value;$('#potlist').innerHTML=rackList()}
+  if(el.id==='collectionQuery'){collectionQuery=el.value;$('#collectionResults').innerHTML=collectionResults();Navigation.sync()}
+  if(el.id==='rackSearch'){search=el.value;$('#potlist').innerHTML=rackList();Navigation.sync()}
   if(el.id==='paintQuery')matches();
   if(el.hasAttribute('data-setting')){
     const u=editing.uses[el.dataset.tool],key=el.dataset.setting;
@@ -1290,6 +1324,7 @@ document.addEventListener('change',async e=>{
     if(el.dataset.facet){facets[el.dataset.facet]=el.value;$('#collectionResults').innerHTML=collectionResults()}
     if(el.id==='stockFilter'){filter=el.value;$('#potlist').innerHTML=rackList()}
     if(el.dataset.rack){rackFilters[el.dataset.rack]=el.value;$('#potlist').innerHTML=rackList()}
+    if(el.dataset.facet||el.id==='stockFilter'||el.dataset.rack)Navigation.sync();
     if(el.hasAttribute('data-pot')){const u=editing.uses[el.dataset.pot];u.pot=el.value;u.status='';u.manualStatus=false;u.auto=false;$('#uses').innerHTML=usesHTML();keep()}
     if(el.hasAttribute('data-condition')){const u=editing.uses[el.dataset.condition];u.status=el.value;u.manualStatus=true;u.auto=false;el.closest('.use').querySelector('.useAdvice').innerHTML=useWarning(u);keep()}
   }catch(err){error(err)}

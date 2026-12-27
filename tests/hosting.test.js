@@ -19,7 +19,7 @@ test('GoDaddy hostname filter admits only the actual domain',()=>{
 test('The Worker serves only the owner’s domain and binds its journal database',()=>{
   assert.equal(config.main,'journal.mjs');
   assert.equal(config.assets.binding,'ASSETS');
-  assert.deepEqual(config.assets.run_worker_first,['/api/*']);
+  assert.deepEqual(config.assets.run_worker_first,['/api/*','/workbench','/workbench/','/collection','/collection/','/paint-rack','/paint-rack/']);
   assert.deepEqual(config.durable_objects.bindings,[{name:'JOURNAL',class_name:'Journal'}]);
   assert.ok(config.migrations.some(m=>m.new_sqlite_classes?.includes('Journal')));
   assert.equal(config.workers_dev,false);
@@ -31,7 +31,7 @@ test('The Worker serves only the owner’s domain and binds its journal database
 test('Only the journal, its catalogue, font, icons and credits are packaged',()=>{
   const expected=['core.js','desk.css','desk.js','Oxanium.woff2','index.html','manifest.webmanifest',
     'mark-192.png','mark-512.png','mark.svg','Oxanium-OFL.txt','paints.js','storage.js','issues.js',
-    'products.js','ranges.js','choices.js','scan.js','formation.js','zxing.js','zxing-licenses.txt'];
+    'products.js','ranges.js','choices.js','scan.js','formation.js','navigation.js','zxing.js','zxing-licenses.txt'];
   assert.deepEqual(fs.readdirSync(folder).sort(),expected.sort());
   for(const name of expected){
     const file=path.join(folder,name);

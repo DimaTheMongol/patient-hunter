@@ -6,6 +6,12 @@
 
 One shared painting journal lives on Cloudflare. Everyone can read saved models, stories, plans, photos and stock. The owner can edit, resume a private step draft and recover earlier versions. The journal starts empty. The paint reference list is separate from owned supplies. The website ignores old browser journals.
 
+## Return to a view
+
+Bookmark [Workbench](https://patient-hunter.space/workbench), [Collection](https://patient-hunter.space/collection) or [Paint rack](https://patient-hunter.space/paint-rack). Each section has its own link. The address includes your selected unit, models and painting stage, or the collection view, searches, filters and collapsed rack groups for the current section. Check the visible search terms before sharing a link. Draft text, photos and sign-in details stay out of the address.
+
+Use Back and Forward to revisit sections, model selections and stages. Changing a filter updates the current link in place. Refresh returns to the same view. Temporary dialogs such as the scanner close on refresh. An unfinished private step keeps its original models when you resume it.
+
 ## First session
 
 1. Open **Sign in** and paste your private owner code. Do this once in each browser. The cookie lasts up to 180 days unless you sign out, clear browser data or rotate the code. Anyone with the code can edit. Store it in a password manager and keep it out of screenshots, notes and issues.
@@ -75,7 +81,7 @@ Open a stage on the workbench. **Used** lists paints actually logged on the sele
 
 The rack groups paints by type. Combine colour family, maker, type and stock filters with a text search. Games Workshop includes Citadel and Warhammer. Colour families are estimates from the catalogue swatches. Paints without swatches appear under Unclassified. Tap a type heading to collapse it or **Clear** to reset the filters.
 
-Tap a paint to set individual levels and optional public labels such as “Desk” and “Spare”. Use **Add more** for extra pots with a shared starting condition. Older “Open” entries keep their unknown level. Each pot keeps separate check and use dates. When several pots are in use, choose one during logging to update its level.
+Each tile shows a swatch, pot count and stock summary. Tap a tile for the full product name, detailed warnings, individual levels and optional public labels such as “Desk” and “Spare”. Use **Add more** for extra pots with a shared starting condition. Older “Open” entries keep their unknown level. Each pot keeps separate check and use dates. When several pots are in use, choose one during logging to update its level.
 
 Use **Restock** to find colours running low or needing replacement. A usable spare keeps a colour off that list. **Dried out** still flags a possible recovery even when another pot is ready. Filter by **Empty** or **Dried out** to find individual problem pots across the rack.
 
@@ -114,7 +120,7 @@ Choose **Report an issue**. Select a bug or suggestion, check the area and enter
 
 ## Development
 
-Use Node.js 22 or later. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 20 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
+Use Node.js 22 or later. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 21 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
 
 Run this fixture locally with Wrangler 4, Playwright, WebKit and Chrome. The example code below works only in the isolated local test instance. Never use it as a production credential.
 
@@ -122,7 +128,7 @@ Run this fixture locally with Wrangler 4, Playwright, WebKit and Chrome. The exa
 npx wrangler@4 dev --local --local-protocol https --ip 127.0.0.1 --port 8794 --config hosting/cloudflare/wrangler.jsonc --var OWNER_CODE:local-fixture-only-1234567
 ```
 
-In a second shell, run `node tests/flow.js`. It replaces the local fixture data. Run `node tests/preview.js` for phone and desktop theme checks. Use `node tests/comparison.js` afterwards for a phone comparison. The optional PH_QA environment variable chooses the test output directory. Simulated iPhone WebKit covers the page flow. Physical camera capture, dictation and the iOS share sheet require real hardware.
+In a second shell, run `node tests/flow.js`. It replaces the local fixture data. Run `node tests/navigation.js` for direct links, history and a simulated 72-colour rack. Run `node tests/preview.js` for phone and desktop theme checks. Use `node tests/comparison.js` afterwards for a phone comparison. The optional PH_QA environment variable chooses the test output directory. Simulated iPhone WebKit covers the page flow. Physical camera capture, dictation and the iOS share sheet require real hardware.
 
 ## Production
 

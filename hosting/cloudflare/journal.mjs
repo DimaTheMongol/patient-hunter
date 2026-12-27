@@ -26,6 +26,9 @@ async function authorised(request,key){
 }
 async function handle(request,env) {
   const url=new URL(request.url),path=url.pathname;
+  if(/^\/(workbench|collection|paint-rack)\/?$/.test(path)&&['GET','HEAD'].includes(request.method)){
+    return env.ASSETS.fetch(new Request(url.origin+'/',request));
+  }
   if(!path.startsWith('/api/'))return env.ASSETS.fetch(request);
   const method=request.method;
   if(method!=='GET' && (request.headers.get('Origin')!==url.origin || request.headers.get('X-Journal')!=='1'))

@@ -13,7 +13,7 @@
   ],
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/workbench", "/workbench/", "/collection", "/collection/", "/paint-rack", "/paint-rack/"],
     "directory": "../../output/patient-hunter.space",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"

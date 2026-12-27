@@ -7,6 +7,8 @@
 ### Shared journal · P1
 
 - Anyone can read saved entries, photos, model notes and paint stock.
+- I can refresh or bookmark my current section with its filters, selected models or painting stage.
+- I can use Back and Forward between views without reloading the journal.
 - I can sign in once per device to edit the same journal on my iPhone and desktop.
 - I can leave a private step draft with a photo on one device and finish it on another.
 - I can see new saves when I return to the site or while the page is idle.

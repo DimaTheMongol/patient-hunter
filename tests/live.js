@@ -50,13 +50,18 @@ async function check() {
   const redirect = await request(http, '/', address);
   console.log('HTTP', redirect.status, redirect.headers.location || '');
   const files = fs.readdirSync(dir);
-  assert.equal(files.length, 20);
+  assert.equal(files.length, 21);
   for (const file of ['index.html', ...files.filter(name => name !== 'index.html')]) {
     const pathname = file === 'index.html' ? '/' : '/' + file;
     const result = await request(https, pathname, address);
     assert.equal(result.status, 200, pathname + ' returned ' + result.status);
     assert.ok(result.body.equals(fs.readFileSync(path.join(dir, file))), 'Unexpected response for ' + pathname);
     console.log('HTTPS', result.status, pathname, result.body.length);
+  }
+  for(const pathname of ['/workbench','/collection?view=list','/paint-rack?stock=Ready']){
+    const page=await request(https,pathname,address);
+    assert.equal(page.status,200,pathname);
+    assert.ok(page.body.equals(fs.readFileSync(path.join(dir,'index.html'))),pathname);
   }
   assert.ok([301, 302, 307, 308].includes(redirect.status), 'Missing HTTPS redirect');
   assert.equal(redirect.headers.location, 'https://' + domain + '/');

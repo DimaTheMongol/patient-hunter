@@ -217,5 +217,5 @@ const Formation=(()=>{
       update(root);
     }catch(e){error(e)}
   });
-  return {fields,baseField,baseFor,read,edit,save,tabs,board,active:()=>view==='formations',switchTo:k=>{view=k;render()}};
+  return {fields,baseField,baseFor,read,edit,save,tabs,board,active:()=>view==='formations',switchTo:k=>{view=k==='list'?'list':'formations'}};
 })();
