@@ -79,7 +79,19 @@ const Desk = (() => {
     return fold(term).trim().split(/\s+/).every(t=>t.startsWith('#')
       ?g.tags.some(tag=>fold(tag).includes(t.slice(1))):text.includes(t));
   }
-  function planned(group) {
+  const recipeKey=s=>JSON.stringify([s.id,s.pass,s.part,s.finish]);
+  function recipeIndex(models){
+    const index=new Map();
+    for(const m of models)for(const s of m.steps){
+      if(!s.finish||!s.done||s.done.skipped)continue;
+      const key=recipeKey(s),previous=index.get(key);
+      // A repeat session records progress. It must not replace the original instructions.
+      if(!previous||s.done.date<previous.date)index.set(key,s.done);
+    }
+    return index;
+  }
+  function planned(group,unitModels=group) {
+    const recipes=recipeIndex(unitModels);
     const map=new Map();
     for(const m of group)for(const step of m.steps){
       let row=map.get(step.id);
@@ -100,7 +112,28 @@ const Desk = (() => {
       if(!step.done)row.waiting.push(m.id);
       else if(!row.events.some(e=>e.id===step.done.id))row.events.push(step.done);
     }
-    return [...map.values()].map(r=>({...r,done:r.waiting.length?null:r.events[0]}));
+    return [...map.values()].map(r=>{
+      const groups=new Map();
+      r.variants.forEach((v,index)=>{
+        const key=v.finish?recipeKey(v):v.variantKey;
+        const recipe=recipes.get(key);
+        if(!groups.has(key))groups.set(key,{recipe,entries:[],members:[],waiting:[],skipped:0});
+        const bucket=groups.get(key);
+        bucket.entries.push({v,index});
+        bucket.members.push(...v.members);
+        bucket.waiting.push(...v.waiting);
+        if(v.done?.skipped)bucket.skipped+=v.members.length;
+        if(recipe&&!v.done){
+          v.recipe=recipe;
+          v.paints=recipe.applied??recipe.paints;
+        }
+      });
+      if(r.variants.length===1&&r.variants[0].recipe){
+        r.recipe=r.variants[0].recipe;
+        r.paints=r.variants[0].paints;
+      }
+      return {...r,groups:[...groups.values()],done:r.waiting.length?null:r.events[0]};
+    });
   }
   function unit(name,count,group={}) {
     const models=Array.from({length:count},(_,i)=>({id:id(),name:'Model '+(i+1),
@@ -218,10 +251,14 @@ const Desk = (() => {
   function supplies(models) {
     return unique(models.flatMap(m=>m.steps.filter(s=>!s.done).flatMap(s=>s.paints)));
   }
-  function stageSupplies(models,phase){
+  function stageSupplies(models,phase,unitModels=models){
+    const recipes=recipeIndex(unitModels);
     const steps=models.flatMap(m=>m.steps.filter(s=>s.pass===phase&&!s.done?.skipped));
     const used=unique(steps.flatMap(s=>s.done?.applied??s.done?.paints??[]));
-    const planned=unique(steps.flatMap(s=>s.done?[]:s.paints)).filter(name=>!used.includes(name));
+    const planned=unique(steps.flatMap(s=>{
+      const recipe=recipes.get(recipeKey(s));
+      return s.done?[]:recipe?.applied??recipe?.paints??s.paints;
+    })).filter(name=>!used.includes(name));
     return {used,planned};
   }
   function releasePhoto(db,id){

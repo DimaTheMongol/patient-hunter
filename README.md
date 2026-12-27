@@ -53,6 +53,8 @@ Expand a numbered step to log each scheme separately. Each has its own paints, t
 
 Open **Component schemes → Fur → View recipes** to compare the selected riders across stages. Select one model on the workbench to see its own recipe.
 
+Each named scheme has one recipe per component and numbered step within its unit. The earliest completed, unskipped log supplies the paints, application settings and instructions for **Log remaining**, even when viewing a pending model alone. Photos, dates, reminders and progress stay with each session. Expand **Models & logs** to review or correct individual sessions. Editing the original instructions updates the suggested recipe. Removing that log makes the next earliest completion the reference.
+
 For a mistaken log, expand the step and choose **View / edit** on the completed scheme. **Correct log to …** matches a historical label to the current model assignment. **Move to another scheme** transfers the log to pending models of that scheme in the selection. **Delete only this log** returns the selected entry to pending. None of these changes other steps or reverses stock checks. Use **Undo** immediately after a correction if needed.
 
 ## Review stage supplies

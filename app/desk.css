@@ -176,6 +176,9 @@ aside .paper+.paper,aside .reference{margin-top:18px}
 .variantModels summary{color:var(--cyan);padding:11px 0}
 .variantModels summary:before{content:'+ ';font-weight:700}
 .variantModels[open] summary:before{content:'− '}
+.schemeSession{display:flex;align-items:center;gap:8px;border-top:1px solid var(--edge);padding:9px 0;font-size:14px}
+.schemeSession small{display:block;overflow-wrap:anywhere;margin-top:3px}
+.schemeSession button{flex:none}
 .variantStep>.deleteLink{margin:0 12px 8px;color:var(--danger);font-size:13px}
 .schemeCluster .schemeRow{padding:var(--row-pad) 14px var(--row-pad) 26px;min-height:46px}
 .schemeCluster .schemeRow strong{line-height:1.4}

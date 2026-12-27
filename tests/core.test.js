@@ -203,6 +203,35 @@ t('Moving part of a shared log preserves photos and only affects selected pendin
   assert.equal(db.photos[moved.photo],undefined);assert.equal(db.photos[fur(c).done.photo],photo);
   L.validate(structuredClone(db));
 });
+t('Light Grey shares one recipe across sessions and single-model views without completing pending work',()=>{
+  const db=dbWithRiders(3),u=D.active(db),[a,b,c]=u.models;
+  for(const m of u.models)D.changeFinish(m,'Fur',m===c?'White':'Light Grey');
+  const fur=models=>D.planned(models,u.models).find(s=>s.part==='Fur');
+  const log={part:'Fur',keys:[fur([a]).id],title:'Bottom Coat',note:'Legs and outer fur',next:'',
+    uses:[{name:'Nuln Oil',method:'Paintbrush',consistency:'Thick'}]};
+  const first=D.finishLog(db,{...log,ids:[a.id]});
+  const snapshot=structuredClone(db);
+  const row=fur([b,c,a]);
+  assert.equal(row.groups.length,2);
+  assert.deepEqual(row.groups[0].members,[b.id,a.id]);
+  assert.deepEqual(row.groups[0].waiting,[b.id]);
+  assert.equal(fur([b]).recipe.note,log.note);
+  assert.equal(fur([b]).recipe.applications[0].consistency,'Thick');
+  assert.deepEqual(fur([b]).paints,['Nuln Oil']);
+  assert.ok(!fur([b]).done&&!fur([c]).recipe);
+  assert.deepEqual(D.stageSupplies([b],'Basecoats',u.models),{used:[],planned:['Nuln Oil']});
+  assert.deepEqual(db,snapshot);
+  first.date='2026-01-01T00:00:00.000Z';
+  const second=D.finishLog(db,{...log,ids:[b.id],note:'Second session'});
+  const completed=fur([b,a]).groups[0];
+  assert.equal(completed.entries.length,2);
+  assert.equal(completed.recipe.id,first.id);
+  assert.equal(fur([b]).done.id,second.id);
+  assert.deepEqual(completed.waiting,[]);
+  const edit=D.editDraft(db,first.id);edit.note='Updated method';D.revise(db,edit);
+  assert.equal(fur([b,a]).groups[0].recipe.note,edit.note);
+  assert.equal(fur([b]).done.note,'Second session');
+});
 t('New journals contain zero entries, even for old demo callers',()=>{
   assert.deepEqual(D.fresh(true,'wolf'),{units:[],pots:[],photos:{},selection:[],unit:'',rev:0});
   const db=D.fresh(),unit=D.unit('Mine',1);
