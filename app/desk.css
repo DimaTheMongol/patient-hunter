@@ -725,10 +725,9 @@ footer,footer div{flex-wrap:wrap}
 .matchCount{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;font-size:14px;color:var(--sub)}
 .matchCount button,.potrow strong,.pickOption strong,.use .sectionhead strong{overflow-wrap:anywhere;min-width:0}
 .paintFilters select,.rankConfig .field{min-width:0}
-.paintSources{display:flex;gap:4px;padding:4px;border:1px solid var(--edge);background:var(--glass);border-radius:9px}
-.paintSources button{flex:1;color:var(--sub);font-size:14px;min-height:44px}
-.paintSources [aria-pressed=true]{background:var(--strong);color:var(--cyan);box-shadow:inset 0 0 0 1px var(--focus)}
-#matches .matchCount+.tip{margin-top:0}
+#matches h3{display:flex;justify-content:space-between;align-items:center;margin:13px 0 0;padding:8px 10px;background:var(--strong);color:var(--cyan);font:600 15px var(--ui);border-left:3px solid var(--edge)}
+#matches [data-results=rack] h3{border-color:var(--hot)}
+#matches h3 span{font:13px var(--mono);color:var(--sub)}
 #matches .potrow:disabled{opacity:.72}
 .formConfig{padding:13px 0;border-block:1px solid var(--edge)}
 .formConfig summary{font-size:15px;font-weight:600}

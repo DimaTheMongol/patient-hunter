@@ -67,8 +67,8 @@
 
 - I can search 3,721 Warhammer, Citadel, Vallejo, AK and AMMO by MIG products by name, code, brand or approximate hex colour.
 - I can filter the catalogue for primers and pigments and recognise product numbers in notes.
-- I can choose paints from my rack first, then carry my search into the full catalogue to find a new colour.
-- I can record or edit each paint’s air pressure and nozzle size or paintbrush size and see them in the saved recipe.
+- I can search once and see matching paints from my rack first, followed by other catalogue matches.
+- I can record or edit each paint’s air pressure and nozzle size or brush type and size and see them in the saved recipe.
 - I can record each paint’s consistency and mix and recover those details in drafts, history and backups.
 - I can enter personal paints, tools and basing materials.
 - I can import a paint list and review the difference from the stock already recorded.

@@ -111,6 +111,25 @@ t('Tool settings accept decimal commas, retain shared details and clear incompat
   D.setMethod(paint,'Airbrush');assert.equal(paint.brushSize,undefined);
   D.setMethod(paint,'Sponge');assert.equal(paint.mix,undefined);assert.equal(paint.consistency,undefined);
 });
+t('Specialist brush types work independently of size and survive editing and restore',()=>{
+  const db=dbWithRiders(1);
+  const event=log(db,D.next(D.current(db)),[
+    {name:'Light Grey',method:'Paintbrush',brushType:'Flat drybrush',brushSize:'Medium'},
+    {name:'Brown',method:'Paintbrush',brushType:'Weathering brush'}
+  ]);
+  const draft=D.editDraft(L.validate(structuredClone(db)),event.id);
+  assert.equal(draft.uses[0].brushType,'Flat drybrush');
+  assert.equal(draft.uses[0].brushSize,'Medium');
+  assert.equal(draft.uses[1].brushType,'Weathering brush');
+  assert.ok(L.validDraft(draft,db));
+  draft.uses[0].brushType='Unknown';
+  assert.ok(!L.validDraft(draft,db));
+  D.setMethod(draft.uses[0],'Airbrush');
+  assert.equal(draft.uses[0].brushType,undefined);
+  assert.equal(draft.uses[0].brushSize,undefined);
+  draft.uses[0].brushType='Round drybrush';
+  assert.ok(!L.validDraft(draft,db));
+});
 t('Drafts allow unfinished decimal input but publishing and restore validate equipment settings',()=>{
   const db=dbWithRiders(1),e=log(db,D.next(D.current(db)),[{name:'Blue',method:'Airbrush'}]);
   const d=D.editDraft(db,e.id);

@@ -69,7 +69,7 @@ const swatch=name=>{
 function usedSwatch(name,event){
   const a=event?.applications?.find(x=>x.name===name);
   if(!a)return swatch(name);
-  const settings=[a.method,a.brushSize&&'size '+a.brushSize,a.psi&&a.psi+' PSI',a.nozzleMm&&a.nozzleMm+' mm nozzle',a.consistency].filter(Boolean);
+  const settings=[a.brushType&&a.brushType!=='Other'?a.brushType:a.method,a.brushSize&&'size '+a.brushSize,a.psi&&a.psi+' PSI',a.nozzleMm&&a.nozzleMm+' mm nozzle',a.consistency].filter(Boolean);
   return '<span class="usedPaint">'+swatch(name)+'<small>'+icon(methodIcon(a.method),16)+esc(settings.join(' · '))+'</small>'+
     (a.mix?'<small>Mix · '+esc(a.mix)+'</small>':'')+'</span>';
 }
@@ -118,14 +118,13 @@ function saveCharacter(item){
   else delete item.character;
 }
 const recipeModels=()=>C.peers(db,unit()).flatMap(u=>u.models);
-let paintDB,paintList,rackPaintList;
-function listPaints(rackOnly=false){
+let paintDB,paintList;
+function listPaints(){
   if(paintDB!==db){
     paintDB=db;
     paintList=catalogue.concat(C.unique(db.pots.map(p=>p.name)).filter(n=>!palette.has(n)).map(name=>({name,range:'Personal',brand:'Personal'})));
-    rackPaintList=C.rackPaints(db,paintList);
   }
-  return rackOnly?rackPaintList:paintList;
+  return paintList;
 }
 function summary(){
   const g=models();
@@ -1120,7 +1119,7 @@ function logForm(){
   <div id="photo">${photoHTML()}</div>
   ${field('What did you do?',`<textarea id="logNote" rows="3" placeholder="Type or dictate a note, including paints and results…">${esc(e.note)}</textarea>`)}
   <div class="sectionhead"><b>Paints & materials</b><div class="links">${(e.event?'':btn('scan','Scan','barcode','plain','log'))+btn('findPaint','Add paint','plus')}</div></div>
-  <datalist id="brushSizes">${opts(['10/0','5/0','3/0','000','00','0','1','2','3','4','5','6','8','10','12'])}</datalist><div id="uses">${usesHTML()}</div>
+  <datalist id="brushSizes">${opts(['Small','Medium','Large','XL','10/0','5/0','3/0','000','00','0','1','2','3','4','5','6','8','10','12'])}</datalist><div id="uses">${usesHTML()}</div>
   ${field('Next time (optional)',input('logNext',e.next,'What should you do next?',500))}
   <div class="rowActions">${btn('discard','Discard draft')}<small id="draftStatus">${dirtyDraft?'Saving draft…':draft?'Private draft saved':'Saved steps are public'}</small></div>`,
   primary('complete',e.event?'Save changes':'Save & next'));
@@ -1138,7 +1137,8 @@ function applicationHTML(u,i){
   const settings=!C.adjustable(u.method)?'':'<div class="toolSettings">'+
     (air?setting('psi','Pressure (PSI)','inputmode="decimal" maxlength="12" placeholder="e.g. 18"')+
          setting('nozzleMm','Nozzle (mm)','inputmode="decimal" maxlength="12" placeholder="e.g. 0.3"'):
-         setting('brushSize','Brush size','data-size="'+i+'" maxlength="24" list="brushSizes" placeholder="e.g. 00 or 2"'))+
+         field('Brush type','<select data-tool="'+i+'" data-setting="brushType"><option value="">Unspecified</option>'+opts(C.brushTypes,u.brushType)+'</select>')+
+         setting('brushSize','Brush size','data-size="'+i+'" maxlength="24" list="brushSizes" placeholder="e.g. 2 or Small"'))+
     consistency+setting('mix','Mix (optional)','maxlength="100" placeholder="Paint and thinner ratio"')+'</div>';
   return '<div class="toolOptions" role="group" aria-label="Application for '+esc(u.name)+'">'+methods+more+'</div>'+settings;
 }
@@ -1172,21 +1172,14 @@ function productInfo(p,withHex=false){
   if(p?.productId)return [p.code,withHex&&(p.range==='Tech Pro'?'Clear medium':'≈ '+p.hex),withHex&&'GW '+p.productId].filter(Boolean).join(' · ');
   return p?[p.brand,p.range,withHex&&p.hex,p.source==='Estimate'&&'Estimated'].filter(Boolean).join(' · '):'Personal';
 }
-let resultLimit=24;
+const resultLimits={rack:24,catalogue:24};
 function paintSearch(log=true){
-  const sources='<div class="paintSources" role="group" aria-label="Search in">'+
-    '<button type="button" data-act="paintSource" data-v="rack" aria-pressed="true">'+icon('pots')+'My rack</button>'+
-    '<button type="button" data-act="paintSource" data-v="catalogue" aria-pressed="false">'+icon('book')+'Full catalogue</button></div>';
   const controls='<div class="paintFilters"><select id="brand" aria-label="Paint brand"><option value="">All brands</option>'+opts(['Citadel','Warhammer','Vallejo','AK','AMMO by MIG','Personal'])+'</select>'+
     '<select id="category" aria-label="Product type"><option value="">All products</option>'+opts(['Primers','Pigments','Washes','Paints'])+'</select></div>';
-  show(log?'Choose a paint':'Add paint',(log?sources:btn('scan','Scan a barcode','barcode','secondary','rack'))+
+  show(log?'Choose a paint':'Add paint',(log?'':btn('scan','Scan a barcode','barcode','secondary','rack'))+
     field('Paint or material',input('paintQuery','','Name, brand, code or hex'))+controls+'<div id="matches"></div>',log?btn('returnLog','Back to step','back'):'');
   matches();
   if(!log)$('#paintQuery').focus();
-}
-function switchPaintSource(key){
-  for(const b of sheet.querySelectorAll('.paintSources button'))b.setAttribute('aria-pressed',String(b.dataset.v===key));
-  matches();
 }
 function paintMatch(p,log){
   const stock=log?C.stock(db,p.name):null;
@@ -1196,23 +1189,27 @@ function paintMatch(p,log){
   return '<button class="potrow" data-act="choosePaint" data-v="'+esc(p.name)+'" '+(selected?'disabled':'')+'>'+dot(p.name,true)+
     '<span class="grow"><strong>'+esc(p.name)+'</strong><small>'+esc(productInfo(p,true))+'</small>'+detail+'</span>'+icon(selected?'check':'plus',16)+'</button>';
 }
-function matches(more=false){
-  if(!more)resultLimit=24;
+function matches(more){
+  if(more)resultLimits[more]+=40;
+  else resultLimits.rack=resultLimits.catalogue=24;
   const q=$('#paintQuery').value.trim();
-  const log=!!$('.paintSources'),rack=!!$('.paintSources [data-v=rack][aria-pressed=true]');
-  const source=listPaints(rack);
-  const list=C.searchPaints(source,q,$('#brand').value,$('#category').value);
-  if(rack&&!list.length){
-    $('#matches').innerHTML=sub(source.length?'No matching paint on your rack.':'No paints on hand yet. Find a paint in the catalogue or add a custom one.')+
-      btn('paintSource','Search full catalogue','search','wide secondary','catalogue');
-    return;
-  }
+  const log=!!sheet.querySelector('[data-act=returnLog]');
+  const list=C.searchPaints(listPaints(),q,$('#brand').value,$('#category').value);
+  const rack=log?C.rackPaints(db,list):[],owned=new Set(rack);
+  const other=rack.length?list.filter(p=>!owned.has(p)):list;
   const exact=q&&(list.some(p=>C.normal(p.name)===C.normal(q)||p.productId&&C.lookup(p.title)===C.lookup(q))||list[0]?.codes?.includes(C.lookup(q)));
-  const custom=!rack&&q&&!exact?btn('choosePaint','Add custom “'+esc(q)+'”','plus','plain',q):'';
-  $('#matches').innerHTML='<div class="matchCount"><small>'+list.length+(list.length===1?' match':' matches')+'</small>'+custom+'</div>'+
-    (log&&!rack&&!editing.event?sub('Choose “Add my pot” in the step to save a new paint to your rack.'):'')+
-    list.slice(0,resultLimit).map(p=>paintMatch(p,log)).join('')+
-    (list.length>resultLimit?btn('morePaints','Show more','down','wide secondary'):'');
+  const custom=q&&!exact?btn('choosePaint','Add custom “'+esc(q)+'”','plus','plain',q):'';
+  function section(key,title,items){
+    if(!items.length)return '';
+    const limit=resultLimits[key];
+    return '<section data-results="'+key+'">'+
+      (log?'<h3>'+title+' <span>'+items.length+'</span></h3>':'')+
+      items.slice(0,limit).map(p=>paintMatch(p,log)).join('')+
+      (items.length>limit?btn('morePaints','Show more','down','wide secondary',key):'')+'</section>';
+  }
+  const count=list.length+(list.length===1?' match':' matches');
+  $('#matches').innerHTML=(!log||custom||!list.length?'<div class="matchCount"><small>'+count+'</small>'+custom+'</div>':'')+
+    section('rack','My rack',rack)+section('catalogue','Catalogue',other);
 }
 function updateNote(){
   const e=editing, note=$('#logNote').value;
@@ -1434,8 +1431,8 @@ const actions={
     const event={id:C.id(),date:C.now(),note:'Skipped',next:'',photo:'',paints:[],skipped:true};
     for(const m of C.group(d))if(row.waiting.includes(m.id))m.steps.find(s=>s.id===row.id).done=event;
   },'Step skipped'),
-  findPaint:()=>paintSearch(true),paintSource:switchPaintSource,returnLog:logForm,
-  method:v=>setTool(...v.split('|')),morePaints:()=>{resultLimit+=40;matches(true)},
+  findPaint:()=>paintSearch(true),returnLog:logForm,
+  method:v=>setTool(...v.split('|')),morePaints:matches,
   choosePaint:n=>{
     editing.removed=editing.removed.filter(x=>x!==n);
     if(!editing.uses.some(u=>u.name===n)){

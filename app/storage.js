@@ -10,6 +10,7 @@ const Library=(()=>{
       (Number.isFinite(v)&&v>0||draft&&string(v)&&v.length<=12))&&
     (a.consistency===undefined||core.adjustable(a.method)&&core.consistencies.includes(a.consistency))&&
     (a.mix===undefined||core.adjustable(a.method)&&string(a.mix)&&a.mix.length<=100)&&
+    (a.brushType===undefined||a.method==='Paintbrush'&&core.brushTypes.includes(a.brushType))&&
     (a.brushSize===undefined||string(a.brushSize)&&a.brushSize.length<=24&&a.method==='Paintbrush');
   function validDraft(d,db,core=Desk){
     if(!d||!Array.isArray(d.ids)||!d.ids.length||!d.ids.every(id)||!strings(d.keys)||!strings(d.removed))return false;

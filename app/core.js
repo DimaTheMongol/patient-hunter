@@ -82,11 +82,13 @@ const Desk = (() => {
   const stageIndex=m=>stages.indexOf(milestone(m));
   const complete=m=>stageIndex(m)>=stages.indexOf('Painted');
   const methods=['Airbrush','Paintbrush','Spray can','Sponge','Other'];
+  const brushTypes=['Round','Detail','Flat','Angled','Filbert','Liner','Round drybrush','Flat drybrush',
+    'Weathering brush','Stippling brush','Wash brush','Fan brush','Basing brush','Other'];
   const consistencies=['Very thin','Thin','Medium','Thick','Viscous'];
   const adjustable=method=>method==='Airbrush'||method==='Paintbrush';
   function setMethod(u,method){
     u.method=method;
-    if(method!=='Paintbrush')delete u.brushSize;
+    if(method!=='Paintbrush'){delete u.brushType;delete u.brushSize}
     if(method!=='Airbrush'){delete u.psi;delete u.nozzleMm}
     if(!adjustable(method)){delete u.consistency;delete u.mix}
   }
@@ -639,6 +641,7 @@ const Desk = (() => {
   function applications(d){
     return d.uses.filter(u=>u.method).map(u=>{
       const a={name:u.name,method:u.method};
+      if(u.method==='Paintbrush'&&u.brushType)a.brushType=u.brushType;
       if(u.method==='Paintbrush'&&u.brushSize?.trim())a.brushSize=u.brushSize.trim();
       if(adjustable(u.method)){
         if(u.consistency)a.consistency=u.consistency;
@@ -855,7 +858,7 @@ const Desk = (() => {
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
-          recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
+          recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;
