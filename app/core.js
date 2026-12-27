@@ -16,6 +16,14 @@ const Desk = (() => {
   const stageIndex=m=>stages.indexOf(m.stage);
   const complete=m=>stageIndex(m)>=stages.indexOf('Painted');
   const methods=['Airbrush','Paintbrush','Spray can','Sponge','Other'];
+  const consistencies=['Very thin','Thin','Medium','Thick','Viscous'];
+  const adjustable=method=>method==='Airbrush'||method==='Paintbrush';
+  function setMethod(u,method){
+    u.method=method;
+    if(method!=='Paintbrush')delete u.brushSize;
+    if(method!=='Airbrush'){delete u.psi;delete u.nozzleMm}
+    if(!adjustable(method)){delete u.consistency;delete u.mix}
+  }
   const sizes={Square:['20','25','30','40','50','60'],Rectangle:['25×50','30×60','40×60','50×75','50×100','60×100','100×150'],
     Round:['25','28','28.5','32','40','50','60','80','100','130','160'],Oval:['35×60','42×75','52×90','70×105','92×120','105×170']};
   const bases=Object.entries(sizes).flatMap(([shape,list])=>list.map(s=>s+' mm '+shape.toLowerCase()));
@@ -170,8 +178,24 @@ const Desk = (() => {
       uses:d.paints.map(name=>({name,pot:'',...d.applications?.find(a=>a.name===name)}))};
   }
   function applications(d){
-    return d.uses.filter(u=>u.method).map(u=>({name:u.name,method:u.method,
-      ...(u.method==='Paintbrush'&&u.brushSize?.trim()?{brushSize:u.brushSize.trim()}:{})}));
+    return d.uses.filter(u=>u.method).map(u=>{
+      const a={name:u.name,method:u.method};
+      if(u.method==='Paintbrush'&&u.brushSize?.trim())a.brushSize=u.brushSize.trim();
+      if(adjustable(u.method)){
+        if(u.consistency)a.consistency=u.consistency;
+        if(u.mix?.trim())a.mix=u.mix.trim();
+      }
+      if(u.method==='Airbrush'){
+        for(const [key,label] of [['psi','pressure in PSI'],['nozzleMm','nozzle size in mm']]){
+          const raw=String(u[key]??'').trim().replace(',','.');
+          if(!raw)continue;
+          if(!/^(?:\d+\.?\d*|\.\d+)$/.test(raw)||!Number.isFinite(Number(raw))||Number(raw)<=0)
+            throw Error('Enter a positive number for '+label+' on '+u.name+' or leave it blank.');
+          a[key]=Number(raw);
+        }
+      }
+      return a;
+    });
   }
   function revise(db,d){
     const unit=db.units.find(u=>u.id===d.unit),targets=unit&&logTargets(unit,d.event);
@@ -349,7 +373,7 @@ const Desk = (() => {
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,active,group,next,current,eligible,focus,barcode,rememberPaint,
-          methods,bases,rankWidths,validWidths,layout,complete,ranks,totals,
+          methods,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,insert,stock,supplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

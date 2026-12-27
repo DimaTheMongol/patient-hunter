@@ -273,11 +273,17 @@ async function run(){
     await p.selectOption('[data-facet=tribe]','North');assert.equal(await p.locator('.modelrow').count(),1);
     await act('resetFilters');await act('pick');
     await act('log');await fill('logNote','Airbrushed Vallejo 74.602. Next check the missed edges.');
-    await act('method','0|Airbrush');await act('findPaint');
+    const tool=(index,key)=>'[data-tool="'+index+'"][data-setting="'+key+'"]';
+    await act('method','0|Airbrush');
+    await p.fill(tool(0,'psi'),'18.5');await p.fill(tool(0,'nozzleMm'),'0,35');
+    await p.selectOption(tool(0,'consistency'),'Very thin');await p.fill(tool(0,'mix'),'3 paint to 1 thinner');
+    await p.locator('.toolSettings').scrollIntoViewIfNeeded();await snap('airbrush');
+    await act('findPaint');
     await p.selectOption('#brand','AK');await p.selectOption('#category','Pigments');
     await fill('paintQuery','AK 042');await p.locator('#matches .potrow').first().waitFor();await snap('pigment');
     await p.locator('#matches .potrow').first().click();await act('method','1|Paintbrush');
-    await p.fill('[data-size="1"]','00');await p.locator('#uses').scrollIntoViewIfNeeded();await snap('tools');
+    await p.fill('[data-size="1"]','00');await p.selectOption(tool(1,'consistency'),'Thick');
+    await p.locator('.toolSettings').last().scrollIntoViewIfNeeded();await snap('tools');
     await p.setInputFiles('#photoInput',path.resolve('app/mark-192.png'));
     await p.waitForSelector('#photo img');await p.getByText('Private draft saved',{exact:true}).waitFor();
     const draft=(await get()).draft;
@@ -287,17 +293,25 @@ async function run(){
     await act('close');await noModal();
     await desk.act('tab','bench');await desk.p.evaluate(()=>window.dispatchEvent(new Event('online')));
     await desk.act('draft');assert.equal(await desk.p.inputValue('[data-size="1"]'),'00');
+    assert.equal(await desk.p.inputValue(tool(0,'nozzleMm')),'0,35');
+    assert.equal(await desk.p.inputValue(tool(1,'consistency')),'Thick');
     await desk.act('complete');await desk.noModal();
     const saved=(await get()).db;
     assert.equal(saved.units[0].models[0].stage,'Primed');
     assert.deepEqual(saved.units[0].models[0].steps[0].done.applications,[
-      {name:'Vallejo 70.602 · Black',method:'Airbrush'},
-      {name:'AK042 · European Earth',method:'Paintbrush',brushSize:'00'}
+      {name:'Vallejo 70.602 · Black',method:'Airbrush',psi:18.5,nozzleMm:0.35,consistency:'Very thin',mix:'3 paint to 1 thinner'},
+      {name:'AK042 · European Earth',method:'Paintbrush',brushSize:'00',consistency:'Thick'}
     ]);
     assert.equal(saved.pots.length,0);
     assert.ok(saved.units[0].models.every(m=>m.steps[0].pass==='Priming'));
     assert.equal((await fetch(url+draft.photo)).status,200);
     await p.reload();await p.waitForSelector('.thumb');
+    await act('step','0');await act('editLog');
+    assert.equal(await p.inputValue(tool(0,'nozzleMm')),'0.35');
+    await p.fill(tool(0,'psi'),'21');await p.selectOption(tool(1,'consistency'),'Thin');
+    await act('complete');await noModal();await act('history');
+    assert.match(await p.innerText('.history'),/21 PSI · 0.35 mm nozzle · Very thin/);
+    assert.match(await p.innerText('.history'),/size 00 · Thin/);await snap('settings-history');await act('close');
     await act('pass','Basecoats');await act('insert');await fill('steps','Use Khorne Red');await act('addSteps');await noModal();
     await act('log');await act('scan','log');await scanPhoto('5011921196166');await scan('confirm');
     await p.selectOption('[data-pot]','new');await act('complete');await noModal();

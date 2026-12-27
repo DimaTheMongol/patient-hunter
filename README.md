@@ -37,7 +37,9 @@ Choose the formation pencil or **New unit → Formation**. Enter **Ranks** to di
 
 **Paint rack → Add paint** and **Log step → Add paint** search 3,569 reference products by brand, name, product number and hex value. Filter for primers or pigments. A product code in a note can also add the corresponding paint. Try `74.602` for Vallejo Black Surface Primer, `AK042` for European Earth or `A.MIG-3002` for Light Dust. Verify the suggested product, especially when two paints have similar names. A barcode can be linked after checking the label on the first scan.
 
-Choose **Airbrush** or **Paintbrush** on each paint in the step. Tap a selected tool again to clear it. Brush sizes accept text such as `00` or `3/0`. **More** includes spray can, sponge and other. Tool choices follow the paint through drafts, history and exports. **Component schemes** identify a variation for a specific part, such as grey fur. Use **Varnish** for the protective coat and its sheen.
+Choose a tool for each paint while logging or editing a step. **Airbrush** reveals pressure in PSI and nozzle size in millimetres. Enter decimals with a dot or comma. **Paintbrush** takes sizes such as `00` or `3/0`. Both let you select consistency from very thin to viscous and describe the mix, such as “3 drops paint, 1 drop thinner”. All settings are optional. Switching between these tools preserves consistency and mix and clears the previous tool’s size and pressure settings. Tap a selected tool again to clear it. **More** includes spray can, sponge and other.
+
+Tool settings follow the paint through drafts, history and exports. **Component schemes** identify a variation for a specific part, such as grey fur. Use **Varnish** for the protective coat and its sheen.
 
 ## Save a clan or other choice
 

@@ -7,6 +7,31 @@ const L=require('../app/storage.js');
 const vm=require('node:vm');
 const rows=vm.runInNewContext(require('node:fs').readFileSync('app/paints.js','utf8')+';paintSource');
 const list=D.catalogue(Array.from(rows));
+t('Tool settings accept decimal commas, retain shared details and clear incompatible fields',()=>{
+  const db=dbWithRiders(1),u={name:'Primer',pot:'',method:'Airbrush',psi:'18.5',nozzleMm:',35',consistency:'Thin',mix:'3 to 1'};
+  const event=log(db,D.next(D.current(db)),[u]);
+  assert.deepEqual(event.applications[0],{name:'Primer',method:'Airbrush',psi:18.5,nozzleMm:0.35,consistency:'Thin',mix:'3 to 1'});
+  const draft=D.editDraft(db,event.id),paint=draft.uses[0];
+  D.setMethod(paint,'Paintbrush');paint.brushSize='00';
+  assert.equal(paint.psi,undefined);assert.equal(paint.nozzleMm,undefined);
+  D.revise(db,draft);L.validate(db);
+  assert.deepEqual(D.current(db).steps[0].done.applications[0],{name:'Primer',method:'Paintbrush',brushSize:'00',consistency:'Thin',mix:'3 to 1'});
+  D.setMethod(paint,'Airbrush');assert.equal(paint.brushSize,undefined);
+  D.setMethod(paint,'Sponge');assert.equal(paint.mix,undefined);assert.equal(paint.consistency,undefined);
+});
+t('Drafts allow unfinished decimal input but publishing and restore validate equipment settings',()=>{
+  const db=dbWithRiders(1),e=log(db,D.next(D.current(db)),[{name:'Blue',method:'Airbrush'}]);
+  const d=D.editDraft(db,e.id);
+  for(const invalid of ['-1','0','18psi','0..2','1e4']){
+    d.uses[0].psi=invalid;assert.ok(L.validDraft(d,db));assert.throws(()=>D.revise(db,d),/PSI/);
+  }
+  for(const invalid of [{psi:-1},{nozzleMm:0},{consistency:'bad'},{mix:'x'.repeat(101)},{method:'Paintbrush',psi:10}]){
+    const bad=structuredClone(db);Object.assign(D.current(bad).steps[0].done.applications[0],invalid);
+    assert.throws(()=>L.validate(bad));
+  }
+  d.uses[0].psi='';D.revise(db,d);L.validate(db);
+  assert.deepEqual(D.current(db).steps[0].done.applications,[{name:'Blue',method:'Airbrush'}]);
+});
 t('Step deletion follows the selection and only removes a photo after its last use',()=>{
   const db=dbWithRiders(3),u=D.active(db),photo='/api/photo/'+'d'.repeat(64);
   const event=D.finishLog(db,{ids:u.models.map(m=>m.id),pass:'Priming',title:'Primer',part:'Primer',

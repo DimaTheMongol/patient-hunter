@@ -5,14 +5,18 @@ const Library=(()=>{
   const strings=a=>Array.isArray(a)&&a.every(string);
   const media=s=>string(s)&&/^\/api\/photo\/[a-f0-9]{64}$/.test(s);
   const check=ok=>{if(!ok)throw Error('Invalid journal backup. No changes made.')};
-  const validMethod=(a,core)=>a&&string(a.name)&&(!a.method||core.methods.includes(a.method))&&
+  const validMethod=(a,core,draft=false)=>a&&string(a.name)&&(!a.method||core.methods.includes(a.method))&&
+    [a.psi,a.nozzleMm].every(v=>v===undefined||a.method==='Airbrush'&&
+      (Number.isFinite(v)&&v>0||draft&&string(v)&&v.length<=12))&&
+    (a.consistency===undefined||core.adjustable(a.method)&&core.consistencies.includes(a.consistency))&&
+    (a.mix===undefined||core.adjustable(a.method)&&string(a.mix)&&a.mix.length<=100)&&
     (a.brushSize===undefined||string(a.brushSize)&&a.brushSize.length<=24&&a.method==='Paintbrush');
   function validDraft(d,db,core=Desk){
     if(!d||!Array.isArray(d.ids)||!d.ids.length||!d.ids.every(id)||!strings(d.keys)||!strings(d.removed))return false;
     const unit=db.units.find(u=>u.id===d.unit);
     return !!unit && d.ids.every(i=>unit.models.some(m=>m.id===i)) &&
       [d.title,d.pass,d.part,d.note,d.next].every(string) && (!d.photo||media(d.photo)) &&
-      Array.isArray(d.uses)&&d.uses.every(p=>validMethod(p,core)&&string(p.pot));
+      Array.isArray(d.uses)&&d.uses.every(p=>validMethod(p,core,true)&&string(p.pot));
   }
   function validate(db,core=Desk,archive=false){
     const group=g=>['game','faction','army','tribe'].every(k=>g[k]==null||string(g[k]))&&strings(g.tags||[]);

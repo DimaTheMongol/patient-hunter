@@ -50,7 +50,8 @@
 
 - I can search 3,569 Citadel, Vallejo, AK and AMMO by MIG products by name, code, brand or approximate hex colour.
 - I can filter the catalogue for primers and pigments and recognise product numbers in notes.
-- I can record a tool for each paint in a step, including a paintbrush size, and see it in the saved recipe.
+- I can record or edit each paint’s air pressure and nozzle size or paintbrush size and see them in the saved recipe.
+- I can record each paint’s consistency and mix and recover those details in drafts, history and backups.
 - I can enter personal paints, tools and basing materials.
 - I can import a paint list and review the difference from the stock already recorded.
 - I can track a pot’s condition, last check and last use.

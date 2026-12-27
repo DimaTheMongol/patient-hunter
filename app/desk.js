@@ -55,7 +55,9 @@ const swatch=name=>{
 function usedSwatch(name,event){
   const a=event?.applications?.find(x=>x.name===name);
   if(!a)return swatch(name);
-  return '<span class="usedPaint">'+swatch(name)+'<small>'+icon(methodIcon(a.method),16)+esc(a.method)+(a.brushSize?' · size '+esc(a.brushSize):'')+'</small></span>';
+  const settings=[a.method,a.brushSize&&'size '+a.brushSize,a.psi&&a.psi+' PSI',a.nozzleMm&&a.nozzleMm+' mm nozzle',a.consistency].filter(Boolean);
+  return '<span class="usedPaint">'+swatch(name)+'<small>'+icon(methodIcon(a.method),16)+esc(settings.join(' · '))+'</small>'+
+    (a.mix?'<small>Mix · '+esc(a.mix)+'</small>':'')+'</span>';
 }
 const labelOf=u=>u.army||u.faction||u.tribe||'Collection';
 const header=$('#header');
@@ -609,14 +611,20 @@ function photoHTML(){
 function applicationHTML(u,i){
   const methods=['Airbrush','Paintbrush'].map(m=>'<button type="button" class="toolChoice" data-act="method" data-v="'+i+'|'+m+'" aria-pressed="'+(u.method===m)+'">'+icon(methodIcon(m),18)+m+'</button>').join('');
   const more='<select data-method="'+i+'" aria-label="Other method for '+esc(u.name)+'"><option value="">'+(C.methods.slice(2).includes(u.method)?'Clear':'More…')+'</option>'+opts(C.methods.slice(2),u.method)+'</select>';
-  const size=u.method==='Paintbrush'?'<label class="sizeLine"><span>Brush size</span><input data-size="'+i+'" value="'+esc(u.brushSize)+'" maxlength="24" list="brushSizes" placeholder="e.g. 00 or 2" autocomplete="off"></label>':'';
-  return '<div class="toolOptions" role="group" aria-label="Application for '+esc(u.name)+'">'+methods+more+'</div>'+size;
+  const setting=(key,label,attrs)=>field(label,'<input data-tool="'+i+'" data-setting="'+key+'" value="'+esc(u[key])+'" autocomplete="off" '+attrs+'>');
+  const consistency=field('Consistency','<select data-tool="'+i+'" data-setting="consistency"><option value="">Unspecified</option>'+opts(C.consistencies,u.consistency)+'</select>');
+  const air=u.method==='Airbrush';
+  const settings=!C.adjustable(u.method)?'':'<div class="toolSettings">'+
+    (air?setting('psi','Pressure (PSI)','inputmode="decimal" maxlength="12" placeholder="e.g. 18"')+
+         setting('nozzleMm','Nozzle (mm)','inputmode="decimal" maxlength="12" placeholder="e.g. 0.3"'):
+         setting('brushSize','Brush size','data-size="'+i+'" maxlength="24" list="brushSizes" placeholder="e.g. 00 or 2"'))+
+    consistency+setting('mix','Mix (optional)','maxlength="100" placeholder="Paint and thinner ratio"')+'</div>';
+  return '<div class="toolOptions" role="group" aria-label="Application for '+esc(u.name)+'">'+methods+more+'</div>'+settings;
 }
 function setTool(i,method){
   const u=editing.uses[i];
   if(!u)return;
-  u.method=u.method===method?'':method;
-  if(u.method!=='Paintbrush')delete u.brushSize;
+  C.setMethod(u,u.method===method?'':method);
   u.auto=false;
   $('#uses').innerHTML=usesHTML();keep();
 }
@@ -888,7 +896,11 @@ document.addEventListener('input',e=>{
   if(el.id==='collectionQuery'){collectionQuery=el.value;$('#collectionResults').innerHTML=collectionResults()}
   if(el.id==='rackSearch'){search=el.value;$('#potlist').innerHTML=rackList()}
   if(el.id==='paintQuery')matches();
-  if(el.hasAttribute('data-size')){editing.uses[el.dataset.size].brushSize=el.value;keep()}
+  if(el.hasAttribute('data-setting')){
+    const u=editing.uses[el.dataset.tool],key=el.dataset.setting;
+    if(el.value)u[key]=el.value;else delete u[key];
+    keep();
+  }
   if(el.id==='logNote')updateNote();
   if(el.dataset.partChoice){
     const custom=$('#'+el.dataset.partChoice+'New');
