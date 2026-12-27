@@ -1,5 +1,6 @@
 {
   "name": "patient-hunter-journal",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
     "build": "node tools/package.js",

@@ -1,5 +1,7 @@
 # Patient Hunter
 
+[v0.1 release notes](CHANGELOG.md)
+
 [Open the journal](https://patient-hunter.space/) · [User stories and priorities](STORIES.md) · [GitHub issues](https://github.com/DimaTheMongol/patient-hunter/issues)
 
 One shared painting journal lives on Cloudflare. Everyone can read saved models, stories, plans, photos and stock. The owner can edit, resume a private step draft and recover earlier versions. The journal starts empty. The paint reference list is separate from owned supplies. The website ignores old browser journals.
