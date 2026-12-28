@@ -274,7 +274,7 @@ async function run(){
     mismatch.units[0].models[0].choices.Fur='Grey wolf';
     assert.ok((await put(mismatch.rev,mismatch)).ok);
     await p.reload();await act('pass','Basecoats');await p.click('.variantStep>summary');
-    await act('fixScheme');await snap('correct');await act('confirmLogChange');await noModal();
+    await act('viewSessions');await act('step','0:0');await act('fixScheme');await snap('correct');await act('confirmLogChange');await noModal();
     const fixed=(await get()).db.units[0].models[0].steps[0];
     assert.equal(fixed.finish,'Grey wolf');assert.deepEqual(fixed.done,originalLog.units[0].models[0].steps[0].done);
     const afterCorrection=(await get()).db;
@@ -284,7 +284,7 @@ async function run(){
     assert.ok((await put(partial.rev,partial)).ok);
     await p.reload();await act('pass','Basecoats');await p.click('.variantStep>summary');
     assert.deepEqual(await p.locator('.variantHeading strong').allTextContents(),['Grey wolf','Dark Grey']);
-    assert.match(await p.innerText('.variantHeading'),/1 of 2 complete/);
+    assert.match(await p.innerText('.variantHeading'),/1 completed · 1 pending/);
     await p.locator('.variantStep').scrollIntoViewIfNeeded();await snap('shared-recipe');
     await p.locator('.schemeCluster>summary').first().click();await act('partRecipes','Fur');
     assert.equal(await p.locator('.historyPosition').count(),2);await act('close');
@@ -297,12 +297,16 @@ async function run(){
     assert.notEqual(completedPair[1].steps[0].done.id,pair[0].steps[0].done.id);
     await p.click('.variantStep>summary');
     assert.equal(await p.locator('.variantHeading').count(),2);
+    assert.equal(await p.locator('.schemeSession').count(),0);
+    assert.match(await p.innerText('.sessionSummary'),/2 completed · 13 pending/);
+    await act('viewSessions');assert.equal(await p.locator('.schemeSession').count(),3);
+    await act('step','0:0');await act('viewSessions',undefined,'#sheet ');await act('close');
     assert.ok((await put((await get()).db.rev,afterCorrection)).ok);
     await p.reload();await act('pass','Basecoats');
-    await p.click('.variantStep>summary');await act('step','0:0');await act('moveLog');
+    await p.click('.variantStep>summary');await act('viewSessions');await act('step','0:0');await act('moveLog');
     await p.selectOption('#moveTarget','Dark Grey');await act('confirmLogChange');await noModal();
     assert.equal((await get()).db.units[0].models.filter(m=>m.steps[0].done).length,14);
-    await p.click('.variantStep>summary');await act('step','0:1');await act('clearLog');await act('confirmLogChange');await noModal();
+    await p.click('.variantStep>summary');await act('viewSessions');await act('step','0:1');await act('clearLog');await act('confirmLogChange');await noModal();
     assert.ok((await get()).db.units[0].models.every(m=>m.steps.length===1&&!m.steps[0].done));
     assert.ok((await put((await get()).db.rev,originalLog)).ok);
     await p.reload();await act('pass','Basecoats');
@@ -376,9 +380,11 @@ async function run(){
     assert.deepEqual((await get()).db.units.map(u=>u.models.length),[10,5]);
     await act('undo',undefined,'footer ');await p.waitForSelector('[data-model="'+source.models[14].id+'"]');
     await p.locator('.baseCell').first().click();await p.click('[data-edit-model]:visible');
-    await p.check('#character');await p.selectOption('#specialRole','Champion');await act('updateModel');await noModal();
+    assert.deepEqual(await p.locator('#specialRole option').allTextContents(),['No special role','Unit commander','Champion','Musician','Banner bearer','Special weapon','Special model','+ Add a role…']);
+    await p.check('#character');await p.selectOption('#characterType','Warlord');
+    await p.selectOption('#specialRole','Champion');await act('updateModel');await noModal();
     assert.equal(await p.locator('.characterBase').count(),1);
-    assert.match(await p.getAttribute('.characterBase.specialBase','aria-label'),/Character · Champion/);
+    assert.match(await p.getAttribute('.characterBase.specialBase','aria-label'),/Character · Warlord · Champion/);
     for(const [i,role] of ['Musician','Banner bearer','Unit commander'].entries()){
       await p.locator('.baseCell').nth(i+1).click();await p.click('[data-edit-model]:visible');
       assert.ok(!await p.isChecked('#character'));
@@ -386,7 +392,11 @@ async function run(){
     }
     const marked=p.locator('.formationCard:first-child');
     await marked.locator('.rankBoard').scrollIntoViewIfNeeded();
-    assert.equal(await marked.locator('.roleMark').count(),4);
+    assert.equal(await marked.locator('.baseMarks .roleMark').count(),4);
+    assert.equal(await marked.locator('.baseMarks .characterMark').count(),1);
+    assert.deepEqual(await marked.locator('.characterBase .badgeBox').evaluateAll(xs=>xs.map(x=>[x.offsetWidth,x.offsetHeight])),[[17,17],[17,17]]);
+    const badgeLines=await marked.locator('.cardHead .badgeBox').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
+    assert.equal(badgeLines.length,2);assert.equal(badgeLines[0],badgeLines[1]);
     assert.equal(await marked.locator('.rankRoles .specialBadge').count(),4);
     await snap('special-roles');
     await fill('collectionQuery','#special');
@@ -395,6 +405,7 @@ async function run(){
     await p.locator('.characterBase').click();assert.match(await p.innerText('.rankSelection'),/Champion/);
     await p.click('[data-edit-model]:visible');
     assert.equal(await p.inputValue('#specialRole'),'Champion');
+    assert.equal(await p.inputValue('#characterType'),'Warlord');
     await p.selectOption('#specialRole',{index:0});await act('updateModel');await noModal();
     assert.equal(await p.locator('.characterBase:not(.specialBase)').count(),1);
     await p.locator('.baseCell').nth(4).click();await p.click('[data-edit-model]:visible');

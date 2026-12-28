@@ -24,6 +24,7 @@ const Library=(()=>{
   }
   function validate(db,core=Desk,archive=false){
     const group=g=>(g.character===undefined||typeof g.character==='boolean')&&
+      (g.characterType===undefined||g.character&&string(g.characterType)&&g.characterType.trim()&&g.characterType.length<=36)&&
       ['game','faction','army','tribe'].every(k=>g[k]==null||string(g[k]))&&strings(g.tags||[]);
     check(db&&Array.isArray(db.units)&&Array.isArray(db.pots)&&strings(db.selection));
     if(db.savedChoices!==undefined)check(Array.isArray(db.savedChoices)&&db.savedChoices.every(v=>

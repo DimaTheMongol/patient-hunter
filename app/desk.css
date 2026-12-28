@@ -217,8 +217,8 @@ aside .paper+.paper,aside .reference{margin-top:18px}
 .stageSupplies .status{flex:none}
 .stageSupplies .status.low,.stageSupplies .status.missing{color:var(--danger);font-weight:700}
 .supplyLabel{color:var(--cyan);font:600 12px var(--mono);letter-spacing:1px;text-transform:uppercase;margin:14px 18px 3px}
-.schemeCluster>summary,.variantStep>summary,.variantModels summary{list-style:none;cursor:pointer}
-.schemeCluster>summary::-webkit-details-marker,.variantStep>summary::-webkit-details-marker,.variantModels summary::-webkit-details-marker{display:none}
+.schemeCluster>summary,.variantStep>summary{list-style:none;cursor:pointer}
+.schemeCluster>summary::-webkit-details-marker,.variantStep>summary::-webkit-details-marker{display:none}
 .schemeCluster>summary,.variantHeading,.clusterActions{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .schemeCluster>summary{padding:calc(6px + var(--row-pad) * .5) 15px;border-top:1px solid var(--edge)}
 .schemeCluster[open]>summary{background:var(--strong);box-shadow:inset 3px 0 var(--cyan)}
@@ -235,10 +235,9 @@ aside .paper+.paper,aside .reference{margin-top:18px}
 .variantHeading{margin-bottom:8px}
 .variantHeading strong{color:var(--cyan);font:600 18px var(--title)}
 .variantEntry .rowActions{margin:6px 0;font-size:13px}
-.variantModels{min-width:0;max-width:100%}
-.variantModels summary{color:var(--cyan);padding:11px 0}
-.variantModels summary:before{content:'+ ';font-weight:700}
-.variantModels[open] summary:before{content:'− '}
+.variantStep[open] .stepMeta small{display:none}
+.sessionSummary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid var(--line);font-size:14px}
+.sessionSummary .secondary{flex:none;min-height:38px;padding:6px 13px}
 .schemeSession{display:flex;align-items:center;gap:8px;border-top:1px solid var(--edge);padding:9px 0;font-size:14px}
 .schemeSession small{display:block;overflow-wrap:anywhere;margin-top:3px}
 .schemeSession button{flex:none}
@@ -569,7 +568,8 @@ footer,footer div{flex-wrap:wrap}
 .orgFields,.collectionFilters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .orgFields .field{margin:0}
 .collectionFilters{grid-template-columns:2fr repeat(4,minmax(110px,1fr)) auto;align-items:center}
-.cardHead{display:flex;background:var(--strong);align-items:center;padding-right:12px;border-bottom:1px solid var(--edge)}
+.cardHead{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--strong);align-items:center;padding-right:12px;border-bottom:1px solid var(--edge)}
+.cardHead>.badgeRow{grid-column:1/-1;margin:-3px 0 13px 17px}
 .cardHead .unitCard{background:none;border:0;min-width:0}
 .cardTitle{display:block;font:600 23px/1.25 var(--title);margin-top:5px;overflow-wrap:anywhere}
 .cardHead>.plain{flex:none;font-size:13px}
@@ -630,7 +630,14 @@ footer,footer div{flex-wrap:wrap}
 .inside .nameAndCount .field{margin:0}
 :root{--gold:#ffcc6c}
 [data-display=halo]{--gold:#8a5100}
-.characterBadge{color:var(--gold);font:600 13px/1.4 var(--ui);letter-spacing:.2px}
+.badgeRow,.rankRoles{display:flex;align-items:center;flex-wrap:wrap;gap:6px 13px}
+.characterBadge,.specialBadge{display:inline-flex;align-items:center;gap:6px;font:600 13px/1.4 var(--ui);overflow-wrap:anywhere}
+.characterBadge{color:var(--gold)}
+.specialBadge{color:var(--good)}
+.badgeBox{display:inline-grid;place-items:center;width:17px;height:17px;flex:none;border-radius:4px;color:var(--panel)}
+.badgeBox svg{stroke-width:2.4}
+.characterMark{background:var(--gold)}
+.roleMark{background:var(--good)}
 .cardHead:has(.characterBadge),.modelrow:has(.characterBadge){box-shadow:inset 3px 0 var(--gold)}
 .paper:has(>.cardHead .characterBadge){border-color:var(--gold)}
 .roleField{background:var(--strong);border:1px solid var(--edge);padding:10px 12px;margin:14px 0}
@@ -650,13 +657,11 @@ footer,footer div{flex-wrap:wrap}
 .schemeLog+.schemeLog{border-top:1px solid var(--line)}
 .schemeLog label:not([hidden]){display:flex;align-items:center;gap:9px;min-height:42px;cursor:pointer;color:var(--cyan)}
 .rank .baseCell.characterBase{border:2px solid var(--gold)}
-.rank .baseCell.characterBase:before{content:'★';position:absolute;top:-5px;left:-4px;padding:0 2px;background:var(--panel);color:var(--gold);font-size:12px;line-height:14px;border-radius:50%}
-.specialBadge{display:inline-flex;align-items:center;gap:5px;color:var(--good);font:600 13px/1.4 var(--ui);letter-spacing:.2px;overflow-wrap:anywhere}
-.specialBadge svg,.roleMark svg{flex:none;stroke-width:2.4}
-.rankRoles{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:10px}
+.rankRoles{margin-top:10px}
 .modelrow:has(.specialBadge):not(:has(.characterBadge)){box-shadow:inset 3px 0 var(--good)}
 .rank .baseCell.specialBase:not(.characterBase){border:2px solid var(--good)}
-.rank .roleMark{position:absolute;right:-4px;top:-9px;display:grid;place-items:center;width:17px;height:17px;border-radius:4px;color:var(--panel);background:var(--good);box-shadow:0 0 0 1px var(--panel);pointer-events:none}
+.baseMarks{position:absolute;right:-4px;top:-9px;display:flex;gap:2px;pointer-events:none}
+.baseMarks .badgeBox{box-shadow:0 0 0 1px var(--panel)}
 .rankTools [hidden],#splitFields[hidden],#unitFields[hidden],#resizeReview[hidden]{display:none}
 .rankPreview{display:block;font:600 14px/1.45 var(--mono);color:var(--cyan)}
 .resizeRow{padding:10px 9px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
@@ -800,8 +805,8 @@ footer,footer div{flex-wrap:wrap}
 .rank .baseCell.complete{color:#102331;background:var(--milestone);box-shadow:inset 0 0 0 2px var(--panel)}
 .rank .baseCell[aria-pressed=true]{outline:2px solid var(--hot);outline-offset:1px}
 .rank .baseCell[aria-pressed=true]:after{content:'';position:absolute;right:-3px;top:-3px;width:8px;height:8px;background:var(--hot);border-radius:50%;border:1px solid var(--bg)}
-.rank .baseCell.specialBase[aria-pressed=true]:after{top:auto;bottom:-3px}
-.rank .baseCell.specialBase{padding-top:4px}
+.rank .baseCell:is(.specialBase,.characterBase)[aria-pressed=true]:after{top:auto;bottom:-3px}
+.rank .baseCell:is(.specialBase,.characterBase){padding-top:4px}
 .rank button:disabled{opacity:.28}
 .rankHint .tip{margin:9px 0}
 .rankTools{margin:5px 0 6px;padding-top:12px;border-top:1px solid var(--edge)}

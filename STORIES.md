@@ -32,6 +32,8 @@
 - I can resize a unit, review the exact models leaving it and move them with their painting history or delete erroneous entries.
 - I can mark a model or a whole unit as a character and spot it in the formation or find it with `#character`.
 - I can assign a special role to an individual model, identify it in the formation and search by role independently of character status.
+- I can record a character type on a model or unit and see gold character and teal role badges side by side.
+- I can check completed and pending counts for a painting step and open **View** for the individual sessions.
 - I can see schemes in the model list, change one model’s assignments and correct individual past scheme labels without losing the paint record.
 - I can distinguish inherited tags from tags on the model and suggested tags.
 - I can develop a recipe on either of two matching units and reuse it on the other while tracking each model independently.

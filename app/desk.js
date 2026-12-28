@@ -47,6 +47,7 @@ const paths={
   more:'M5 7h14M5 12h14M5 17h14',
   flag:'M5 22V3c4-3 10 3 15 0v11c-5 3-11-3-15 0',
   commander:'M3 11l9-7 9 7M3 19l9-7 9 7',
+  star:'M12 2l3 6.5 7 .9-5.2 5 1.4 7-6.2-3.5-6.2 3.5 1.4-7-5.2-5 7-.9z',
   champion:'M3 21l5-5m-4-4 8 8m-5-6L17 4l4-1-1 5L10 17',
   music:'M9 17V6l12-3v11M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0m12-3a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0',
   specialist:'M12 2l10 10-10 10L2 12zM9 12h6m-3-3v6',
@@ -110,11 +111,13 @@ const unitLabel=u=>[u.loreName,u.name].filter(Boolean).join(' · ');
 // to disambiguate them without renaming anyone's miniatures.
 const modelLabel=(m,u=unit())=>u.models.some(other=>other!==m&&other.name===m.name)?
   '#'+(u.models.indexOf(m)+1)+' · '+m.name:m.name;
-const characterBadge=(label='Character')=>'<span class="characterBadge">★ '+label+'</span>';
 const roleIcons=new Map([['Unit commander','commander'],['Champion','champion'],['Musician','music'],['Banner bearer','flag']]);
-const roleIcon=role=>icon(roleIcons.get(role)||'specialist',15);
-const specialBadge=role=>'<span class="specialBadge">'+roleIcon(role)+esc(role)+'</span>';
-const modelBadges=m=>(m.character?characterBadge():'')+(m.specialRole?specialBadge(m.specialRole):'');
+const characterMark=()=>'<span class="badgeBox characterMark">'+icon('star',15)+'</span>';
+const roleMark=role=>'<span class="badgeBox roleMark">'+icon(roleIcons.get(role)||'specialist',15)+'</span>';
+const characterBadge=(label='Character')=>'<span class="characterBadge">'+characterMark()+esc(label)+'</span>';
+const specialBadge=role=>'<span class="specialBadge">'+roleMark(role)+esc(role)+'</span>';
+const badgeRow=(a,b)=>a||b?'<span class="badgeRow">'+a+b+'</span>':'';
+const modelBadges=m=>badgeRow(m.character?characterBadge(m.characterType):'',m.specialRole?specialBadge(m.specialRole):'');
 function schemeSummary(m){
   const pairs=Object.entries(m.choices).filter(([,name])=>name);
   if(!pairs.length)return '';
@@ -124,14 +127,21 @@ function schemeSummary(m){
 function unitBadge(u){
   const n=u.models.filter(m=>m.character).length;
   const special=u.models.filter(m=>m.specialRole);
-  return (u.character?characterBadge('Character unit'):n?characterBadge(n+(n===1?' character':' characters')):'')+
-    (special.length?specialBadge(special.length===1?special[0].specialRole:special.length+' special models'):'');
+  return badgeRow(u.character?characterBadge(u.characterType||'Character unit'):n?characterBadge(n+(n===1?' character':' characters')):'',
+    special.length?specialBadge(special.length+(special.length===1?' special model':' special models')):'');
 }
-const unitTitle=u=>'<strong class="cardTitle">'+esc(u.loreName||u.name)+'</strong>'+unitBadge(u)+(u.loreName?'<small>Product · '+esc(u.name)+'</small>':'');
-const characterField=(item,whole=false)=>'<label class="checkrow roleField"><input type="checkbox" id="character" '+(item?.character?'checked':'')+'>'+characterBadge(whole?'Character unit':'Character')+'</label>';
+const unitTitle=u=>'<strong class="cardTitle">'+esc(u.loreName||u.name)+'</strong>'+(u.loreName?'<small>Product · '+esc(u.name)+'</small>':'');
+function characterField(item,whole=false){
+  return '<label class="checkrow roleField"><input type="checkbox" id="character" '+(item?.character?'checked':'')+'>'+
+    characterBadge(whole?'Character unit':'Character')+'</label>'+
+    '<div id="characterFields" '+(item?.character?'':'hidden')+'>'+
+    field('Character type','<select id="characterType"><option value="">Unspecified</option>'+
+      opts(C.characterTypes(db),item?.characterType)+'<option data-custom value="">+ Add a type…</option></select>')+
+    '<div id="customCharacter" hidden>'+field('New character type',input('characterName','','e.g. Shaman',36))+'</div></div>';
+}
 function saveCharacter(item){
-  if($('#character').checked)item.character=true;
-  else delete item.character;
+  const enabled=$('#character').checked;
+  C.setCharacter(db,item,enabled,enabled&&!$('#customCharacter').hidden?requireText(val('characterName')):val('characterType'));
 }
 const recipeModels=()=>C.peers(db,unit()).flatMap(u=>u.models);
 let paintDB,paintList;
@@ -414,9 +424,8 @@ function stageChoices(){
   return currentRows().flatMap(row=>row.variants.filter(x=>x.waiting.length));
 }
 function schemeProgress(group){
-  const total=group.members.length,waiting=group.waiting.length,skipped=group.skipped;
-  return (skipped||waiting&&waiting!==total?(total-waiting-skipped)+' of '+total+' complete'+(skipped?' · '+skipped+' skipped':''):
-    modelCount(total)+' · '+(waiting?'Pending':'Completed'));
+  const waiting=group.waiting.length,skipped=group.skipped??group.groups.reduce((n,g)=>n+g.skipped,0);
+  return (group.members.length-waiting-skipped)+' completed · '+waiting+' pending'+(skipped?' · '+skipped+' skipped':'');
 }
 function recipeBody(x,recipe){
   const d=recipe||x.done;
@@ -424,30 +433,45 @@ function recipeBody(x,recipe){
     (d?.note?'<p class="desc">'+esc(d.note)+'</p>':'')+
     (d?.photo?'<img class="thumb" src="'+db.photos[d.photo]+'" alt="Recipe photograph">':'');
 }
-function schemeEntry(group,i,title,single){
-  const {entries,recipe}=group;
-  const x=entries[0].v,first=entries.find(e=>!e.v.done)||entries[0];
-  const label=x.finish||(genericPart(x.part,x.pass)?'Whole model':single?x.part:'Unassigned');
-  const ref=single?String(i):i+':'+first.index;
-  const view=key=>btn('step',editor?'View / edit':'View','','plain',key);
-  const action=first.v.done?(entries.length===1?view(ref):''):
-    btn('logRow',recipe&&entries.length>1?'Log remaining':'Log','plus','secondary',ref,'Log '+label);
-  const modelsList=entries.map(({v,index})=>{
-    const key=single?String(i):i+':'+index;
-    const status=v.done?v.done.skipped?'Skipped':'Completed':'Pending';
-    const names=v.members.map(id=>modelLabel(modelBy(id))).join(', ');
-    return '<div class="schemeSession"><span class="grow"><strong>'+status+'</strong><small>'+esc(names)+'</small></span>'+
-      (v.done?(entries.length>1?view(key):''):editor&&!single?btn('step','Step options','','plain',key):'')+'</div>';
+// Different sessions on the same unassigned part also share one progress line.
+function displayGroups(row){
+  const groups=new Map();
+  for(const g of row.groups){
+    const {part,finish,title}=g.entries[0].v;
+    const key=JSON.stringify([part,finish||'',finish?'':title]);
+    if(!groups.has(key))groups.set(key,{recipe:g.recipe,entries:[],members:[],waiting:[],skipped:0});
+    const group=groups.get(key);
+    group.entries.push(...g.entries);group.members.push(...g.members);
+    group.waiting.push(...g.waiting);group.skipped+=g.skipped;
+  }
+  return [...groups.values()];
+}
+const schemeLabel=x=>x.finish||(genericPart(x.part,x.pass)?'Whole model':x.part);
+const memberNames=x=>x.members.map(id=>modelLabel(modelBy(id))).join(', ');
+function viewSessions(i){
+  const row=rowFor(i);
+  const sections=displayGroups(row).map(group=>{
+    const items=group.entries.map(({v,index})=>{
+      const status=v.done?v.done.skipped?'Skipped':'Completed':'Pending';
+      return '<div class="schemeSession"><span class="grow"><strong>'+status+(v.done?' · '+day(v.done.date):'')+'</strong><small>'+esc(memberNames(v))+'</small></span>'+
+        btn('step',v.done&&editor?'View / edit':'View','','plain',i+':'+index)+'</div>';
+    }).join('');
+    return '<h3>'+esc(schemeLabel(group.entries[0].v))+'</h3>'+items;
   }).join('');
+  show('Step '+(Number(i)+1)+' · '+row.title,sub(schemeProgress(row))+sections);
+}
+function schemeEntry(group,i,title,single,onlyGroup){
+  const {entries,recipe}=group;
+  const x=entries[0].v,label=schemeLabel(x);
+  const action=entries.filter(e=>!e.v.done).map(({index})=>
+    btn('logRow',recipe&&entries.length>1?'Log remaining':'Log','plus','secondary',single?String(i):i+':'+index,'Log '+label)).join('');
   const pending=single&&!x.done;
   const assign=pending&&C.schemes(unit()).some(s=>s.part===x.part);
-  return '<section class="variantEntry"><div class="variantHeading"><span class="grow"><strong>'+esc(label)+'</strong><small>'+schemeProgress(group)+(single&&x.done?' · '+day(x.done.date):'')+'</small></span>'+
-    action+'</div>'+(editor?entries.map(({v,index})=>v.done?schemeFix(v,single?String(i):i+':'+index):'').join(''):'')+
+  return '<section class="variantEntry"><div class="variantHeading"><span class="grow"><strong>'+esc(label)+'</strong>'+
+    (onlyGroup?'':'<small>'+schemeProgress(group)+'</small>')+'</span>'+action+'</div>'+
     (title!==x.title?'<b>'+esc(x.title)+'</b>':'')+recipeBody(x,single&&x.done?x.done:recipe)+
     (pending&&recipe?sub('Shared recipe · Pending'):'')+
-    (pending?'<div class="links">'+(editor?btn('step','Step options','','plain',i):'')+
-      (assign?btn('finish',x.finish?'Change scheme':'Choose scheme','','plain',x.part)+btn('partRecipes','View recipes','','plain',x.part):'')+'</div>':'')+
-    '<details class="variantModels" '+(entries.length>1&&group.members.length<=3?'open':'')+'><summary>Models &amp; logs</summary>'+modelsList+'</details></section>';
+    (assign?'<div class="links">'+btn('finish',x.finish?'Change scheme':'Choose scheme','','plain',x.part)+btn('partRecipes','View recipes','','plain',x.part)+'</div>':'')+'</section>';
 }
 function scopeActions(row){
   if(!editor)return '';
@@ -466,21 +490,22 @@ function stepList(rows,chosen){
 function stepRow(row,i,chosen){
   const state=row.done?'done':row===chosen?'current':'future';
   const v=row.variants,parts=C.unique(v.map(x=>x.part)),title=C.unique(v.map(x=>x.title)).length===1?row.title:parts.join(' / ')+' · '+row.pass;
-  const count=row.members.length,finished=count-row.waiting.length;
+  const count=row.members.length,groups=displayGroups(row);
   const names=C.unique(v.map(x=>x.finish).filter(Boolean));
   const paints=C.unique(v.flatMap(x=>x.done?.applied??x.done?.paints??x.paints));
   const photo=row.events.find(d=>d.photo)?.photo;
   const part=parts.length===1&&genericPart(row.part,row.pass)?'Whole model':parts.join(' / ');
-  const skipped=row.groups.reduce((n,g)=>n+g.skipped,0);
-  const progress=skipped===count?'Skipped':finished===count&&!skipped?'Completed':finished?finished+' / '+count+' resolved':'Pending';
+  const progress=schemeProgress(row),resolved=count-row.waiting.length;
+  const brief=resolved+' / '+count+(groups.some(g=>g.skipped)?' resolved':' complete');
   const caption=[modelCount(count),names.length>1?names.length+' schemes':names[0],paints.join(' · ')].filter(Boolean).join(' · ');
   return `<details class="step variantStep ${state}" data-step="${row.id}">
     <summary title="${esc(title)}"><span class="node">${String(i+1).padStart(2,'0')}</span>
-    <span class="steptext"><span class="stepMeta"><b>${esc(part)}</b><small>${progress}</small></span>
+    <span class="steptext"><span class="stepMeta"><b>${esc(part)}</b><small>${brief}</small></span>
     <strong>${esc(title)}</strong><span class="stepCaption">${paints.slice(0,5).map(n=>dot(n)).join('')}<span>${esc(caption)}</span></span></span>
     ${photo?'<img class="thumb" alt="Step photograph" src="'+db.photos[photo]+'">':''}${icon('down',18)}</summary>
-    <div class="stepbody">${scopeActions(row)}
-    ${row.groups.map(group=>schemeEntry(group,i,title,v.length===1)).join('')}
+    <div class="stepbody"><div class="sessionSummary"><strong>${progress}</strong>${btn(v.length===1?'step':'viewSessions','View','','secondary',i)}</div>
+    ${groups.map(group=>schemeEntry(group,i,title,v.length===1,groups.length===1)).join('')}
+    ${scopeActions(row)}
     ${btn('reviewDelete','Delete whole step','','plain deleteLink',row.id)}</div></details>`;
 }
 function stepToggleLabel(){
@@ -560,7 +585,7 @@ function collectionResults(){
     if(!rows.length)return '';
     return `<article class="paper tile">${art(u)}
       <div class="cardHead"><button class="unitCard" data-act="pick" data-v="${u.id}"><span class="grow"><small>${rows.length===u.models.length?rows.length:rows.length+' of '+u.models.length} ${u.models.length===1?'model':'models'}</small>${unitTitle(u)}${chips(u)}</span></button>
-      ${btn('editUnit','Edit unit','edit','plain',u.id)}</div>
+      ${btn('editUnit','Edit unit','edit','plain',u.id)}${unitBadge(u)}</div>
       ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(modelLabel(m,u))}</strong>${modelBadges(m)}${schemeSummary(m)}<small>${esc(C.milestone(m))} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
       ${btn('editModel','','edit','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`
   }).join('');
@@ -674,7 +699,7 @@ function saveModelSchemes(u,m){
 }
 function modelForm(m){
   const parent=db.units.find(u=>u.models.includes(m));
-  const role=field('Special role','<select id="specialRole"><option value="">Regular model</option>'+
+  const role=field('Special role','<select id="specialRole"><option value="">No special role</option>'+
     opts(C.specialRoles(db),m.specialRole)+'<option data-custom value="">+ Add a role…</option></select>')+
     '<div id="roleCustom" hidden>'+field('New role',input('roleName','','e.g. Vox operator',36))+'</div>';
   show('Model details',field('Name',input('mname',m.name))+modelSchemeFields(parent,m)+
@@ -1034,8 +1059,8 @@ function viewStep(i){
   const corrections=editor&&x.done?schemeFix(x,i)+
     (!x.done.skipped&&C.logOptions(db,x).pending.size?btn('moveLog','Move to another scheme','','secondary',i):'')+
     btn('clearLog',x.done.skipped?'Remove skip':'Delete only this log','','plain deleteLink',i):'';
-  show('Step '+(Number(i.split(':')[0])+1)+' · '+x.title,(x.recipe?sub("Shared recipe · Pending")+recipeBody(x,x.recipe):entryHTML(x))+edits+corrections+(x.waiting.length?btn('editPlan','Edit planned step','edit','plain',i):''),
-    (i.includes(':')?'':btn('reviewDelete','Delete step','','plain deleteLink',x.id))+(x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i)));
+  show('Step '+(Number(i.split(':')[0])+1)+' · '+x.title,sub(memberNames(x))+(x.recipe?sub("Shared recipe · Pending")+recipeBody(x,x.recipe):entryHTML(x))+edits+corrections+(x.waiting.length?btn('editPlan','Edit planned step','edit','plain',i):''),
+    (i.includes(':')?btn('viewSessions','Back','','plain',i.split(':')[0]):btn('reviewDelete','Delete step','','plain deleteLink',x.id))+(x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i)));
 }
 function editPlan(i){
   if(draft)return draftBlock();
@@ -1482,7 +1507,7 @@ const actions={
     return change(d=>{if(target)d.selection=[target,...d.selection.filter(id=>id!==target)];C.insert(C.group(d).filter(m=>!target||m.id===target),steps.map(s=>({...s,pass:phase,...(except.length?{exceptSchemes:except}:{})})),phase,after)},'Steps added',{top:true});
   },
   pass:v=>{phase=v;render(false,true)},
-  step:viewStep,
+  step:viewStep,viewSessions,
   logRow:v=>startLog([rowFor(v)]),
   batch:batchForm,
   batchLog:()=>{
@@ -1611,6 +1636,12 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const el=e.target;
   try{
+    if(el.id==='character')$('#characterFields').hidden=!el.checked;
+    if(el.id==='characterType'){
+      const custom=el.selectedOptions[0].hasAttribute('data-custom');
+      $('#customCharacter').hidden=!custom;
+      if(custom)$('#characterName').focus();
+    }
     if(el.id==='brand'||el.id==='category')matches();
     if(el.hasAttribute('data-method'))setTool(el.dataset.method,el.value);
     if(el.id==='photoInput')await photo(el.files[0]);

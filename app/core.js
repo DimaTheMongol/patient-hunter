@@ -140,7 +140,19 @@ const Desk = (() => {
     return result;
   }
   // Roles belong to individual models, independently of character status and shared recipes.
-  const defaultRoles=['Unit commander','Champion','Musician','Banner bearer','Special weapon','Heavy weapon','Medic','Special model'];
+  const defaultRoles=['Unit commander','Champion','Musician','Banner bearer','Special weapon','Special model'];
+  function characterTypes(db){
+    return unique(['Warlord','Commander','Battle standard bearer',
+      ...db.units.flatMap(u=>[u,...u.models].map(item=>item.characterType).filter(Boolean))]);
+  }
+  function setCharacter(db,item,enabled,type=''){
+    if(!enabled){delete item.character;delete item.characterType;return}
+    const name=type.trim().replace(/\s+/g,' ');
+    if(name.length>36)throw Error('Use up to 36 characters for the character type.');
+    item.character=true;
+    if(name)item.characterType=characterTypes(db).find(t=>t.toLowerCase()===name.toLowerCase())||name;
+    else delete item.characterType;
+  }
   function specialRoles(db){
     const assigned=db.units.flatMap(u=>u.models.map(m=>m.specialRole).filter(Boolean));
     return unique([...defaultRoles,...assigned]);
@@ -154,6 +166,8 @@ const Desk = (() => {
   function matchModel(u,m,term='',filter={}){
     const g=groupsOf(u,m);
     if(u.character||m.character)g.tags.push('Character');
+    if(u.characterType)g.tags.push(u.characterType);
+    if(m.characterType)g.tags.push(m.characterType);
     if(m.specialRole){
       g.tags.push('Special',m.specialRole);
       if(m.specialRole==='Banner bearer')g.tags.push('Standard bearer');
@@ -373,7 +387,7 @@ const Desk = (() => {
     let target=db.units.find(v=>v.id===destination&&v!==u);
     if(destination==='new'){
       if(!loreName?.trim())throw Error('Name the new unit.');
-      const {models,formation,character,...metadata}=u;
+      const {models,formation,character,characterType,...metadata}=u;
       const widths=rankWidths(moved.length,{wide:layout(u).widths[0]});
       target={...structuredClone(metadata),id:id(),models:[],loreName:loreName.trim(),
         formation:{widths,...(formation?.base?{base:formation.base}:{})}};
@@ -893,7 +907,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
           recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();

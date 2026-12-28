@@ -199,6 +199,23 @@ function dbWithRiders(count=6){
     paints:pass==='Washes'?[part==='Trousers'?'Nuln Oil':'Agrax Earthshade']:[]})),pass);
   return db;
 }
+t('Character types are optional, reusable and independent of special roles and recipe links',()=>{
+  const db=dbWithRiders(3),u=D.active(db),[a,b]=u.models;
+  assert.deepEqual(D.specialRoles(db),['Unit commander','Champion','Musician','Banner bearer','Special weapon','Special model']);
+  D.setCharacter(db,u,true,'Commander');D.setCharacter(db,a,true,'Warlord');
+  D.setSpecialRole(db,a,'Champion');
+  assert.ok(D.matchModel(u,a,'#warlord #champion'));assert.ok(!D.matchModel(u,b,'#warlord'));
+  assert.ok(D.matchModel(u,b,'#commander'));
+  D.setCharacter(db,b,true,'  Night   Shaman ');
+  D.setCharacter(db,a,true,'night shaman');
+  assert.equal(a.characterType,'Night Shaman');
+  assert.equal(D.characterTypes(db).filter(x=>x==='Night Shaman').length,1);
+  D.setCharacter(db,a,false);assert.ok(!a.character&&!a.characterType);assert.equal(a.specialRole,'Champion');
+  D.resizeUnit(db,u,2,[b.id],'new','Second unit');
+  assert.ok(!db.units[1].characterType);assert.equal(db.units[1].models[0].characterType,'Night Shaman');
+  assert.equal(D.peers(db,u).length,2);L.validate(db);
+  a.characterType='Warlord';assert.throws(()=>L.validate(db));
+});
 t('Special roles are searchable and move with the model without changing recipe links or character status',()=>{
   const db=dbWithRiders(4),u=D.active(db),[boss,flag,musician,other]=u.models;
   const peer=D.unit(u.name,2);
