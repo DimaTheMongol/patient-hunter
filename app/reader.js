@@ -102,7 +102,7 @@ const LabelReader=(()=>{
       ctx.putImageData(out,0,0);
     };
   }
-  async function read(canvas,signal,progress,matched){
+  async function read(canvas,signal,progress,matched,nextFrame){
     let worker,timer,cancelled=false,abort,pass=0;
     const deadline=new Promise((_,reject)=>{
       abort=()=>reject(Error('Reading stopped'));
@@ -120,6 +120,21 @@ const LabelReader=(()=>{
       });
       if(cancelled){await local.terminate();return}
       worker=local;
+      // One worker for the entire live session. Never queue overlapping frames.
+      while(!cancelled){
+        const result=await recognizeFrame(engine);
+        if(cancelled||!nextFrame)return result;
+        canvas.width=canvas.height=0;
+        const next=await nextFrame(result);
+        if(!next)return result;
+        if(cancelled){next.width=next.height=0;return}
+        canvas=next;
+        clearTimeout(timer);
+        timer=setTimeout(abort,45000);
+      }
+    }
+    async function recognizeFrame(engine){
+      pass=0;
       await worker.setParameters({tessedit_pageseg_mode:engine.PSM.SINGLE_BLOCK});
       const recognize=async(source=canvas)=> (await worker.recognize(source)).data.text.trim().slice(0,240);
       const raw=await recognize();

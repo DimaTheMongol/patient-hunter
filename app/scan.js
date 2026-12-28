@@ -54,7 +54,7 @@ const Scanner=(()=>{
         await inbox('PUT',digits);
         bulkResult('','Unknown · '+digits+'. Saved for later.');
         if(stream)panel.scrollTop=0;
-        tell(stream?'Turn this pot to the name and range. Tap Read label above or scan the next pot.':'Tap Read label above to identify this pot.');
+        tell(stream?'Tap Read label, then turn the pot. Or scan the next barcode.':'Tap Read label above to identify this pot.');
       }catch(e){
         last='';bulkResult('','Barcode not confirmed.');pause('Scan again to retry.');fail(e);
       }finally{busy=false}
@@ -136,13 +136,12 @@ const Scanner=(()=>{
     $s('#barcodeFile').onchange=e=>decodePhoto(e.target.files[0]);
     $s('#barcodeNumber').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$s('[data-scan=check]').click()}};
   }
-  async function camera(label=false){
+  async function camera(label=false,current=null){
     stop();const id=token;
     $s('.scanError').textContent='';
     tell('Opening the camera…');
     try{
-      if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera unavailable');
-      const proposed=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+      const proposed=current||await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
       if(id!==token){proposed.getTracks().forEach(t=>t.stop());return}
       stream=proposed;
       const video=$s('video');video.srcObject=stream;video.muted=true;
@@ -151,7 +150,11 @@ const Scanner=(()=>{
       if(label){
         $s('[data-scan=labelCamera]').hidden=true;
         $s('[data-scan=capture]').hidden=false;
-        tell('Fit the name and range, such as Layer or Air, inside the frame.');
+        if(context==='bulk'){
+          resumeBatch=true;
+          tell('Turn the pot now. Hold the name and range in the frame. Scanning automatically…');
+          timer=setTimeout(()=>watchLabel(id),1200);
+        }else tell('Fit the name and range, such as Layer or Air, inside the frame.');
         return;
       }
       const z=await import('./zxing.js');
@@ -213,7 +216,7 @@ const Scanner=(()=>{
     const kit=Ranges.unitCode(db,code,Products);
     if(stream&&context!=='kit'&&!kit&&!paint){
       // The barcode loop has returned. Keep the same stream until the label is framed.
-      tell('Turn the pot to show the paint name and range, then tap Read label.');
+      tell('Tap Read label to switch to the paint name and range.');
       $s('.viewfinder').classList.add('turnPot');
       labelTarget(code);
       $s('.scanButtons').innerHTML=button('manual','Match manually')+button('retry','Scan again');
@@ -237,7 +240,7 @@ const Scanner=(()=>{
       '<p id="scanStatus" role="status">Include the name and range together, such as Layer or Air. Keep the label upright.</p>'+
       '<div id="labelResults" aria-live="polite"></div>'+
       '<div class="scanButtons">'+button('labelCamera',icon('camera')+'Live camera','primary')+
-      '<button type="button" class="primary" data-scan="capture" hidden>'+icon('camera')+'Read frame</button>'+
+      '<button type="button" class="primary" data-scan="capture" hidden>'+icon('camera')+(context==='bulk'?'Scan now':'Read frame')+'</button>'+
       '<label class="secondary fileLabel">'+icon('file')+'Choose photo<input id="labelFile" type="file" accept="image/*"></label></div>'+
       '<small class="privacy">On this device only · First photo read downloads about 7 MB. No image upload or AI credits. <a href="/ocr-licenses.txt" target="_blank" rel="noopener">Credits</a></small>'+
       field('Label text · type or paste from Live Text','<textarea id="labelText" rows="2" maxlength="240" autocomplete="off" spellcheck="false" placeholder="Paint name or SKU"></textarea>')+
@@ -253,14 +256,42 @@ const Scanner=(()=>{
   }
   function turnPot(digits){
     if(context==='bulk'){
-      if(!unknown.has(digits))return;
+      if(digits&&!unknown.has(digits))return;
       code=digits;
       resumeBatch=!!stream;
     }
-    // Take exactly one still. The selected code is independent of recognized text.
-    const frame=stream?LabelReader.capture($s('video'),$s('.viewfinder i')):null;
+    // Hand the stream to the label view without taking a still of the barcode.
+    const current=stream;
+    stream=null;
     labelMode();
-    if(frame)return readLabel(()=>frame);
+    return camera(true,current);
+  }
+  async function watchLabel(id){
+    if(id!==token||!stream)return;
+    reading=new AbortController();
+    const {signal}=reading;
+    const frame=()=>LabelReader.capture($s('video'),$s('.labelFrame i'));
+    // Ignore packaging numbers and require the same leading paint on two frames.
+    const candidate=text=>/[a-z]{3}/i.test(text)&&LabelMatch.rank(catalogue,text)[0]?.name;
+    let previous='';
+    try{
+      const raw=await LabelReader.read(frame(),signal,()=>{},candidate,async text=>{
+        if(signal.aborted)return null;
+        const name=candidate(text);
+        if(name&&name===previous)return null;
+        previous=name;
+        tell(name?'Checking the match… Hold steady.':'Scanning… Keep the paint name centred and hold steady.');
+        await new Promise(resolve=>setTimeout(resolve,350));
+        return signal.aborted?null:frame();
+      });
+      if(id!==token)return;
+      resetReader();
+      $s('#labelText').value=raw;
+      matchedText();
+      panel.scrollTop=0;
+    }catch{
+      if(id===token)pause('Label scan interrupted. Restart the camera or choose a photo.');
+    }
   }
   function resetReader(){
     stop();
@@ -272,9 +303,15 @@ const Scanner=(()=>{
     const hits=LabelMatch.rank(catalogue,raw);
     $s('.labelFrame').hidden=true;
     choices=hits.map(p=>p.name);
-    $s('#labelResults').innerHTML=hits.map((p,i)=>button('paint'+i,
-      '<span class="grow">'+swatch(p.name)+'<small>'+esc(productInfo(p,true))+'</small></span>'+icon('next'),'pickOption')).join('');
-    tell(hits.length?'Choose a match to review before saving.':'No clear match. Tilt the pot away from glare and frame just the name. You can also paste text from iPhone Live Text.');
+    const bulk=context==='bulk';
+    $s('#labelResults').innerHTML=hits.map((p,i)=>{
+      const owned=C.stock(db,p.name).pots.length;
+      const action=owned&&code?'Link only':owned?'Add spare':'Add pot';
+      const detail=owned?owned+' on rack · '+action:action+' · '+C.potLabels[unknown.get(code)||batchCondition];
+      return button((bulk?'quick':'paint')+i,'<span class="grow">'+swatch(p.name)+'<small>'+esc(productInfo(p,true))+'</small>'+
+        (bulk?'<small>'+esc(detail)+'</small>':'')+'</span>'+(bulk?'<span class="scanConfirm">'+icon('check')+'Confirm</span>':icon('next')),'pickOption');
+    }).join('');
+    tell(hits.length?(bulk?'Confirm a paint to resume scanning.':'Choose a match to review before saving.'):'No clear match. Tilt the pot away from glare and frame just the name. You can also paste text from iPhone Live Text.');
   }
   async function readLabel(getFrame){
     const frame=getFrame();
@@ -342,8 +379,8 @@ const Scanner=(()=>{
       $s('#scanCondition').onchange=advice;advice();
     }
   }
-  async function confirm(more){
-    const name=paintName;
+  async function confirm(more,quickName){
+    const name=quickName||paintName;
     if(context==='log'){
       let selected=editing.uses.find(p=>p.name===name);
       if(!selected){selected=use(name);editing.uses.push(selected)}
@@ -351,23 +388,26 @@ const Scanner=(()=>{
       editing.removed=editing.removed.filter(n=>n!==name);
       hide();keep();logForm();return;
     }
-    const target=$s('#whichPot').value,status=$s('#scanCondition').value;
+    const linkOnly=quickName&&code&&C.stock(db,name).pots.length>0;
+    const target=quickName?(linkOnly?'link':'new'):$s('#whichPot').value;
+    const status=quickName?(unknown.get(code)||batchCondition):$s('#scanCondition').value;
     if(!target)throw Error('Choose an existing pot or add another.');
     const newPot=target==='new'?C.paint(name,status):null;
     await change(d=>{
       if(code)C.rememberPaint(d,code,name);
       if(newPot)d.pots.push(newPot);
-      else{
+      else if(!linkOnly){
         const p=d.pots.find(x=>x.id===target&&x.name===name);
         if(!p)throw Error('This pot has changed. Refresh and try again.');
         p.status=status;p.checked=C.now();
       }
-    },'Paint rack saved',{tab:'rack',top:true});
+    },linkOnly?'Barcode linked · stock unchanged':'Paint rack saved',{tab:'rack',top:true});
     if(context==='bulk'){
       unknown.delete(code);last=code;
       if(newPot)added.push(newPot);
       const resume=resumeBatch;
       open('bulk',true);
+      if(quickName)bulkResult(name,linkOnly?'Linked · stock unchanged':'Saved');
       if(resume)await camera();
       return;
     }
@@ -389,6 +429,7 @@ const Scanner=(()=>{
       if(action==='camera'){if(stream)pause('Camera stopped.');else await camera()}
       if(action==='label'){
         if($s('#barcodeNumber'))code='';
+        if(context==='bulk'&&stream)return await turnPot(code);
         labelMode();
       }
       if(action==='manual')identify();
@@ -396,10 +437,7 @@ const Scanner=(()=>{
       if(action.startsWith('queueLabel')){
         const digits=action.slice('queueLabel'.length);
         if(!unknown.has(digits))return;
-        code=digits;
-        resumeBatch=!!stream;
-        labelMode();
-        await camera(true);
+        await turnPot(digits);
       }
       if(action==='labelCamera'){
         resetReader();$s('.labelFrame').hidden=false;
@@ -425,6 +463,12 @@ const Scanner=(()=>{
       }
       if(action==='retry')open(context,context==='bulk');
       if(action==='change')identify();
+      if(action.startsWith('quick')&&context==='bulk'){
+        const name=choices[Number(action.slice(5))];
+        if(!name)return;
+        busy=true;
+        await confirm(false,name);
+      }
       if(action.startsWith('paint'))review(choices[Number(action.slice(5))]);
       if(action==='confirm'||action==='again'){busy=true;await confirm(action==='again')}
     }catch(e){fail(e)}finally{busy=false}

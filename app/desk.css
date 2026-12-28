@@ -788,6 +788,8 @@ footer,footer div{flex-wrap:wrap}
 .labelFrame i{inset:20% 5%}
 #labelResults .pickOption{padding:12px 0}
 #labelResults .grow{overflow-wrap:anywhere}
+#labelResults .scanConfirm{display:inline-flex;align-items:center;gap:6px;padding:0 12px;min-height:44px;background:var(--press);color:var(--on);border-radius:var(--radius-control)}
+#labelResults .scanConfirm svg{color:inherit}
 #labelText{resize:vertical}
 .manualCode{margin-top:16px;padding-top:16px;border-top:1px solid var(--edge)}
 .manualCode input{flex:1;min-width:125px}

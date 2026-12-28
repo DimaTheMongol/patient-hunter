@@ -111,6 +111,20 @@ for(const phone of [true,false])test((phone?'WebKit':'Chrome')+' local label rea
   await scan('paint0');assert.equal(writes.length,1);await scan('confirm');
   await p.waitForSelector('#scanner',{state:'hidden'});
   assert.equal((await state()).paintCodes['12345670'],'Khorne Red');
+  // Confirm an existing colour from the label picker with no duplicate pot.
+  await p.click('[data-act=scan][data-v=bulk]');
+  await p.fill('#barcodeNumber','1234567890128');await scan('check');
+  await p.waitForSelector('[data-scan=readLast]');
+  await scan('matchLast');await scan('label');
+  await p.fill('#labelText','CITADEL BASE Khorne Red');
+  await p.waitForSelector('[data-scan=quick0]:has-text("Link only")');
+  assert.ok(await p.evaluate(()=>document.querySelector('#scanner').scrollWidth<=innerWidth));
+  await scan('quick0');
+  await p.waitForSelector('#batchResult:has-text("stock unchanged")');
+  const linked=await state();
+  assert.equal(linked.pots.length,2);
+  assert.equal(linked.paintCodes['1234567890128'],'Khorne Red');
+  await scan('close');
   if(!phone){
     const barcode=await require('bwip-js').toBuffer({bcid:'ean8',text:'96385074',scale:6,height:16,padding:20,backgroundcolor:'FFFFFF'});
     await p.evaluate(async data=>{
@@ -131,19 +145,18 @@ for(const phone of [true,false])test((phone?'WebKit':'Chrome')+' local label rea
     },barcode.toString('base64'));
     await p.click('[data-act=scan][data-v=bulk]');await scan('camera');
     await p.waitForSelector('[data-scan=readLast]');
-    await p.evaluate(()=>{window.turned=true});
-    await p.waitForFunction(()=>{const v=document.querySelector('#scanner video');
-      const c=document.createElement('canvas'),ctx=c.getContext('2d');
-      ctx.drawImage(v,0,0,300,150);return ctx.getImageData(112,72,76,5).data.every(v=>v>190)&&ctx.getImageData(0,83,300,6).data.filter(v=>v<90).length>100});
     const beforeFlip=writes.length;
     await scan('readLast');
-    await p.waitForFunction(()=>/Choose a match|No clear match|Could not read/.test(document.querySelector('#scanStatus').innerText),null,{timeout:30000});
+    await p.waitForSelector('#scanStatus:has-text("Scanning…")',{timeout:30000});
+    assert.equal(await p.locator('#labelResults button').count(),0);
+    assert.equal(writes.length,beforeFlip);
+    await p.evaluate(()=>{window.turned=true});
+    await p.waitForSelector('[data-scan=quick0]:has-text("Confirm")',{timeout:30000});
     assert.match(await p.innerText('#labelResults'),/Krieg Khaki/,await p.inputValue('#labelText'));
     assert.match(await p.innerText('#labelResults'),/Layer/);
-    await scan('paint0');
     assert.equal(writes.length,beforeFlip);
     assert.equal((await state()).pots.length,2);
-    await scan('confirm');await p.waitForSelector('[data-scan=camera]:has-text("Stop camera")');
+    await scan('quick0');await p.waitForSelector('[data-scan=camera]:has-text("Stop camera")');
     const saved=await state();
     assert.equal(saved.paintCodes['96385074'],'Krieg Khaki');
     assert.equal(saved.pots.length,3);
