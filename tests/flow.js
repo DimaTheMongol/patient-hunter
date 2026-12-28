@@ -140,6 +140,11 @@ async function run(){
     assert.equal(await p.inputValue('#name'),'Goblin Wolf Riders');
     assert.equal(await pickText('army'),'Orc & Goblin Tribes');
     assert.equal(await pickText('game'),'The Old World');await snap('kit');
+    const mage=p.locator('#characterType option[value="Mage / Shaman"]');
+    assert.equal(await mage.count(),1);
+    await p.check('#character');await p.selectOption('#characterType','Mage / Shaman');
+    await choose('game','40K');
+    assert.equal(await mage.count(),0);assert.equal(await p.inputValue('#characterType'),'');
     assert.deepEqual(noUploads,[]);
     await act('close');await act('newUnit');
     await fill('name','Ork Nobz');await act('unitPick');
@@ -180,11 +185,11 @@ async function run(){
     assert.equal(await p.locator('.rank').count(),4);
     assert.equal(await p.locator('.baseCell.square').count(),20);
     assert.equal(await p.locator('.baseCell').first().evaluate(el=>el.offsetWidth),40);
-    assert.match(await p.innerText('.rankLegend'),/25 × 25 mm/);
+    assert.match(await p.innerText('.rankLegend'),/5 × 5 mm/);
     assert.deepEqual(await p.locator('.rankBoard').first().evaluate(board=>{
       const [a,b,,,,c]=Array.from(board.querySelectorAll('.baseCell'),el=>el.getBoundingClientRect());
-      return [getComputedStyle(board).backgroundSize,a.width,a.height,b.left-a.left,c.top-a.top];
-    }),['40px 40px',40,40,40,40]);
+      return [getComputedStyle(board).backgroundSize,a.width,a.height,b.left-a.right,c.top-a.bottom];
+    }),['8px 8px',40,40,8,8]);
     await p.click('[data-rank="0"]');await p.click('[data-milestone]');await p.selectOption('#bulkStage','In box');
     await act('saveMilestone');await noModal();assert.match(await p.innerText('.formationCard .rankStages'),/5 In box/);
     await act('undo',undefined,'footer ');await p.waitForSelector('.formationCard .rankStages:not(:has-text("In box"))');
@@ -192,7 +197,9 @@ async function run(){
     // Edit the last model in inventory. Its original number and database ID must move together.
     const lastID=await p.locator('.baseCell').last().getAttribute('data-model');
     await act('collectionMode','list');await p.locator('[data-act=editModel]').last().click();
+    await p.check('#character');await p.selectOption('#characterType','Mage / Shaman');
     await fill('mname','Goblin Boss');await p.selectOption('#mstage','Showcase-ready');await act('updateModel');await noModal();
+    assert.equal((await get()).db.units[0].models.at(-1).characterType,'Mage / Shaman');
     await act('collectionMode','formations');
     assert.equal(await p.innerText('.baseCell'),'20');
     assert.equal(await p.getAttribute('.baseCell','data-model'),lastID);
@@ -345,8 +352,8 @@ async function run(){
     assert.deepEqual(await p.locator('.baseCell').first().evaluate(b=>[b.offsetWidth,b.offsetHeight]),[40,80]);
     assert.deepEqual(await p.locator('.rankBoard').first().evaluate(board=>{
       const [a,b,,,,c]=Array.from(board.querySelectorAll('.baseCell'),el=>el.getBoundingClientRect());
-      return [getComputedStyle(board).backgroundSize,b.left-a.left,c.top-a.top];
-    }),['40px 40px',40,80]);
+      return [getComputedStyle(board).backgroundSize,b.left-a.right,c.top-a.bottom];
+    }),['8px 8px',8,8]);
     await snap('segments');
     const source=linkedUnits[0],destination=linkedUnits[1];
     const rider=source.models.find(m=>m.steps.some(s=>s.part==='Fur'&&s.done&&s.finish));

@@ -131,17 +131,31 @@ function unitBadge(u){
     special.length?specialBadge(special.length+(special.length===1?' special model':' special models')):'');
 }
 const unitTitle=u=>'<strong class="cardTitle">'+esc(u.loreName||u.name)+'</strong>'+(u.loreName?'<small>Product · '+esc(u.name)+'</small>':'');
-function characterField(item,whole=false){
+function characterOptions(game,selected){
+  const types=C.characterTypes(db,game);
+  // A transfer can put an existing character into another game. Keep its saved type on unrelated edits.
+  if(selected&&!types.includes(selected))types.push(selected);
+  return '<option value="">Unspecified</option>'+opts(types,selected)+'<option data-custom value="">+ Add a type…</option>';
+}
+function refreshCharacterTypes(game){
+  const select=$('#characterType');
+  if(!select||select.dataset.game===game)return;
+  const previous=select.value,custom=select.selectedOptions[0]?.hasAttribute('data-custom');
+  select.dataset.game=game;
+  select.innerHTML=characterOptions(game);
+  if(custom)select.selectedIndex=select.options.length-1;
+  else select.value=Array.from(select.options).some(o=>o.value===previous)?previous:'';
+}
+function characterField(item,whole=false,game=item?.game||''){
   return '<label class="checkrow roleField"><input type="checkbox" id="character" '+(item?.character?'checked':'')+'>'+
     characterBadge(whole?'Character unit':'Character')+'</label>'+
     '<div id="characterFields" '+(item?.character?'':'hidden')+'>'+
-    field('Character type','<select id="characterType"><option value="">Unspecified</option>'+
-      opts(C.characterTypes(db),item?.characterType)+'<option data-custom value="">+ Add a type…</option></select>')+
-    '<div id="customCharacter" hidden>'+field('New character type',input('characterName','','e.g. Shaman',36))+'</div></div>';
+    field('Character type','<select id="characterType" data-game="'+esc(game)+'">'+characterOptions(game,item?.characterType)+'</select>')+
+    '<div id="customCharacter" hidden>'+field('New character type',input('characterName','','e.g. Captain',36))+'</div></div>';
 }
 function saveCharacter(item){
   const enabled=$('#character').checked;
-  C.setCharacter(db,item,enabled,enabled&&!$('#customCharacter').hidden?requireText(val('characterName')):val('characterType'));
+  C.setCharacter(db,item,enabled,enabled&&!$('#customCharacter').hidden?requireText(val('characterName')):val('characterType'),$('#characterType').dataset.game);
 }
 const recipeModels=()=>C.peers(db,unit()).flatMap(u=>u.models);
 let paintDB,paintList;
@@ -719,7 +733,7 @@ function modelForm(m){
     '<div id="roleCustom" hidden>'+field('New role',input('roleName','','e.g. Vox operator',36))+'</div>';
   show('Model details',field('Name',input('mname',m.name))+modelSchemeFields(parent,m)+
     field('Current milestone',`<select id="mstage">${opts(C.stages,m.stage)}</select>`)+
-    role+characterField(m)+field('Story and notes (public)',`<textarea id="mnotes" rows="3">${esc(m.notes)}</textarea>`)+
+    role+characterField(m,false,m.game||parent.game||'')+field('Story and notes (public)',`<textarea id="mnotes" rows="3">${esc(m.notes)}</textarea>`)+
     '<h3>Organisation</h3>'+organisation(m,parent),
     primary('updateModel','Save model',m.id));
   for(const select of sheet.querySelectorAll('[data-model-part]')){

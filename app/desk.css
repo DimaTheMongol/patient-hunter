@@ -677,8 +677,7 @@ footer,footer div{flex-wrap:wrap}
 .rankRoles{margin-top:10px}
 .modelrow:has(.specialBadge):not(:has(.characterBadge)){box-shadow:inset 3px 0 var(--good)}
 .rank .baseCell.specialBase:not(.characterBase){border:2px solid var(--good)}
-.baseMarks{position:absolute;right:-1px;top:-2px;display:flex;gap:2px;pointer-events:none;transform-origin:top right}
-.smallBase .baseMarks{transform:scale(.73)}
+.baseMarks{position:absolute;right:-4px;top:-9px;display:flex;gap:2px;pointer-events:none}
 .baseMarks .badgeBox{box-shadow:0 0 0 1px var(--panel)}
 .rankTools [hidden],#splitFields[hidden],#unitFields[hidden],#resizeReview[hidden]{display:none}
 .rankPreview{display:block;font:600 14px/1.45 var(--mono);color:var(--cyan)}
@@ -815,16 +814,16 @@ footer,footer div{flex-wrap:wrap}
 .rankLegend span:first-child{letter-spacing:1.5px;text-transform:uppercase}
 .rankLegend i{display:inline-block;background:var(--cyan);width:9px;height:9px;margin-right:6px}
 .rankScroll{border-radius:8px;border:1px solid var(--edge);overflow-x:auto;background:var(--glass);overscroll-behavior-x:contain}
-.rankBoard{display:grid;padding:calc(var(--grid-size)/2) 8px;min-width:min-content;width:100%;justify-content:center;background-image:linear-gradient(90deg,var(--edge) 1px,transparent 1px),linear-gradient(var(--edge) 1px,transparent 1px);background-size:var(--grid-size) var(--grid-size);background-position:calc(50% - var(--cols) * var(--unit-size) / 2) calc(var(--grid-size)/2)}
-.rank{display:grid;grid-template-columns:var(--grid-size) repeat(var(--cols),var(--unit-size));align-items:center}
-.rankToggle{min-height:32px;width:32px;justify-self:center;border-radius:5px;font:600 12px var(--mono);padding:0;color:var(--cyan);background:var(--glow);border:1px solid var(--focus)}
+.rankBoard{display:grid;gap:var(--grid-size);padding:16px 8px;min-width:min-content;width:100%;justify-content:center;background-image:linear-gradient(90deg,var(--line) 1px,transparent 1px),linear-gradient(var(--line) 1px,transparent 1px);background-size:var(--grid-size) var(--grid-size);background-position:calc(50% - (var(--cols) * (var(--unit-size) + var(--grid-size)) + 32px - var(--grid-size))/2) 0}
+.rank{display:grid;grid-template-columns:32px repeat(var(--cols),var(--unit-size));gap:var(--grid-size);align-items:center}
+.rankToggle{min-height:32px;border-radius:5px;font:600 12px var(--mono);padding:0;color:var(--cyan);background:var(--glow);border:1px solid var(--focus)}
 .rank .baseCell{width:100%;aspect-ratio:var(--ratio);min-height:0;padding:0;border:1px solid var(--milestone);color:var(--ink);background:color-mix(in srgb,var(--milestone) 27%,var(--panel));box-shadow:inset 0 -5px var(--milestone);border-radius:3px;font:600 14px var(--title);position:relative}
 .rank .baseCell.round,.rank .baseCell.oval{border-radius:50%;height:auto}
 .rank .baseCell.complete{color:#102331;background:var(--milestone);box-shadow:inset 0 0 0 2px var(--panel)}
-.rank .baseCell[aria-pressed=true]{outline:2px solid var(--hot);outline-offset:-3px;z-index:1}
-.rank .baseCell[aria-pressed=true]:after{content:'';position:absolute;right:0;bottom:0;width:6px;height:6px;background:var(--hot);border-radius:50%;border:1px solid var(--bg)}
-.rank .baseCell.shortBase:is(.specialBase,.characterBase){padding-top:10px}
-.rank .baseCell.smallBase{font-size:12px}
+.rank .baseCell[aria-pressed=true]{outline:2px solid var(--hot);outline-offset:1px}
+.rank .baseCell[aria-pressed=true]:after{content:'';position:absolute;right:-3px;top:-3px;width:8px;height:8px;background:var(--hot);border-radius:50%;border:1px solid var(--bg)}
+.rank .baseCell:is(.specialBase,.characterBase)[aria-pressed=true]:after{top:auto;bottom:-3px}
+.rank .baseCell:is(.specialBase,.characterBase){padding-top:4px}
 .rank button:disabled{opacity:.28}
 .rankHint .tip{margin:9px 0}
 .rankTools{margin:5px 0 6px;padding-top:12px;border-top:1px solid var(--edge)}

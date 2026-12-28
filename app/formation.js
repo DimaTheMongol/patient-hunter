@@ -156,7 +156,7 @@ const Formation=(()=>{
     const next=C.passes.map(pass=>[pass,upcoming.filter(p=>p===pass).length]).filter(([,n])=>n)
       .map(([pass,n])=>n+' '+pass).join(' · ');
     const stages=parts.map(([stage,count])=>'<span><i style="background:'+colour(stage)+'"></i>'+count+' '+esc(stage)+'</span>').join('');
-    const gridMm=25,gridPx=40,size=w*gridPx/gridMm;
+    const gridMm=5,gridPx=8,size=w*gridPx/gridMm;
     const roles=C.unique(matches.map(m=>m.specialRole).filter(Boolean));
     const types=C.unique(matches.filter(m=>m.character).map(m=>m.characterType||'Character'));
     const grid=C.ranks(u).map((rank,i)=>{
@@ -166,7 +166,7 @@ const Formation=(()=>{
         const info=['#'+number,m.name,stage,m.character?'Character':'',m.characterType,m.specialRole].filter(Boolean).join(' · ');
         const marks=(m.specialRole?roleMark(m.specialRole):'')+(m.character?characterMark():'');
         const marker=marks?'<span class="baseMarks">'+marks+'</span>':'';
-        const classes=[shape,h<=25&&'shortBase',h<25&&'smallBase',C.complete(m)&&'complete',m.character&&'characterBase',m.specialRole&&'specialBase'].filter(Boolean).join(' ');
+        const classes=[shape,C.complete(m)&&'complete',m.character&&'characterBase',m.specialRole&&'specialBase'].filter(Boolean).join(' ');
         return '<button type="button" style="--milestone:'+colour(stage)+'" class="baseCell '+classes+'" data-model="'+m.id+'" title="'+esc(info)+'" aria-label="'+esc(info)+'" aria-pressed="false" '+(visible.has(m)?'':'disabled')+'>'+number+marker+'</button>';
       }).join('');
       return '<div class="rank"><button class="rankToggle" data-rank="'+i+'" aria-label="Select rank '+(i+1)+'" '+(active?'':'disabled')+'>R'+(i+1)+'</button>'+cells+'</div>';

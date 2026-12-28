@@ -56,6 +56,7 @@ const Choices=(()=>{
   }
   function draw(){
     $('#organisation').innerHTML=contents();
+    refreshCharacterTypes(value('game'));
   }
   function read(){
     const copy=structuredClone(fields);

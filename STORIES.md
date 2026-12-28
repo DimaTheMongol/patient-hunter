@@ -39,7 +39,7 @@
 - I can distinguish inherited tags from tags on the model and suggested tags.
 - I can develop a recipe on either of two matching units and reuse it on the other while tracking each model independently.
 - I can see the most advanced models at the front and recognise them by their original numbers.
-- I can compare unit segments by size and painting stage, inspect a 25 × 25 mm formation grid and change milestones for selected models.
+- I can compare unit segments by size and painting stage, inspect a 5 × 5 mm formation grid with 5 mm gaps and change milestones for selected models.
 - I can select individual bases or whole ranks to inspect their progress and log work.
 - I can see how many models are painted or further along by unit, faction and army as inventory milestones change.
 

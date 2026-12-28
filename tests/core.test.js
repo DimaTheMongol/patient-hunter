@@ -217,6 +217,22 @@ function dbWithRiders(count=6){
     paints:pass==='Washes'?[part==='Trousers'?'Nuln Oil':'Agrax Earthshade']:[]})),pass);
   return db;
 }
+t('Mage / Shaman is only offered for The Old World, including inherited games',()=>{
+  const db=dbWithRiders(2),u=D.active(db),[m,other]=u.models,type='Mage / Shaman';
+  u.game='The Old World';
+  assert.ok(D.characterTypes(db,u.game).includes(type));
+  D.setCharacter(db,m,true,type);
+  assert.ok(D.matchModel(u,m,'#mage #shaman'));
+  D.setCharacter(db,u,true,type);
+  assert.equal(D.characterTypes(db,u.game).filter(t=>t===type).length,1);
+  for(const game of ['','40K','Age of Sigmar']){
+    assert.ok(!D.characterTypes(db,game).includes(type));
+    assert.throws(()=>D.setCharacter(db,{game},true,type),/Old World/);
+  }
+  other.game='40K';
+  assert.throws(()=>D.setCharacter(db,other,true,'mage/shaman'),/Old World/);
+  L.validate(db);
+});
 t('Character types are optional, reusable and independent of special roles and recipe links',()=>{
   const db=dbWithRiders(3),u=D.active(db),[a,b]=u.models;
   assert.deepEqual(D.specialRoles(db),['Unit commander','Champion','Musician','Banner bearer','Special weapon','Special model']);

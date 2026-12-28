@@ -141,16 +141,19 @@ const Desk = (() => {
   }
   // Roles belong to individual models, independently of character status and shared recipes.
   const defaultRoles=['Unit commander','Champion','Musician','Banner bearer','Special weapon','Special model'];
-  function characterTypes(db){
-    return unique(['Warlord','Commander','Battle standard bearer',
-      ...db.units.flatMap(u=>[u,...u.models].map(item=>item.characterType).filter(Boolean))]);
+  const mageType='Mage / Shaman';
+  const isMage=name=>/^mage\s*\/\s*shaman$/i.test(name);
+  function characterTypes(db,game=''){
+    const saved=db.units.flatMap(u=>[u,...u.models].map(item=>item.characterType).filter(t=>t&&!isMage(t)));
+    return unique(['Warlord','Commander','Battle standard bearer',...(game==='The Old World'?[mageType]:[]),...saved]);
   }
-  function setCharacter(db,item,enabled,type=''){
+  function setCharacter(db,item,enabled,type='',game=item.game||db.units.find(u=>u.models.includes(item))?.game){
     if(!enabled){delete item.character;delete item.characterType;return}
     const name=type.trim().replace(/\s+/g,' ');
     if(name.length>36)throw Error('Use up to 36 characters for the character type.');
+    if(isMage(name)&&game!=='The Old World'&&item.characterType!==name)throw Error('Choose The Old World to use Mage / Shaman.');
     item.character=true;
-    if(name)item.characterType=characterTypes(db).find(t=>t.toLowerCase()===name.toLowerCase())||name;
+    if(name)item.characterType=isMage(name)?mageType:characterTypes(db,game).find(t=>t.toLowerCase()===name.toLowerCase())||name;
     else delete item.characterType;
   }
   function specialRoles(db){
