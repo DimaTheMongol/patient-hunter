@@ -27,7 +27,7 @@ b,strong{font-weight:600}
  --bg:#0b1624;--backlight:#1a3650;--top:#0c1b2c;--panel:#14283c;--card:#122438;--strong:#1a344c;
  --edge:#304c64;--line:#263e54;--focus:#2d5371;--focusbg:#1b3852;
  --ink:#eef7ff;--sub:#a0b9cf;--soft:#85a5bf;--cyan:#82d9ff;--icon:#86bcdd;
- --hot:#ff954c;--press:#ff9c55;--on:#221203;--warm:#ffb278;--glow:#67caff33;--glass:#0a1b2a80;
+ --formation-accent:#ff9c55;--hot:#ff954c;--press:#ff9c55;--on:#221203;--warm:#ffb278;--glow:#67caff33;--glass:#0a1b2a80;
  --banner:#142f4b;--aura:#2b6488;--map:#6dc4f4;--chart:#a4e2ff;--grid:#8ed6ff16;
  --good:#77e1cd;--danger:#ff9c95;--shadow:#03111e33;--pattern:transparent;
 }
@@ -38,7 +38,7 @@ b,strong{font-weight:600}
  --bg:#e0ebf2;--backlight:#fbfeff;--top:#f5fbffd9;--panel:#f7fcffcc;--card:#f8fcffdb;--strong:#e5f4ff;
  --edge:#aac6d7;--line:#c8dce9;--focus:#3a93c7;--focusbg:#dcf3fe;
  --ink:#112e46;--sub:#41617b;--soft:#486985;--cyan:#036b9e;--icon:#387ca6;
- --hot:#cc510d;--press:#b94c0b;--on:#fff;--warm:#a2400c;--glow:#32b6fc33;--glass:#fcffff75;
+ --formation-accent:#036b9e;--hot:#cc510d;--press:#b94c0b;--on:#fff;--warm:#a2400c;--glow:#32b6fc33;--glass:#fcffff75;
  --banner:#e9f7ff;--aura:#a2dafa;--map:#2783b2;--chart:#106e9b;--grid:#4688bb22;
  --good:#067566;--danger:#ac3528;--shadow:#487ba015;--pattern:#2d85af09;
 }
@@ -48,7 +48,7 @@ b,strong{font-weight:600}
  --bg:#030b10;--backlight:#04151f;--top:#030e16;--panel:#071620;--card:#04131cd9;--strong:#092938;
  --edge:#19516a;--line:#113748;--focus:#40c6ef;--focusbg:#052d3e;
  --ink:#ceefff;--sub:#8cc7df;--soft:#76b1c7;--cyan:#63eaff;--icon:#75dff8;
- --hot:#51e7fe;--press:#ff9c55;--on:#221203;--warm:#78e4ff;--glow:#20e8ff38;--glass:#000a11a6;
+ --formation-accent:#63eaff;--hot:#51e7fe;--press:#ff9c55;--on:#221203;--warm:#78e4ff;--glow:#20e8ff38;--glass:#000a11a6;
  --banner:#031421;--aura:#074356;--map:#5de5ff;--chart:#86f3ff;--grid:#42ddff24;
  --good:#82e9d6;--danger:#ffb082;--shadow:#0006;--pattern:#42cfff09;
 }
@@ -59,7 +59,7 @@ b,strong{font-weight:600}
  --bg:#110e22;--backlight:#382550;--top:#211a38;--panel:#211a38;--card:#211a38;--strong:#332450;
  --edge:#594779;--line:#594779;--focus:#8971b6;--focusbg:#332450;
  --ink:#f6efff;--sub:#c5b6db;--soft:#c5b6db;--cyan:#ffe369;--icon:#b99af8;
- --hot:#f3d63e;--press:#ff9c55;--on:#221203;--warm:#f5ba64;--glow:#ffe36922;--glass:#332450;
+ --formation-accent:#ffe369;--hot:#f3d63e;--press:#ff9c55;--on:#221203;--warm:#f5ba64;--glow:#ffe36922;--glass:#332450;
  --banner:#211932;--aura:#583678;--map:#b99af8;--chart:#ffe369;--grid:#ffe36918;
  --good:#9fecaa;--danger:#ffa2aa;--shadow:#08051b66;--pattern:transparent;--gold:#f5ba64
 }
@@ -926,7 +926,7 @@ footer,footer div{flex-wrap:wrap}
 .rosterArmy[open]>summary:before,.formationCard[open]>.rosterRow>svg{transform:rotate(90deg)}
 .rosterArmy{margin-bottom:12px}
 .armyProgress{display:grid;grid-template-columns:12px minmax(0,1fr) 25% auto;gap:12px;align-items:center;padding:8px 16px;background:var(--strong);border-radius:var(--radius-control);font:600 var(--type-subhead) var(--title);overflow-wrap:anywhere}
-.armyProgress{box-shadow:inset 4px 0 var(--press),var(--army-edge,inset 0 0 transparent)}
+.armyProgress{box-shadow:inset 4px 0 var(--formation-accent),var(--army-edge,inset 0 0 transparent)}
 [data-display=sacea] .armyProgress{background:url(contours.svg) center/640px auto repeat,linear-gradient(100deg,#224661,#183149);--army-edge:inset 0 0 0 1px #365678}
 [data-display=halo] .armyProgress{background:var(--prism),linear-gradient(104deg,#d1f1ff,#f6ffff 54%,#b9e4f6);--army-edge:inset 0 0 0 1px #87c3db,inset 0 3px white,0 4px 12px #23598314}
 [data-display=night] .armyProgress{background:linear-gradient(110deg,#08343e,#04181e);--army-edge:inset 0 0 0 1px #227887}
@@ -944,7 +944,7 @@ footer,footer div{flex-wrap:wrap}
 .rosterMap{position:relative;background:var(--glass);height:98px;overflow:hidden}
 .rosterMap:after{
  content:"";position:absolute;pointer-events:none;inset:5px;
- --mark:linear-gradient(var(--press) 0 0);
+ --mark:linear-gradient(var(--formation-accent) 0 0);
  background:var(--mark) top left/11px 2px,var(--mark) top left/2px 11px,var(--mark) bottom right/11px 2px,var(--mark) bottom right/2px 11px;
  background-repeat:no-repeat
 }
