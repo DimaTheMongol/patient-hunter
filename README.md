@@ -22,12 +22,18 @@ Use Back and Forward to revisit sections, model selections and stages. Changing 
 2. Choose **New unit → Scan box barcode** or type a few letters in **Unit name** and tap a suggestion. Check the count, which defaults to one. Picking an army fills in game and faction. Choose a tribe, clan or sept if applicable. Tap tags to add or remove them, or use **All tags**. Each model inherits unit details. Use the pencil in **Collection → Model list** for individual overrides. Filter or search by name, game, notes, stage or #tag.
 3. Select the models you are working on. In **Priming**, choose **Log step**. Enter paints, method, coverage and a photo. Check the suggested supplies and leave a reminder. Choose **Save & next** to publish the entry.
 4. Switch freely between priming, basecoats, washes, highlights, varnish and basing. **Log step** creates a new entry in the current stage and keeps pending instructions open. **Plan steps** lists work for later. Tap **Log** beside a specific instruction to complete it. **Log together** covers multiple parts. **History** shows the most recent work first.
-5. To pause, wait for **Private draft saved**. Choose **Resume draft** to continue on either device. Finish or discard this draft before switching models. Open idle pages check for changes every 30 seconds and on return. If two devices make changes at once, the older save is blocked. Copy unsaved text before reloading.
+5. To pause, wait for **Private draft saved**. Choose **Resume draft** to continue on either device. Finish or discard this draft before switching models. Open idle pages check for changes every 30 seconds and on return.
 6. Choose **Paint rack → Check a list** to paste or import paint names and quantities. Only the missing quantities are proposed. Confirm physical condition while logging a step using **Add my pot** or an existing pot. **Log only / borrowed** leaves stock unchanged.
 
 The header colour control switches between Sa’cea, Hologram and Night watch. This preference stays in the browser. Journal changes need a connection.
 
+## Recover an unsaved step
+
+After a failed save, keep this tab open and choose **Review unsaved draft**. Compare the local and website versions and copy any details you need before choosing which to keep. **Keep this tab** replaces the website draft. **Keep website** discards the unsaved local version. If another device saves again during review, compare again. Recovery across a reload needs browser session storage and an active owner session. Closing the tab or signing out can remove the temporary copy.
+
 ## Correct a recipe
+
+In **Log together**, use each paint’s **Used on** checkboxes to specify its parts. A new colour starts shared. Leave all parts checked for a common wash, or choose only the shirt for a red basecoat. Editing the session lets you correct assignments while preserving its date and stock history.
 
 For a whole-model step, leave **Specific part** closed. For a detail such as a saddle, open it and choose a model part or add one. The picker reuses parts from saved steps and component schemes.
 
@@ -44,6 +50,8 @@ Choose the models, open the stage and tap **Reorder**. Use the arrows to move co
 ## Track an army
 
 Open **Stage colour key** above the roster totals to see all 15 colours in order. The same key is available in **Model list**.
+
+Opening a filtered unit or a row split by army takes only its matching models to the Workbench. Use **Open whole unit** to include the other models.
 
 Open **Collection → Formations**. Both Collection views group matching models by game, then by army with its faction alongside. Tap a game or army heading to fold that section, or use **Collapse all**. The address remembers folded sections, expanded formations and filters. A model with its own game or army appears under that classification and counts only once.
 
@@ -143,15 +151,19 @@ The [reference tables](reference/PRODUCTS.md) provide a starting set of 477 pain
 
 Use **Export backup** for a separate long-term copy of published records, plans, stock and photos. Use **Import backup** to restore a Patient Hunter v2 JSON export. Finish or discard a draft first. Keep original photos elsewhere. A step accepts one input image up to 18 MB and saves a compressed JPEG up to 1,600 pixels on its longest side. Exports contain these compressed copies.
 
-The Worker uses a single SQLite-backed Durable Object. SQLite [point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) provides up to 30 days of administrative recovery in addition to the in-app list. Both live on Cloudflare. Check [storage limits](https://developers.cloudflare.com/durable-objects/platform/limits/) as the collection grows. The current implementation accepts a maximum 4 MB journal request excluding image files, and 1.2 MB per compressed image. Split storage by unit before the journal approaches the request limit.
+The Worker uses a single SQLite-backed Durable Object. The journal allows 8 MB of serialized records with an owner warning at 80%. Compressed photos are stored separately at up to 1.2 MB each. Exporting a backup does not free space.
+
+At 256,000 bytes the client starts referencing unchanged units and pots by ID. The server still reconstructs and validates the full journal. Above 1 MB, SQLite stores a version in multiple rows. Retain a Worker that understands this format when rolling back the frontend. Check [storage limits](https://developers.cloudflare.com/durable-objects/platform/limits/) and [point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) when planning capacity.
 
 ## Feedback
 
-Choose **Report an issue**. Select a bug or suggestion, check the area and enter details. **Review on GitHub** opens a prefilled issue in the private repository. Sign in with repository access and choose **Create**. Only the form fields go into the link. They can appear in browser history. The issue draft stays in the tab until cleared. Journal data and photos are never attached automatically.
+Choose **Report an issue**. Anyone can read published issues in the public GitHub repository. Leave out owner codes, passwords and personal details. Select a bug or suggestion, check the area and enter details. **Review on GitHub** opens a prefilled issue. Sign in there, review the text and choose **Create** to make it public. Only the form fields go into the link. They can appear in browser history. The issue draft stays in the tab until cleared. Journal data and photos are never attached automatically.
 
 ## Development
 
-Use Node.js 22 or later. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 21 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
+Follow the [interface guide](docs/design.md) for typography, controls and layout. Run `node tests/design.js` to check all three themes in mobile WebKit and desktop Chrome.
+
+Use Node.js 22.13 or later with node:sqlite. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 21 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
 
 Run this fixture locally with Wrangler 4, Playwright, WebKit and Chrome. The example code below works only in the isolated local test instance. Never use it as a production credential.
 
@@ -159,7 +171,7 @@ Run this fixture locally with Wrangler 4, Playwright, WebKit and Chrome. The exa
 npx wrangler@4 dev --local --local-protocol https --ip 127.0.0.1 --port 8794 --config hosting/cloudflare/wrangler.jsonc --var OWNER_CODE:local-fixture-only-1234567
 ```
 
-In a second shell, run `node tests/flow.js`. It replaces the local fixture data. Run `node tests/navigation.js` for direct links, history and a simulated 72-colour rack. Run `node tests/preview.js` for phone and desktop theme checks. Use `node tests/comparison.js` afterwards for a phone comparison. The optional PH_QA environment variable chooses the test output directory. Simulated iPhone WebKit covers the page flow. Physical camera capture, dictation and the iOS share sheet require real hardware.
+In a second shell, run `node tests/flow.js`. It replaces the local fixture data. Run `node tests/draft-recovery.js` for interrupted saves and conflicts. Run `node tests/navigation.js` for direct links, history and a simulated 72-colour rack. Run `node tests/preview.js` for phone and desktop theme checks. Use `node tests/comparison.js` afterwards for a phone comparison. The optional PH_QA environment variable chooses the test output directory. Simulated iPhone WebKit covers the page flow. Physical camera capture, dictation and the iOS share sheet require real hardware.
 
 ## Production
 

@@ -10,7 +10,7 @@ const hex = buffer => Array.from(new Uint8Array(buffer),b=>b.toString(16).padSta
 const digest=async raw=>hex(await crypto.subtle.digest('SHA-256',raw));
 const cookie='__Host-ph-owner';
 const month=30*86400;
-const maxState=4_000_000;
+const maxRequest=Library.journalLimit+1024;
 const maxPhoto=1_200_000;
 const same=(a,b)=>a.length===b.length && crypto.subtle.timingSafeEqual(a,b);
 async function signature(key,expiry) {
@@ -68,10 +68,45 @@ export class Journal extends DurableObject {
       CREATE TABLE IF NOT EXISTS current (id INTEGER PRIMARY KEY, rev INTEGER, data TEXT, draft TEXT);
       CREATE TABLE IF NOT EXISTS snapshots (rev INTEGER PRIMARY KEY, at TEXT, data TEXT);
       CREATE TABLE IF NOT EXISTS photos (hash TEXT PRIMARY KEY, body BLOB, published INTEGER DEFAULT 0, created INTEGER);
+      CREATE TABLE IF NOT EXISTS journal_parts (version INTEGER, part INTEGER, body TEXT, PRIMARY KEY(version,part));
+      CREATE TABLE IF NOT EXISTS active_photos (hash TEXT PRIMARY KEY);
     `);
     this.sql.exec('INSERT OR IGNORE INTO current VALUES(1,0,?,NULL)',JSON.stringify(Desk.fresh()));
   }
   first(query,...params){return this.sql.exec(query,...params).toArray()[0]}
+  // Small journals and all existing snapshots remain ordinary JSON. A large
+  // version uses an immutable @revision pointer shared with its future snapshot.
+  readJournal(value){
+    if(!value.startsWith('@'))return JSON.parse(value);
+    const chunks=this.sql.exec('SELECT body FROM journal_parts WHERE version=? ORDER BY part',Number(value.slice(1))).toArray();
+    return JSON.parse(chunks.map(c=>c.body).join(''));
+  }
+  storeJournal(text,size,rev,photos){
+    this.sql.exec('DELETE FROM active_photos');
+    if(size<=1_000_000)return text;
+    // Bound each row for SQLite even with multibyte notes. Never split a
+    // surrogate pair across bindings, where it would become replacement text.
+    let part=0;
+    for(let start=0;start<text.length;){
+      let end=Math.min(text.length,start+256_000);
+      if(/[\uD800-\uDBFF]/.test(text[end-1]))end--;
+      this.sql.exec('INSERT INTO journal_parts VALUES (?,?,?)',rev,part++,text.slice(start,end));
+      start=end;
+    }
+    // The old photo membership check searches inline JSON. Use an exact
+    // current-only index for split journals so old snapshots stay private.
+    for(const url of new Set(Object.values(photos)))
+      this.sql.exec('INSERT INTO active_photos VALUES (?)',url.slice(11));
+    return '@'+rev;
+  }
+  snapshot(row){
+    this.sql.exec('INSERT INTO snapshots VALUES (?,?,?)',row.rev,new Date().toISOString(),row.data);
+    const expired=this.sql.exec('SELECT rev,substr(data,1,32) AS prefix FROM snapshots ORDER BY rev DESC LIMIT -1 OFFSET 20').toArray();
+    for(const x of expired){
+      if(x.prefix.startsWith('@'))this.sql.exec('DELETE FROM journal_parts WHERE version=?',Number(x.prefix.slice(1)));
+      this.sql.exec('DELETE FROM snapshots WHERE rev=?',x.rev);
+    }
+  }
   async fetch(req){
     const url=new URL(req.url),p=url.pathname,method=req.method,edit=req.headers.get('X-Journal-Access')==='edit';
     if(method==='GET' && p==='/api/journal'){
@@ -79,12 +114,12 @@ export class Journal extends DurableObject {
       if(url.searchParams.get('since')===String(rev) && url.searchParams.get('editor')===String(edit))
         return new Response(null,{status:204,headers:defaults});
       const row=this.first('SELECT data,draft FROM current WHERE id=1');
-      const db=JSON.parse(row.data);
+      const db=this.readJournal(row.data);
       db.rev=rev;
       return reply({db,editor:edit,draft:edit&&row.draft?JSON.parse(row.draft):null});
     }
     if(method==='GET' && /^\/api\/photo\/[a-f0-9]{64}$/.test(p)){
-      const row=this.first('SELECT body FROM photos WHERE hash=? AND (?=1 OR (published=1 AND instr((SELECT data FROM current WHERE id=1),hash)>0))',p.slice(11),Number(edit));
+      const row=this.first('SELECT body FROM photos WHERE hash=? AND (?=1 OR (published=1 AND (instr((SELECT data FROM current WHERE id=1),hash)>0 OR hash IN (SELECT hash FROM active_photos))))',p.slice(11),Number(edit));
       if(!row)return fail('Photo unavailable.',404);
       return new Response(row.body,{headers:{...defaults,'Content-Type':'image/jpeg'}});
     }
@@ -104,12 +139,12 @@ export class Journal extends DurableObject {
     }
     if(method==='GET' && /^\/api\/backups\/\d+$/.test(p)){
       const row=this.first('SELECT data FROM snapshots WHERE rev=?',Number(p.split('/').pop()));
-      return row?reply(JSON.parse(row.data)):fail('That restore point expired.',404);
+      return row?reply(this.readJournal(row.data)):fail('That restore point expired.',404);
     }
     if(method!=='PUT'||!['/api/journal','/api/draft'].includes(p))return fail('Unknown journal operation.',404);
-    if(Number(req.headers.get('content-length'))>maxState)return fail('Journal is too large. Export a backup.',413);
+    if(Number(req.headers.get('content-length'))>maxRequest)return fail(Library.limitMessage,413);
     const raw=await req.text();
-    if(bytes(raw).length>maxState)return fail('Journal is too large. Export a backup.',413);
+    if(bytes(raw).length>maxRequest)return fail(Library.limitMessage,413);
     let payload;
     try {payload=JSON.parse(raw)} catch {return fail('Invalid entry.')}
     if(!payload || !Number.isSafeInteger(payload.rev))return fail('Missing revision.');
@@ -118,14 +153,20 @@ export class Journal extends DurableObject {
     if(payload.rev!==row.rev)return fail('Another device saved a change. Reload to see it before editing again.',409);
     const rev=row.rev+1;
     if(p==='/api/draft'){
-      if(payload.draft!==null && !Library.validDraft(payload.draft,JSON.parse(row.data),Desk))return fail('Invalid draft.');
+      if(payload.draft!==null && !Library.validDraft(payload.draft,this.readJournal(row.data),Desk))return fail('Invalid draft.');
       if(payload.draft?.photo&&!this.first('SELECT hash FROM photos WHERE hash=?',payload.draft.photo.slice(11)))return fail('Attach the draft photo again.');
       this.sql.exec('UPDATE current SET rev=?, draft=? WHERE id=1',rev,payload.draft?JSON.stringify(payload.draft):null);
       return reply({rev});
     }
-    const db=payload.db;
-    try{Library.validate(db,Desk)}catch{return fail('Invalid journal. Nothing was changed.')}
-    const prev=JSON.parse(row.data),publish=[];
+    const prev=this.readJournal(row.data),publish=[];
+    let db;
+    try{
+      db=payload.delta?Library.applyDelta(prev,payload.delta):payload.db;
+      Library.validate(db,Desk);
+    }catch{return fail('Invalid journal. Nothing was changed.')}
+    db.rev=rev;
+    const text=JSON.stringify(db),size=bytes(text).length;
+    if(size>Library.journalLimit)return fail(Library.limitMessage,413);
     for(const [id,url] of Object.entries(db.photos)){
       if(!Library.media(url))return fail('An image needs to be uploaded.');
       if(prev.photos[id]===url)continue;
@@ -133,14 +174,13 @@ export class Journal extends DurableObject {
       if(!this.first('SELECT hash FROM photos WHERE hash=?',hash))return fail('A photo is missing. Please attach it again.');
       publish.push(hash);
     }
-    db.rev=rev;
     const draft=payload.clear?null:row.draft;
     if(draft&&!Library.validDraft(JSON.parse(draft),db,Desk))return fail('Finish or discard the draft first.',409);
     this.ctx.storage.transactionSync(()=>{
-      this.sql.exec('INSERT INTO snapshots VALUES (?,?,?)',row.rev,new Date().toISOString(),row.data);
-      this.sql.exec('DELETE FROM snapshots WHERE rev IN (SELECT rev FROM snapshots ORDER BY rev DESC LIMIT -1 OFFSET 20)');
+      this.snapshot(row);
+      const data=this.storeJournal(text,size,rev,db.photos);
       for(const hash of publish)this.sql.exec('UPDATE photos SET published=1 WHERE hash=?',hash);
-      this.sql.exec('UPDATE current SET rev=?, data=?, draft=? WHERE id=1',rev,JSON.stringify(db),draft);
+      this.sql.exec('UPDATE current SET rev=?, data=?, draft=? WHERE id=1',rev,data,draft);
     });
     return reply({rev});
   }

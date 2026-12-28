@@ -137,7 +137,7 @@ const Choices=(()=>{
     const action=$('#saveChoice');
     action.hidden=!adding&&!canAdd;
     action.disabled=!canAdd&&!exact;
-    action.textContent=exact?'Use '+exact.name:adding?'Save '+noun():'Add “'+q+'”';
+    action.innerHTML=icon(exact||adding?'check':'plus')+esc(exact?'Use '+exact.name:adding?'Save '+noun():'Add “'+q+'”');
     action.classList.toggle('custom',!!canAdd);
     $('#pickHint').hidden=!adding&&!canAdd;
     if(adding)items=items.filter(o=>q&&(o===exact||R.near(o.name,q)||R.match(o.name,q))).slice(0,4);

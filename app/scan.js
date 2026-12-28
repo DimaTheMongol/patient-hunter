@@ -10,8 +10,8 @@ const Scanner=(()=>{
   const known=digits=>db.paintCodes?.[digits]||Products.paints[digits];
   function bulkResult(name,message){
     $s('#batchResult').innerHTML='<strong>'+added.length+' saved</strong> · '+esc(message)+
-      (name?'<div class="scanMatch">'+swatch(name)+button('extra','+1 pot')+'</div>':'')+
-      (added.length?button('undoPot','Undo last · '+esc(added.at(-1).name),'plain'):'')+
+      (name?'<div class="scanMatch">'+swatch(name)+button('extra',icon('plus')+'Add 1 pot')+'</div>':'')+
+      (added.length?button('undoPot',icon('undo')+'Undo last · '+esc(added.at(-1).name),'plain'):'')+
       (unknown.size?'<details class="unmatched"><summary>Match unknown barcodes ('+unknown.size+')</summary>'+
         sub('Choose a code to identify it before closing this batch.')+[...unknown].map(s=>button('match'+s,s)).join('')+'</details>':'');
   }
@@ -160,7 +160,7 @@ const Scanner=(()=>{
     if(kit&&!paint)throw Error('This is '+kit.name+'. Scan it under New unit.');
     if(paint)review(paint);else identify();
   }
-  const mark=()=>'<div class="scanMark">'+icon('barcode')+code+button('retry',context==='bulk'?'Back to batch':'Scan again','plain')+'</div>';
+  const mark=()=>'<div class="scanMark">'+icon('barcode')+code+button('retry',context==='bulk'?icon('back')+'Back to batch':icon('barcode')+'Scan again','plain')+'</div>';
   function identify(){
     layout(mark()+sub('Choose a paint once. The journal remembers it when you save.')+
       field('Paint or material',input('identify','','Search for a paint…'))+'<div id="identifyList"></div>');
@@ -181,14 +181,14 @@ const Scanner=(()=>{
     const which=option+pots.map((p,i)=>'<option value="'+p.id+'">Update '+esc(potLabel(p,i))+' · '+esc(C.potLabels[p.status])+'</option>').join('')+
       '<option value="new">Add '+(pots.length?'another':'one')+' pot</option>';
     const log=context==='log';
-    layout(mark()+'<div class="scanMatch"><strong>'+swatch(name)+'</strong>'+button('change','Change','plain')+'</div>'+
+    layout(mark()+'<div class="scanMatch"><strong>'+swatch(name)+'</strong>'+button('change',icon('edit')+'Change','plain')+'</div>'+
       (palette.get(name)?.productId?sub(productInfo(palette.get(name),true)):'')+
       sub(pots.length?pots.length+(pots.length===1?' pot already recorded.':' pots already recorded.'):'No pots recorded yet.')+
       (log?sub('Review stock and condition in the painting step before saving.'):
         field('Inventory action','<select id="whichPot">'+which+'</select>')+
         field('Condition','<select id="scanCondition">'+conditionOptions(context==='bulk'?batchCondition:'Open')+'</select>')+
         '<div id="scanAdvice" aria-live="polite"></div>'),
-      button('confirm',log?'Use in step':'Save pot','primary')+(log||context==='bulk'?'':button('again','Save & scan next')));
+      button('confirm',icon('check')+(log?'Use in step':'Save pot'),'primary')+(log||context==='bulk'?'':button('again',icon('check')+'Save & scan next')));
     if(!log){
       const advice=()=>{
         const target=$s('#whichPot').value,status=$s('#scanCondition').value;

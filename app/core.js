@@ -727,17 +727,35 @@ const Desk = (() => {
   function logTargets(unit,event){
     return unit.models.flatMap(m=>m.steps.filter(s=>s.done?.id===event&&!s.done.skipped).map(s=>({m,s})));
   }
+  // Scope by instruction ID, since two coats may have the same component name.
+  // Only the draft needs stepIds. Saved sessions keep their existing applied lists.
+  function plannedUses(rows,makeUse){
+    return unique(rows.flatMap(r=>r.paints)).map(name=>{
+      const matching=rows.filter(r=>r.paints.includes(name));
+      const tool=matching.map(r=>r.recipe?.applications?.find(a=>a.name===name)).find(Boolean);
+      return {...makeUse(name),...tool,...(rows.length>1?{stepIds:matching.map(r=>r.id)}:{})};
+    });
+  }
+  function checkAssignments(uses,keys){
+    for(const u of uses)if(u.stepIds&&(!u.stepIds.length||u.stepIds.some(k=>!keys.includes(k))))
+      throw Error('Choose at least one part for '+u.name+' or remove that paint.');
+  }
   function editDraft(db,event,row){
     const unit=active(db),all=logTargets(unit,event);
     const scoped=row&&all.every(x=>x.s.id===row.id);
     const targets=scoped?all.filter(({s})=>s.part===row.part&&(s.finish||'')===(row.finish||'')):all;
     if(!targets.length)throw Error('Reopen the saved entry.');
-    const {s}=targets[0],d=s.done;
-    return {unit:unit.id,event,ids:unique(targets.map(x=>x.m.id)),keys:unique(targets.map(x=>x.s.id)),
+    const {s}=targets[0],d=s.done,keys=unique(targets.map(x=>x.s.id));
+    const uses=d.paints.flatMap(name=>{
+      const stepIds=unique(targets.filter(({s})=>(s.done.applied??s.done.paints).includes(name)).map(x=>x.s.id));
+      if(!stepIds.length)return [];
+      return [{name,pot:'',...d.applications?.find(a=>a.name===name),...(keys.length>1?{stepIds}:{})}];
+    });
+    return {unit:unit.id,event,ids:unique(targets.map(x=>x.m.id)),keys,
       ...(targets.length<all.length?{split:{part:s.part,finish:s.finish||''}}:{}),
       title:all.every(x=>x.s.id===s.id)?s.title:d.action||s.title,part:d.parts||s.part,pass:s.pass,photo:db.photos[event]||'',
       note:d.note,next:d.next,manualNext:true,removed:[],
-      uses:d.paints.map(name=>({name,pot:'',...d.applications?.find(a=>a.name===name)}))};
+      uses};
   }
   function applications(d){
     return d.uses.filter(u=>u.method).map(u=>{
@@ -767,12 +785,15 @@ const Desk = (() => {
       targets.some(({m,s})=>!d.ids.includes(m.id)||!d.keys.includes(s.id)))
       throw Error('The log changed. Reopen the entry.');
     const event=targets.length<all.length?id():d.event;
+    checkAssignments(d.uses,d.keys);
     const paints=unique(d.uses.map(u=>u.name)),tools=applications(d);
     for(const {m,s} of targets){
       const old=s.done;
       const updated={...old,id:event,note:d.note,next:d.next,action:d.title,parts:d.part,paints,photo:d.photo?event:''};
       if(tools.length)updated.applications=tools;else delete updated.applications;
-      if(old.applied)updated.applied=paints.filter(n=>old.applied.includes(n)||!old.paints.includes(n));
+      if(d.keys.length>1)updated.applied=d.uses.filter(p=>p.stepIds?p.stepIds.includes(s.id):
+        !old.applied||old.applied.includes(p.name)||!old.paints.includes(p.name)).map(p=>p.name);
+      else if(old.applied)updated.applied=paints;
       if(d.keys.length===1){
         if(s.part!==d.part){
           delete s.finish;
@@ -794,6 +815,7 @@ const Desk = (() => {
   function finishLog(db,d) {
     const u=active(db);
     const keys=d.keys|| (d.step?[d.step]:[]);
+    checkAssignments(d.uses,keys);
     const ids=d.variantIds||d.ids;
     const models=u.models.filter(m=>ids.includes(m.id));
     if(!models.length || models.length!==ids.length||ids.some(id=>!d.ids.includes(id))) throw Error('The selection has changed.');
@@ -829,8 +851,9 @@ const Desk = (() => {
       }
       for(const target of targets[i]){
         if(keys.length<2){target.done=event;continue}
-        const applied=event.paints.filter(n=>target.paints.includes(n)||!suggested.has(n));
-        target.done={...event,applied:applied.length?applied:event.paints};
+        const applied=d.uses.filter(p=>p.stepIds?p.stepIds.includes(target.id):
+          target.paints.includes(p.name)||!suggested.has(p.name)).map(p=>p.name);
+        target.done={...event,applied};
       }
       const priming=(d.pass||pass(targets[i][0]))==='Priming';
       if(stageIndex(model)<stages.indexOf('Painting'))model.stage=priming?'Primed':'Painting';
@@ -958,7 +981,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {continuingProjects,componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {plannedUses,continuingProjects,componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
           recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();

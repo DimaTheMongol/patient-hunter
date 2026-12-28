@@ -1,0 +1,30 @@
+# Patient Hunter interface
+
+Keep Home, Workbench, Collection, Paint Rack and dialogs on one set of rules in `app/desk.css`. Sa’cea, Halo and Night share the same measurements. Use the display palette for panel, border, text and state colours. Paint samples and model progress carry their own data colours.
+
+## Text
+
+Choose one of seven `--type-*` roles. Sizes below assume a 16px browser default.
+
+| Role | Size | Use |
+| --- | --- | --- |
+| caption | 12 | Metadata, counters, compact status |
+| label | 14 | Buttons, field labels, secondary text |
+| body | 16 | Reading, input values, selectors |
+| subhead | 18 | Groups and compact headings |
+| heading | 20 | Cards and steps |
+| section | 24 | Sections and dialogs |
+| page | 40 or 28 on phones | Page title |
+
+Use system UI for reading and controls, Oxanium for headings, monospace for codes and short technical labels. Use regular 400 or semibold 600. Prefer a line height of 1.5 for reading and 1.25 for compact labels and headings.
+
+## Controls and layout
+
+- Use `--field-padding` for every text field, select, textarea and choice picker. The shared rule gives 8px above and below the text, 12px on both sides and a 44px minimum height. Allow multiline notes to grow.
+- Use 8px between related controls, 12–16px inside groups and 20–24px between sections. Use 2, 4 or 6px for small details. Keep alignment offsets, safe areas and the scaled formation grid independent.
+- Use one of the four radius tokens for small marks, controls, cards and panels. Use 1px borders for ordinary edges. Reserve heavier strokes for focus, roles and selection.
+- Reuse the shared action helpers and their 18px icons. Use the same symbol whenever the action repeats. Give icon-only controls an accessible name. Let action rows wrap before hiding or shrinking symbols.
+
+## Review
+
+Check a narrow phone and desktop in every display. Try long unit names, paint warnings, adding and editing a step and an expanded formation. Check that labels remain visible, keyboard focus is clear, fields align and only intentional scroll regions extend beyond the viewport.

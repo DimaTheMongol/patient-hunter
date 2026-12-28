@@ -4,7 +4,16 @@ const assert=require('node:assert/strict');
 const {issue,urlFor}=require('../app/issues.js');
 const bug={kind:'Bug',area:'Workbench',summary:'  Can’t select #2 & #3  ',details:'Try to log 50% blue + grey.\nExpected <two> riders 🐺.'};
 
-test('Only authored issue fields go to the fixed private tracker',()=>{
+test('The issue form identifies its public audience before entry and at review',()=>{
+  const text=require('node:fs').readFileSync(require.resolve('../app/issues.js'),'utf8');
+  const intro=text.slice(text.indexOf('class="issueSource"'),text.indexOf('name="summary"'));
+  assert.match(intro,/<span>Public<\/span>/);
+  assert.match(intro,/Anyone can read published issues/);
+  assert.match(intro,/owner codes, passwords and personal details/);
+  assert.match(text,/id="issueAudience">[^<]*Create[^<]*public/);
+  assert.match(text,/id="sendIssue" aria-describedby="issueAudience">Review on GitHub/);
+});
+test('Only authored issue fields go to the fixed public tracker',()=>{
   const url=new URL(urlFor({...bug,photo:'secret',url:'https://example.org',db:{},notes:'private'}));
   assert.equal(url.origin+url.pathname,'https://github.com/DimaTheMongol/patient-hunter/issues/new');
   assert.equal(url.hash,'');

@@ -39,8 +39,9 @@ const IssueReport = (() => {
       <form id="issueForm" autocomplete="off">
         <div class="issueSource">
           <a href="${tracker}" target="_blank" rel="noopener noreferrer">Patient Hunter · GitHub Issues ${icon('next',14)}</a>
-          <span>Private</span>
+          <span>Public</span>
         </div>
+        <p class="tip">Anyone can read published issues. Leave out owner codes, passwords and personal details.</p>
         <fieldset class="issueKinds">
           <legend>Issue type</legend>
           <label><input type="radio" name="kind" value="Bug" checked><span>${icon('flag')} Bug report</span></label>
@@ -49,11 +50,11 @@ const IssueReport = (() => {
         ${field('Title','<input name="summary" required maxlength="120" placeholder="Summarise in one line">')}
         ${field('Area','<select name="area">'+opts(areas,area)+'</select>')}
         ${field('Details','<textarea name="details" required rows="3" maxlength="2400"></textarea>')}
-        <p class="tip">Only this form goes to GitHub. Sign in there to submit.</p>
+        <p class="tip" id="issueAudience">Only these fields go to GitHub. Choose Create there to make the issue public.</p>
         <p class="issueResult" role="status"></p>
       </form>`,
       '<button type="button" id="clearIssueDraft" class="plain">Clear draft</button>' +
-      '<button type="submit" form="issueForm" class="primary" id="sendIssue">Review on GitHub ' + icon('next',16) + '</button>');
+      '<button type="submit" form="issueForm" class="primary" id="sendIssue" aria-describedby="issueAudience">Review on GitHub ' + icon('next',16) + '</button>');
     const form = $('#issueForm'), fields = form.elements;
     if (data) {
       for (const name of ['kind','summary','area','details']) {
@@ -94,7 +95,7 @@ const IssueReport = (() => {
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.textContent = 'Open the filled-in issue';
-        status.append(link, ' and choose Create on GitHub. This draft stays in this tab until cleared.');
+        status.append(link, ' and choose Create on GitHub to make it public. This draft stays in this tab until cleared.');
         link.click();
       } catch (e) { error(e); }
     });

@@ -146,6 +146,39 @@ async function check(mobile){
     assert.equal(await p.locator('.rosterRow').count(),1);
     await nav('units');await p.click('[data-v=list]');
     assert.equal(await p.locator('.modelrow').count(),1);
+    // A role filter narrows a unit. An individual army override splits that
+    // same unit into distinct rows even without an active filter.
+    const peer=D.unit(riders.name,2,army);
+    db.units.push(peer);
+    riders.models[2].army='Other army';
+    riders.models[4].army='Other army';
+    const selected=async models=>{
+      await p.waitForSelector('[data-act=select]');
+      const q=new URL(p.url()).searchParams;
+      assert.equal(q.get('unit'),riders.id);
+      assert.equal(q.get('models'),models?models.map(m=>m.id).join(','):null);
+    };
+    for(const listView of [false,true]){
+      const route='/collection?'+(listView?'view=list&':'');
+      await open(route+'q=%23musician');
+      if(!listView)await p.click('.rosterRow');
+      assert.match(await p.innerText('.cardHead .unitCard'),/1 of 10 models/i);
+      await p.click('.cardHead .unitCard');await selected([riders.models[1]]);
+      await nav('units');
+      await p.getByRole('button',{name:'Open whole unit · 10 models'}).click();
+      await selected(null);
+      await open(route);
+      const other=p.locator('.rosterArmy').filter({hasText:'Other army'});
+      if(!listView)await other.locator('.rosterRow').click();
+      await other.locator('.cardHead .unitCard').click();
+      await selected([riders.models[2],riders.models[4]]);
+    }
+    // Apply a completion to the exact scope passed by the card, with no server writes.
+    D.focus(db,riders,new URL(p.url()).searchParams.get('models').split(','));
+    D.finishLog(db,{ids:db.selection,part:'Boots',pass:'Basecoats',title:'Leather',note:'Brown',next:'',uses:[]});
+    D.syncUnits(db);
+    assert.deepEqual(db.units.flatMap(v=>v.models.filter(m=>m.steps.some(s=>s.done)).map(m=>m.id)),db.selection);
+    assert.equal(peer.models.some(m=>m.steps.length),false);
     db.units=[u];D.focus(db,u);
     assert.deepEqual(errors,[]);
   }finally{await b.close()}

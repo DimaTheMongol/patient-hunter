@@ -58,7 +58,19 @@ const paths={
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 const editOnly=new Set(['manageParts','editComponent','deleteComponent','renameComponent','removeComponent','scheme','saveScheme','markScheme','reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
 for(const action of ['fixScheme','moveLog','clearLog','confirmLogChange','followStep','editScope','saveScope','renameStep','saveStepTitle'])editOnly.add(action);
-const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${ico?icon(ico):''}${txt}</button>`;
+// One glyph per action, including buttons rendered with different labels.
+const actionIcons=Object.freeze({
+  addPot:'plus',newUnit:'plus',findPaint:'plus',finishes:'plus',followStep:'plus',insert:'plus',log:'plus',logRow:'plus',create:'plus',
+  editRanks:'edit',editComponent:'edit',editLog:'edit',editModel:'edit',editPlan:'edit',editScope:'edit',editUnit:'edit',renameStep:'edit',draft:'edit',manageParts:'edit',
+  deleteComponent:'trash',removeComponent:'trash',reviewDelete:'trash',confirmDelete:'trash',clearLog:'trash',discard:'trash',discardNow:'trash',
+  partRecipes:'layers',scan:'barcode',resizeBack:'back',undo:'undo',removeUse:'close',removePhoto:'close',access:'shield',
+  complete:'check',updateUnit:'check',updateModel:'check',applyFinish:'check',renameComponent:'check',addSteps:'check'
+});
+function actionIcon(action,fallback){
+  const key=actionIcons[action]||(/^save[A-Z]/.test(action)?'check':fallback);
+  return key?icon(key):'';
+}
+const btn=(a,txt,ico='',cls='plain',v='',label='')=>!editor&&editOnly.has(a)?'':`<button type="button" data-act="${a}" data-v="${esc(v)}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${actionIcon(a,ico)}${txt}</button>`;
 const opts=(list,value,label=esc)=>list.map(x=>`<option ${x===value?'selected':''} value="${esc(x)}">${label(x)}</option>`).join('');
 const conditionOptions=(value,keys=C.modes)=>keys.map(k=>'<option value="'+k+'" '+(value===k?'selected':'')+'>'+esc(C.potLabels[k])+'</option>').join('');
 const potLabel=(p,i)=>'Pot '+(i+1)+(p.label?' · '+p.label:'');
@@ -84,7 +96,7 @@ const navs=[['home','Home','book'],['bench','Workbench','dial'],['units','Collec
 
 function toast(msg){
   const t=$('#toast');t.textContent=msg;t.className='on';clearTimeout(timer);
-  if(undo&&['Unit resized','Models moved','Saved to journal','Step deleted','Part deleted','Scheme deleted','Part renamed','Scheme renamed'].includes(msg))t.insertAdjacentHTML('beforeend',btn('undo','Undo','undo'));
+  if(undo&&['Unit resized','Models moved','Saved to journal','Step deleted','Part deleted','Scheme deleted','Part renamed','Scheme renamed'].includes(msg))t.insertAdjacentHTML('beforeend',btn('undo','Undo',''));
   timer=setTimeout(()=>t.className='',3300);
 }
 function error(e){
@@ -101,7 +113,7 @@ function show(title,body,footer=''){
 function close(){
   if(!sheet.open)return;
   sheet.close();sheet.innerHTML='';
-  if(dirtyDraft)flushDraft().catch(error);
+  if(dirtyDraft&&!draftFailure)flushDraft().catch(error);
   if(draft)render();
 }
 
@@ -170,12 +182,16 @@ function summary(){
   const g=models();
   return g.length===1?modelLabel(g[0]):g.length===unit().models.length?'All '+g.length+' models':g.length+' of '+unit().models.length+' models';
 }
+let capacityNotice='';
 function loadData(data,keepView=false){
   const old=db;
   editor=data.editor;
   db=Library.validate(data.db);
+  if(editor)Library.trackJournal(db);
+  capacityNotice=editor?Library.capacityWarning(db):'';
   C.syncUnits(db);
   draft=data.draft;
+  recoverPending();
   undo=null;
   if(draft){
     const u=db.units.find(u=>u.id===draft.unit);
@@ -189,16 +205,16 @@ function loadData(data,keepView=false){
   else Navigation.restore(true);
 }
 async function refresh(){
-  if(!db||refreshing||progress||$('dialog[open]')||document.hidden||draftTimer||savingDraft||document.activeElement?.matches('input,select,textarea'))return;
+  if(!db||refreshing||progress||$('dialog[open]')||document.hidden||draftTimer||savingDraft||dirtyDraft||document.activeElement?.matches('input,select,textarea'))return;
   const before=db.rev;
   refreshing=true;
   try {
     const data=await Library.api('journal?since='+before+'&editor='+editor);
-    if(data&&db.rev===before&&!$('dialog[open]')&&!progress&&!draftTimer&&!savingDraft){
+    if(data&&db.rev===before&&!$('dialog[open]')&&!progress&&!draftTimer&&!savingDraft&&!dirtyDraft){
       loadData(data,true);
       toast('Journal refreshed');
     }
-    if($('#syncState'))$('#syncState').textContent=editor?'Saved on the website':'Public journal';
+    draftStatus();
   }catch{if($('#syncState'))$('#syncState').textContent='Connection lost · retrying'}
   finally{refreshing=false}
 }
@@ -217,15 +233,19 @@ async function change(fn,message='',options={}){
     const prior=db, next=structuredClone(db);
     await fn(next);
     C.syncUnits(next);
-    const result=await Library.api('journal','PUT',{db:next,rev:db.rev,clear:!!options.clear});
+    const result=await Library.saveJournal(next,db.rev,!!options.clear);
     next.rev=result.rev;
+    capacityNotice=Library.capacityWarning(next);
     undo=options.noUndo?null:prior;
     db=next;
-    if(options.clear){draft=null;editing=null}
+    if(options.clear){clearPending();draft=null;editing=null}
     if(options.tab){tab=options.tab;if(db.unit!==prior.unit)phase='Priming'}
     if(!options.keepForm)close();
     render(Boolean(options.top),Boolean(options.tab));
     if(message)toast(message);
+  }catch(e){
+    if(draft&&e.status===409&&!draftFailure)draftFailed(e);
+    throw e;
   }finally{progress=false}
 }
 function unlock(){
@@ -244,6 +264,7 @@ function unlock(){
 async function logout(){
   await flushDraft();
   await Library.api('session','DELETE');
+  clearPending();
   close();location.reload();
 }
 const displays={
@@ -313,11 +334,13 @@ function render(top=false,push=false){
     header.dataset.mode=headKey;
     header.innerHTML=`<div class="wrap head"><a class="brand" data-act="tab" data-v="home">${sigil}<span>Patient <b>Hunter</b></span></a>
     <nav aria-label="Journal">${navs.map(([key,title,ico])=>`<a data-act="tab" data-v="${key}">${icon(ico)}${title}</a>`).join('')}</nav>
-    <div class="right">${displayButton()}${btn('access',editor?'Owner':'Sign in',editor?'shield':'','mode','',editor?'Owner settings':'Owner sign-in')}${btn('settings','','settings','gear','','Settings and backup')}</div></div>`;
+    <div class="right">${displayButton()}${btn('access',editor?'Owner':'Sign in','','mode','',editor?'Owner settings':'Owner sign-in')}${btn('settings','','settings','gear','','Settings and backup')}</div></div>`;
   }
   Navigation.sync(push,top);
-  main.innerHTML=`<div class="wrap">${tab==='home'?journalHome():tab==='bench'?bench():tab==='units'?unitsPage():rackPage()}
-  <footer><span id="syncState">${editor?'Saved on the website':'Public journal'}</span><div>${undo?btn('undo','Undo','undo'):''}${btn('issues','Report an issue','flag')}${editor?btn('settings','Backup','save'):''}</div></footer></div>`;
+  main.innerHTML=`<div class="wrap"><div id="pendingDraft" role="status"></div>${capacityNotice?'<p class="tip" role="alert">'+esc(capacityNotice)+'</p>':''}
+  ${tab==='home'?journalHome():tab==='bench'?bench():tab==='units'?unitsPage():rackPage()}
+  <footer><span id="syncState">${editor?'Saved on the website':'Public journal'}</span><div>${undo?btn('undo','Undo',''):''}${btn('issues','Report an issue','flag')}${editor?btn('settings','Backup','save'):''}</div></footer></div>`;
+  draftStatus();
   if(top)window.scrollTo(0,0);
 }
 const journalTitle=item=>item.steps.size>1?item.step.done.action||countSteps(item.steps.size):item.step.title;
@@ -374,13 +397,13 @@ function journalHome(){
   return `<div class="journalHome"><div class="pageTitle"><h1>Painting journal</h1></div>${gallery}
     <section><h2>Recent entries</h2>${recent}</section>
     ${projectCards(logs)}
-    ${editor?'<section class="journalLinks"><div class="actions">'+btn('newUnit','New unit','plus','secondary')+btn('scan','Bulk scan','barcode','secondary','bulk')+'</div></section>':''}</div>`;
+    ${editor?'<section class="journalLinks"><div class="actions">'+btn('newUnit','New unit','','secondary')+btn('scan','Bulk scan','','secondary','bulk')+'</div></section>':''}</div>`;
 }
 function journalEntry(id){
   const item=C.recentLogs(db).find(x=>x.step.done.id===id);
   const s=item.step;
   show(journalTitle(item),sub(unitLabel(item.unit)+' · '+s.pass+' · '+modelCount(item.models.size))+
-    entryHTML({...s,done:{...s.done,applied:undefined}}),btn('openRecipe','Open recipe','dial','primary',id));
+    entryHTML({...s,sessionSteps:item.unit.models.flatMap(m=>m.steps.filter(step=>step.done?.id===id))}),btn('openRecipe','Open recipe','dial','primary',id));
 }
 function openRecipe(id){
   if(draft)return draftBlock();
@@ -397,7 +420,7 @@ function empty(){
     <div class="welcomeBody"><div class="eyebrow"><i></i>Painting journal</div>
     <h1>${editor?'Start your collection':'Patient Hunter'}</h1>
     <p>${editor?'Add your first unit or stock the paint rack. You can record a primer, add a photo and build the recipe as you go.':'The collection is empty. Saved models and painting sessions will appear here.'}</p>
-    <div class="actions">${editor?btn('newUnit','New unit','plus','primary')+btn('addPot','Add paint','pots','secondary')+btn('import','Import list','file','plain'):btn('access','Owner sign-in','shield','primary')}</div></div>
+    <div class="actions">${editor?btn('newUnit','New unit','','primary')+btn('addPot','Add paint','','secondary')+btn('import','Import list','file','plain'):btn('access','Owner sign-in','','primary')}</div></div>
   </section>`;
 }
 function art(u){
@@ -428,14 +451,14 @@ function bench(){
     <div class="intro">
     <div class="eyebrow"><i></i> ${esc(labelOf(u))} &nbsp; / &nbsp; ${u.models.length} ${u.models.length===1?'model':'models'}</div>
     <button class="unitSwitch" data-act="pickUnit"><h1>${esc(u.loreName||u.name)}</h1>${icon('down',21)}</button>
-    <div class="unitMeta">${unitBadge(u)}${u.loreName?'<span>Product · '+esc(u.name)+'</span>':''}${btn('editUnit','Edit unit','edit','plain',u.id)}
+    <div class="unitMeta">${unitBadge(u)}${u.loreName?'<span>Product · '+esc(u.name)+'</span>':''}${btn('editUnit','Edit unit','','plain',u.id)}
     ${linked.length>1?btn('pickUnit','Shared recipe · '+linked.length+' units','layers','plain'):''}</div>
-    <div class="actions">${btn(draft?'draft':'log',draft?'Resume draft':'Log step',draft?'edit':'plus','primary') + btn('select',esc(summary())+icon('down',14),'models','secondary') +btn('history','History','circle','plain','','Painting history')}</div>
+    <div class="actions">${btn(draft?'draft':'log',draft?'Resume draft':'Log step','','primary') + btn('select',esc(summary())+icon('down',14),'models','secondary') +btn('history','History','circle','plain','','Painting history')}</div>
     </div>
   </section>
   <div class="passbar" aria-label="Painting passes">${tabs}</div>
   <div class="board"><div class="sequence"><div class="sectionhead"><h2>${phase}</h2>
-  <div class="links">${rows.filter(r=>r.waiting.length).length>1?btn('batch','Log together','layers'):''}${btn('insert','Plan steps','plus')}</div></div>
+  <div class="links">${rows.filter(r=>r.waiting.length).length>1?btn('batch','Log together','layers'):''}${btn('insert','Plan steps','')}</div></div>
   ${recent?.next?`<div class="reminder"><b>Next time</b> ${esc(recent.next)}</div>`:''}
    ${rows.length?'<div class="orderHeading"><small>'+countSteps(rows.length)+'</small><div class="links">'+btn('toggleSteps','Expand all','down')+(rows.length>1?btn('sortSteps','Reorder','layers'):'')+'</div></div>':''}
   <div class="timeline">${stepList(rows,chosen)||sub(editor?(phase==='Priming'?'Log the primer, application method and coverage, or plan the steps first.':'Log a step now or add instructions to plan this stage.'):'No entries in this stage yet.')}</div>
@@ -489,7 +512,7 @@ function viewSessions(i){
     const items=group.entries.map(({v,index})=>{
       const status=v.done?v.done.skipped?'Skipped':'Completed':'Pending';
       return '<div class="schemeSession"><span class="grow"><strong>'+status+(v.done?' · '+day(v.done.date):'')+'</strong><small>'+esc(memberNames(v))+'</small></span>'+
-        btn('step',v.done&&editor?'View / edit':'View','','plain',i+':'+index)+'</div>';
+        btn('step',v.done&&editor?'View / edit':'View',v.done&&editor?'edit':'','plain',i+':'+index)+'</div>';
     }).join('');
     return '<h3>'+esc(schemeLabel(group.entries[0].v))+'</h3>'+items;
   }).join('');
@@ -499,7 +522,7 @@ function schemeEntry(group,i,title,single,onlyGroup){
   const {entries,recipe}=group;
   const x=entries[0].v,label=schemeLabel(x);
   const action=entries.filter(e=>!e.v.done).map(({index})=>
-    btn('logRow',recipe&&entries.length>1?'Log remaining':'Log','plus','secondary',single?String(i):i+':'+index,'Log '+label)).join('');
+    btn('logRow',recipe&&entries.length>1?'Log remaining':'Log','','secondary',single?String(i):i+':'+index,'Log '+label)).join('');
   const pending=single&&!x.done;
   const assign=pending&&C.schemes(unit()).some(s=>s.part===x.part);
   return '<section class="variantEntry"><div class="variantHeading"><span class="grow"><strong>'+esc(label)+'</strong>'+
@@ -511,9 +534,9 @@ function schemeEntry(group,i,title,single,onlyGroup){
 function scopeActions(row){
   if(!editor)return '';
   const schemes=C.schemes(unit()).some(s=>s.part===row.part);
-  return '<div class="scopeActions">'+btn('renameStep','Rename step','edit','plain',row.id)+
-    (schemes?btn('editScope','Edit schemes','layers','plain',row.id):'')+
-    (!genericPart(row.part,row.pass)?btn('followStep','Add '+esc(row.part)+' step','plus','plain',row.id):'')+'</div>';
+  return '<div class="scopeActions">'+btn('renameStep','Rename step','','plain',row.id)+
+    (schemes?btn('editScope','Edit schemes','','plain',row.id):'')+
+    (!genericPart(row.part,row.pass)?btn('followStep','Add '+esc(row.part)+' step','','plain',row.id):'')+'</div>';
 }
 const countSteps=n=>n+(n===1?' step':' steps');
 function stepList(rows,chosen){
@@ -601,7 +624,7 @@ function chips(g){
 }
 function unitsPage(){
   const filters=groupFields.map(k=>`<select data-facet="${k}" aria-label="Filter by ${k}"><option value="">All ${k==='army'?'armies':k+'s'}</option>${opts(groupOptions(k),facets[k],k==='tag'?Choices.tagLabel:esc)}</select>`).join('');
-  return `<div class="pageTitle"><h1>Collection</h1>${btn('newUnit','New unit','plus','primary')}</div>
+  return `<div class="pageTitle"><h1>Collection</h1>${btn('newUnit','New unit','','primary')}</div>
     ${db.units.length?`<div class="collectionFilters"><input type="search" id="collectionQuery" placeholder="Find models, units or tags…" aria-label="Search collection" value="${esc(collectionQuery)}">${filters}${btn('resetFilters','Clear')}</div>`:''}
     ${db.units.length?Formation.tabs():''}<div id="collectionResults">${collectionResults()}</div>`
 }
@@ -609,10 +632,9 @@ function collectionResults(){
   if(Formation.active())return Formation.board();
   return Formation.board((u,rows)=>{
     return `<article class="paper tile" data-unit="${u.id}">${art(u)}
-      <div class="cardHead"><button class="unitCard" data-act="pick" data-v="${u.id}"><span class="grow"><small>${rows.length===u.models.length?rows.length:rows.length+' of '+u.models.length} ${u.models.length===1?'model':'models'}</small>${unitTitle(u)}${chips(u)}</span></button>
-      ${btn('editUnit','Edit unit','edit','plain',u.id)}${unitBadge(u)}</div>
+      ${Formation.unitHeader(u,rows)}
       ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(modelLabel(m,u))}</strong>${modelBadges(m)}${schemeSummary(m)}<small>${esc(C.milestone(m))} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
-      ${btn('editModel','','edit','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`
+      ${btn('editModel','','','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`
   });
 }
 let rackFilters={},closedGroups=new Set(),rackSort='colour';
@@ -622,8 +644,8 @@ function rackPage(){
   const {count,content}=rackList();
   const facet=(key,label)=>'<select data-rack="'+key+'" aria-label="'+label+'"><option value="">All '+label+'</option>'+
     opts(C.unique([...choices.map(x=>x[key]),rackFilters[key]].filter(Boolean)).sort(),rackFilters[key])+'</select>';
-  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','plain')+btn('addPot','Add paint','plus','secondary')}</div></div>
-    <div class="rackTools">${btn('scan','Scan one','barcode','secondary','rack')+btn('scan','Bulk scan','camera','primary','bulk')}</div>
+  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','plain')+btn('addPot','Add paint','','secondary')}</div></div>
+    <div class="rackTools">${btn('scan','Scan one','','secondary','rack')+btn('scan','Bulk scan','','primary','bulk')}</div>
     <div class="rackSearchBar">${input('rackSearch',search,'Search paints and supplies…')}${btn('clearRack','Clear')}</div>
     <div class="rackFilters">${facet('colour','colours')+facet('maker','makers')+facet('type','types')}<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Restock','Ready','Check','Missing'],filter)}<optgroup label="Pot condition">${conditionOptions(filter,C.modes.filter(k=>k!=='Check'))}</optgroup></select></div>
     <div class="rackOrder"><small><span id="rackCount" aria-live="polite">${count}</span> · includes planned paints</small>
@@ -672,10 +694,11 @@ function refreshRack(){
   Navigation.sync();
 }
 function modelBy(id){return db.units.flatMap(u=>u.models).find(m=>m.id===id)}
-function openUnit(id,one){
+function openUnit(target,one){
   if(draft)return draftBlock();
+  const [id,...matches]=target.split(',');
   const u=db.units.find(u=>u.id===id||u.models.some(m=>m.id===id));
-  return focusModels(u,one?[id]:undefined);
+  return focusModels(u,one?[id]:matches.length?matches:undefined);
 }
 function selection(){
   if(draft)return draftBlock();
@@ -744,7 +767,7 @@ function modelForm(m){
 const loreField=u=>field('In-game / lore name (optional)',input('loreName',u?.loreName||'','Your name for this unit'));
 function newUnit(){
   if(draft)return draftBlock();
-  show('New unit','<div class="newHeader">'+btn('scan','Scan box barcode','barcode','secondary','kit')+'<small>or enter a name</small></div>'+
+  show('New unit','<div class="newHeader">'+btn('scan','Scan box barcode','','secondary','kit')+'<small>or enter a name</small></div>'+
     '<div class="nameAndCount">'+field('Product name',input('name','','Search for a kit'))+field('Models','<input id="count" inputmode="numeric" type="number" min="1" max="50" value="1">')+'</div><div id="unitSuggestions"></div>'+loreField()+Formation.baseField()+
     characterField(null,true)+field('Starting stage','<select id="startStage">'+opts(C.stages,'Unpainted')+'</select>')+
     organisation()+Formation.fields()+sub('Choose an army to fill in the game and faction. You can override these for individual models.'),primary('create','Create unit'));
@@ -817,7 +840,7 @@ function updateUnit(id,confirm=false){
       '<p class="'+(deleting?'deleteWarning':'tip')+'">'+esc(summary)+'</p>'+
       u.models.filter(m=>ids.includes(m.id)).map(m=>'<div class="resizeRow">'+modelSummary(u,m)+'</div>').join('');
     review.hidden=false;
-    $('#sheet .foot').innerHTML=btn('resizeBack','Back','','plain',id)+btn('confirmResize',(deleting?'Delete ':'Move ')+modelCount(ids.length),'',deleting?'primary destructive':'primary',id);
+    $('#sheet .foot').innerHTML=btn('resizeBack','Back','','plain',id)+btn('confirmResize',(deleting?'Delete ':'Move ')+modelCount(ids.length),deleting?'trash':'branch',deleting?'primary destructive':'primary',id);
     $('.dialoghead h2').textContent=deleting?'Review deletion':'Review transfer';
     sheet.scrollTop=0;$('.dialoghead h2').focus();
     return;
@@ -895,7 +918,7 @@ function schemeRows(part=''){
     if(g.length===1&&!used.length&&!g[0].steps.some(s=>s.part===p))return '';
     return '<details class="schemeCluster" data-part-spacing="'+partSpacing+'"><summary><span class="grow"><strong>'+esc(p)+'</strong>'+
       '<small>'+label+'</small></span><span class="assignmentCount">'+used.length+' / '+g.length+'</span>'+icon('down',16)+'</summary>'+
-      rows(p,false)+'<div class="clusterActions">'+btn('partRecipes','View recipes','layers','plain',p)+
+      rows(p,false)+'<div class="clusterActions">'+btn('partRecipes','View recipes','','plain',p)+
       (g.length===1||!options?btn('finish','Choose scheme','','plain',p):'')+'</div></details>';
   }).join('');
 }
@@ -903,8 +926,8 @@ function manageParts(){
   if(draft)return draftBlock();
   const u=unit(),list=C.schemes(u);
   function controls(key,description){
-    return '<div class="partActions">'+btn('editComponent','','edit','plain',key,'Rename '+description)+
-      btn('deleteComponent','','trash','plain deleteLink',key,'Delete '+description)+'</div>';
+    return '<div class="partActions">'+btn('editComponent','','','plain',key,'Rename '+description)+
+      btn('deleteComponent','','','plain deleteLink',key,'Delete '+description)+'</div>';
   }
   const spacing='<div class="spacingBar"><span>Spacing</span><div role="group" aria-label="Component spacing">'+
     ['compact','roomy'].map(v=>'<button data-act="partSpacing" data-v="'+v+'" aria-pressed="'+(partSpacing===v)+'">'+cap(v)+'</button>').join('')+'</div></div>';
@@ -950,8 +973,8 @@ function saveComponent(key,name){
 }
 function schemePanel(){
   const rows=schemeRows();
-  return '<section class="paper"><div class="sectionhead"><h2>'+icon('layers',19)+'Component schemes</h2>'+btn('finishes','Add','plus')+'</div>'+
-    (editor&&C.parts(unit()).length?btn('manageParts','Manage components','edit','plain manageParts'):'')+
+  return '<section class="paper"><div class="sectionhead"><h2>'+icon('layers',19)+'Component schemes</h2>'+btn('finishes','Add','')+'</div>'+
+    (editor&&C.parts(unit()).length?btn('manageParts','Manage components','','plain manageParts'):'')+
     (rows?sub(editor?'Expand a part to see recipes and assignments.':'Counts reflect selected models.')+rows:
     sub('Save colour options for a part, then assign them to models.'))+'</section>';
 }
@@ -963,12 +986,12 @@ function finishForm(part=''){
 }
 function finishOptions(part){
   if(draft)return draftBlock();
-  show(part+' schemes',schemeRows(part)||sub('No schemes saved for this part.'),btn('finishes','Add scheme','plus','primary',part));
+  show(part+' schemes',schemeRows(part)||sub('No schemes saved for this part.'),btn('finishes','Add scheme','','primary',part));
 }
 function scheme(i){
   if(draft)return draftBlock();
   const s=C.schemes(unit())[i],g=models();
-  show(s.part+' · '+s.name,'<div class="links">'+btn('editComponent','Rename scheme','edit','plain','s'+i)+btn('deleteComponent','Delete scheme','','plain deleteLink','s'+i)+'</div>'+sub('Check models to assign this scheme in place of their current '+s.part+' scheme. Unchecking removes this assignment. Completed steps keep their original colours.')+
+  show(s.part+' · '+s.name,'<div class="links">'+btn('editComponent','Rename scheme','','plain','s'+i)+btn('deleteComponent','Delete scheme','','plain deleteLink','s'+i)+'</div>'+sub('Check models to assign this scheme in place of their current '+s.part+' scheme. Unchecking removes this assignment. Completed steps keep their original colours.')+
     '<div class="rowActions">'+btn('markScheme','Select all','','plain','yes')+btn('markScheme','Clear','','plain','no')+'</div>'+
     g.map(m=>'<label class="checkrow"><input type="checkbox" data-scheme-model value="'+m.id+'" '+(C.assigned(m,s)?'checked':'')+'><span class="grow"><strong>'+esc(modelLabel(m))+'</strong><small>'+esc(Object.hasOwn(m.choices,s.part)?m.choices[s.part]:'Unassigned')+'</small></span></label>').join(''),
     primary('saveScheme','Save assignments',i));
@@ -1021,7 +1044,7 @@ async function saveStepTitle(key){
 function editScope(key){
   if(draft)return draftBlock();
   const step=scopeStep(key);
-  show('Edit step schemes',sub(step.pass+' · '+step.title)+btn('renameStep','Rename step','edit','plain',key)+schemeChecks(step.part,step.exceptSchemes)+
+  show('Edit step schemes',sub(step.pass+' · '+step.title)+btn('renameStep','Rename step','','plain',key)+schemeChecks(step.part,step.exceptSchemes)+
     sub('Updates this step across matching units. Completed logs stay in your history.'),primary('saveScope','Save schemes',key));
 }
 function saveScope(key){
@@ -1037,15 +1060,26 @@ function insertForm(after=''){
   show('Plan steps · '+phase,sub(prev?'After '+prev.title+' · '+prev.part:'Write instructions for later. Use Log step to record work you have already done.')+field('Which models?',`<select id="target"><option value="">${esc(summary())}</option>${models().length===1?'':models().map(m=>`<option value="${m.id}">${esc(modelLabel(m))} only</option>`).join('')}</select>`)+
   field('One instruction per line','<textarea id="steps" rows="2" placeholder="e.g. Top Coat"></textarea>')+
   (prev?'':partPicker('part','',phase))+'<div id="schemeChecks">'+(prev?schemeChecks(prev.part):'')+'</div>'+
-  (hidden.size?sub('Outside the current selection')+[...hidden.values()].map(s=>btn('editScope',esc(s.title)+' · Edit schemes','edit','plain',s.id)).join(''):'')+
+  (hidden.size?sub('Outside the current selection')+[...hidden.values()].map(s=>btn('editScope',esc(s.title)+' · Edit schemes','','plain',s.id)).join(''):'')+
   sub('Recognised paints appear when you log the step.'),primary('addSteps','Save plan',after));
+}
+function partLabel(s){
+  return C.unique([s.part,s.finish,s.title].filter(Boolean)).join(' · ');
+}
+function entryPaints(x){
+  const steps=[...new Map((x.sessionSteps||[x]).map(s=>[s.id,s])).values()];
+  return steps.map(s=>{
+    const d=s.done,paints=d?.applied??d?.paints??s.paints;
+    return (steps.length>1?'<p><strong>'+esc(partLabel(s))+'</strong></p>':'')+
+      '<div class="paints">'+paints.map(n=>usedSwatch(n,d)).join('')+'</div>';
+  }).join('');
 }
 function entryHTML(x){
   const d=x.done;
   return `<small>${[genericPart(x.part,x.pass)?'':x.part,x.finish].filter(Boolean).map(esc).join(' · ')}</small>
   <p>${esc(x.detail)}</p>
   ${d?`<p class="entry">${esc(d.note)}</p><small>${day(d.date)} · ${new Date(d.date).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · ${d.skipped?'Skipped':'Completed'}</small>`:''}
-  <div class="paints">${(d?.applied||d?.paints||x.paints).map(n=>usedSwatch(n,d)).join('')}</div>
+  ${entryPaints(x)}
   ${d?.photo?`<img class="fullphoto" alt="Step photograph" src="${db.photos[d.photo]}">`:''}
   ${d?.next?sub('Next time · '+d.next):''}`
 }
@@ -1069,8 +1103,8 @@ function reviewLogChange(i,mode){
       [...pending].map(([n,list])=>'<option value="'+esc(n)+'">'+esc(n)+' · '+modelCount(list.length)+'</option>').join('')+'</select>')+
       sub('The paints, notes, settings, photo and date will move together. Completed entries stay untouched.'):'')+
     sub('The original models return to pending for this step. Other logs, the step number and inventory remain unchanged.');
-  show(title+'?',body+entryHTML(row),btn('step','Back','','plain',i)+
-    btn('confirmLogChange',title,'',mode==='clear'?'primary destructive':'primary',mode+'|'+i));
+  show(title+'?',body+entryHTML(row),btn('step','Back','back','plain',i)+
+    btn('confirmLogChange',title,mode==='clear'?'trash':moving?'branch':'edit',mode==='clear'?'primary destructive':'primary',mode+'|'+i));
 }
 function confirmLogChange(ref){
   if(draft)return draftBlock();
@@ -1079,12 +1113,12 @@ function confirmLogChange(ref){
 }
 function viewStep(i){
   const x=rowFor(i);
-  const edits=editor?x.events.filter(d=>!d.skipped).map(d=>btn('editLog','Edit log','edit','secondary',d.id+'|'+i)).join(''):'';
+  const edits=editor?x.events.filter(d=>!d.skipped).map(d=>btn('editLog','Edit log','','secondary',d.id+'|'+i)).join(''):'';
   const corrections=editor&&x.done?schemeFix(x,i)+
     (!x.done.skipped&&C.logOptions(db,x).pending.size?btn('moveLog','Move to another scheme','','secondary',i):'')+
     btn('clearLog',x.done.skipped?'Remove skip':'Delete only this log','','plain deleteLink',i):'';
-  show('Step '+(Number(i.split(':')[0])+1)+' · '+x.title,sub(memberNames(x))+(x.recipe?sub("Shared recipe · Pending")+recipeBody(x,x.recipe):entryHTML(x))+edits+corrections+(x.waiting.length?btn('editPlan','Edit planned step','edit','plain',i):''),
-    (i.includes(':')?btn('viewSessions','Back','','plain',i.split(':')[0]):btn('reviewDelete','Delete step','','plain deleteLink',x.id))+(x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i)));
+  show('Step '+(Number(i.split(':')[0])+1)+' · '+x.title,sub(memberNames(x))+(x.recipe?sub("Shared recipe · Pending")+recipeBody(x,x.recipe):entryHTML(x))+edits+corrections+(x.waiting.length?btn('editPlan','Edit planned step','','plain',i):''),
+    (i.includes(':')?btn('viewSessions','Back','back','plain',i.split(':')[0]):btn('reviewDelete','Delete step','','plain deleteLink',x.id))+(x.done?'':primary('logRow','Log this step',i)+btn('skip','Skip step','','plain',i)));
 }
 function editPlan(i){
   if(draft)return draftBlock();
@@ -1155,37 +1189,130 @@ function paintingHistory(){
     record.numbers.add(positions.get(s.id));
     const name=modelLabel(m);
     if(!record.names.includes(name))record.names.push(name);
-    if(s.done.applied){record.s.done={...s.done,applied:undefined};record.s.finish='';record.s.detail=''}
+    if(s.done.applied){(record.s.sessionSteps??=[]).push(s);record.s.finish='';record.s.detail=''}
     record.s.part=s.done.parts||s.part;
     record.s.title=s.done.action||s.title;
   }
-  show('Painting history',sub('Newest first · original log dates')+([...events.values()].sort((a,b)=>b.s.done.date.localeCompare(a.s.done.date)).map(({s,names,numbers})=>`<div class="history"><strong class="historyPosition">${esc(s.pass)} · ${numbers.size===1?'Step':'Steps'} ${[...numbers].sort((a,b)=>a-b).join(', ')}</strong><small>${names.map(esc).join(', ')}</small><h3>${esc(s.title)}</h3>${entryHTML(s)}${s.done.skipped?'':btn('editLog','Edit log','edit','secondary',s.done.id)}</div>`).join('')||sub('No completed steps for this selection yet.')));
+  show('Painting history',sub('Newest first · original log dates')+([...events.values()].sort((a,b)=>b.s.done.date.localeCompare(a.s.done.date)).map(({s,names,numbers})=>`<div class="history"><strong class="historyPosition">${esc(s.pass)} · ${numbers.size===1?'Step':'Steps'} ${[...numbers].sort((a,b)=>a-b).join(', ')}</strong><small>${names.map(esc).join(', ')}</small><h3>${esc(s.title)}</h3>${entryHTML(s)}${s.done.skipped?'':btn('editLog','Edit log','','secondary',s.done.id)}</div>`).join('')||sub('No completed steps for this selection yet.')));
 }
 
 
 let editing,readToken=0,writing=Promise.resolve(),photoReading=false,draftTimer,savingDraft=0,dirtyDraft=false;
+// Only unacknowledged work lives in the owner tab. Never turn a reload or
+// a newer server revision into permission to overwrite the other draft.
+const pendingKey='ph-pending-step-v1';
+let draftFailure='',pendingStep,comparison;
+function rememberPending(){
+  pendingStep=draft;
+  try{sessionStorage.setItem(pendingKey,JSON.stringify(pendingStep))}catch{
+    try{sessionStorage.removeItem(pendingKey)}catch{}
+  }
+}
+function clearPending(){
+  try{sessionStorage.removeItem(pendingKey)}catch{}
+  dirtyDraft=false;draftFailure='';pendingStep=comparison=null;
+  writing=Promise.resolve();
+}
+function recoverPending(){
+  if(!editor){clearPending();return}
+  try{pendingStep??=JSON.parse(sessionStorage.getItem(pendingKey))}catch{}
+  if(!pendingStep)return;
+  if(JSON.stringify(draft)===JSON.stringify(pendingStep)){clearPending();return}
+  dirtyDraft=true;
+  draftFailure='Unsaved draft recovered in this tab';
+}
+function draftStatus(){
+  const failure=editor&&draftFailure;
+  const status=failure||(savingDraft||dirtyDraft?'Saving draft…':draft?'Private draft saved':'Saved steps are public');
+  noteState(status);
+  if($('#syncState'))$('#syncState').textContent=!editor?'Public journal':failure||dirtyDraft||savingDraft?status:'Saved on the website';
+  const review=failure?btn('recoverDraft','Review unsaved draft','edit','secondary'):'';
+  if($('#draftReview'))$('#draftReview').innerHTML=review;
+  if($('#pendingDraft'))$('#pendingDraft').innerHTML=failure?'<div class="links">'+review+sub(failure)+'</div>':'';
+}
+function draftFailed(e){
+  clearTimeout(draftTimer);draftTimer=null;
+  dirtyDraft=true;
+  if(!pendingStep)rememberPending();
+  draftFailure=e.status===409?'Draft conflict · not saved':'Draft not saved';
+  draftStatus();
+}
+function draftCopy(d,data,label){
+  if(!d)return '<h3>'+label+'</h3>'+sub('No draft on the website.');
+  const u=data.units.find(x=>x.id===d.unit);
+  const scope=(d.variantIds||d.ids).map(id=>u?.models.find(m=>m.id===id)?.name||id);
+  const text=[u?unitLabel(u):d.unit,scope.join(', '),d.pass,d.part,d.title,d.note,d.next,JSON.stringify(d,null,2)].filter(Boolean).join('\n');
+  return '<h3>'+label+'</h3>'+sub([u?unitLabel(u):d.unit,d.pass,d.part,d.title].filter(Boolean).join(' · '))+
+    sub(scope.join(', '))+sub(d.note||'No note')+sub(d.uses.map(x=>x.name).join(', '))+
+    (d.next?sub('Next time · '+d.next):'')+
+    (d.photo&&Library.media(d.photo)?'<img class="thumb" src="'+esc(d.photo)+'" alt="Draft photo">':'')+
+    '<details><summary>View or copy full details</summary><textarea readonly rows="7" aria-label="'+label+'">'+esc(text)+'</textarea>'+
+    btn('copyDraft','Copy details')+'</details>';
+}
+async function reviewPending(){
+  if(!editor||!pendingStep||!draftFailure)return;
+  const local=pendingStep;
+  comparison=null;
+  show('Review unsaved draft',draftCopy(local,db,'This tab')+sub('Checking the website…'));
+  const sheetBody=$('#sheet .inside');
+  let latest;
+  try{latest=await Library.api('journal')}
+  catch{
+    if(sheetBody.isConnected)show('Review unsaved draft',draftCopy(local,db,'This tab')+sub('Cannot reach the website. Copy your work or retry when connected.'),primary('recoverDraft','Retry'));
+    return;
+  }
+  if(!sheetBody.isConnected||pendingStep!==local)return;
+  if(!latest.editor){sheet.close();sheet.innerHTML='';loadData(latest,true);return unlock()}
+  comparison=latest;
+  const valid=Library.validDraft(local,latest.db,C);
+  show('Review unsaved draft',draftCopy(local,db,'This tab')+draftCopy(latest.draft,latest.db,'Website')+
+    sub(valid?'Keeping this tab saves its private draft in place of the website draft. Keeping the website discards the unsaved copy here. Copy any details you need first.':
+    'The original selection or draft is no longer valid. Copy the details before keeping the website version.'),
+    btn('useWebsite','Keep website')+(valid?primary('usePending',latest.draft?'Keep this tab':'Retry save'):''));
+}
+async function resolvePending(local){
+  if(!editor||!pendingStep||!comparison)return;
+  const latest=comparison;
+  progress=true;
+  try{
+    if(local){
+      const saved=await Library.api('draft','PUT',{draft:pendingStep,rev:latest.db.rev});
+      latest.db.rev=saved.rev;latest.draft=pendingStep;
+    }
+    clearPending();editing=null;sheet.close();sheet.innerHTML='';
+    loadData(latest,true);
+    if(draft)startLog();else toast('Website version kept');
+  }catch(e){
+    if(e.status===409){await reviewPending();throw Error('Another change arrived. Review the latest draft before choosing again.')}
+    throw e;
+  }finally{progress=false}
+}
 function noteState(msg){if($('#draftStatus'))$('#draftStatus').textContent=msg}
 function keep(){
   draft=structuredClone(editing);
   dirtyDraft=true;
-  noteState('Saving draft…');
+  rememberPending();
+  draftStatus();
+  if(draftFailure)return;
   clearTimeout(draftTimer);
   draftTimer=setTimeout(()=>flushDraft().catch(error),550);
 }
 async function flushDraft(){
   clearTimeout(draftTimer);draftTimer=null;
+  if(draftFailure)throw Error('Review your unsaved draft before making another change.');
   if(dirtyDraft){
     const snap=structuredClone(draft);
     dirtyDraft=false;savingDraft++;
-    writing=writing.catch(()=>{}).then(async()=>{
+    writing=writing.then(async()=>{
       const saved=await Library.api('draft','PUT',{draft:snap,rev:db.rev});
       db.rev=saved.rev;
-      if(!dirtyDraft)noteState('Private draft saved');
-    }).catch(e=>{dirtyDraft=true;noteState('Draft not saved');throw e}).finally(()=>savingDraft--);
+      if(!dirtyDraft&&savingDraft===1)clearPending();
+    }).catch(e=>{draftFailed(e);throw e}).finally(()=>{savingDraft--;draftStatus()});
   }
   await writing;
 }
 function draftBlock(){
+  if(draftFailure)return reviewPending();
   show('A step is in progress',sub('Finish your draft or discard it before changing models or their recipes.'),primary('draft','Resume draft')+btn('discard','Discard draft'));
 }
 function use(name){
@@ -1193,6 +1320,7 @@ function use(name){
   return {name,pot:pots.length===1?pots[0].id:'',status:''};
 }
 function startLog(chosen=[]){
+  if(draftFailure)return reviewPending();
   if(draft)editing=structuredClone(draft);
   else {
     const s=chosen[0],ids=s?C.unique(chosen.flatMap(r=>r.waiting)):db.selection;
@@ -1202,7 +1330,7 @@ function startLog(chosen=[]){
     editing={unit:unit().id,ids,pass:phase,keys:C.unique(chosen.map(r=>r.id)),step:s?.id||'',title,part,
       selection:[...db.selection],scheme:s&&chosen.length===1?s.finish||'':'',
       targets:chosen.map(r=>({id:r.id,ids:r.waiting})),
-      uses:C.unique(chosen.flatMap(x=>x.paints)).map(name=>({...use(name),...recipe?.applications?.find(a=>a.name===name)})),
+      uses:C.plannedUses(chosen,use),
       removed:[],note:recipe?.note||'',next:'',photo:'',reuse:!!recipe};
   }
   logForm();
@@ -1232,19 +1360,21 @@ function logForm(){
   show(e.event?'Edit log':e.pass==='Priming'?'Log priming':'Log step',`<div class="context"><strong>${action}</strong><p>${who} · ${esc(unit().name)}</p></div>
   ${e.reuse?sub("Shared recipe loaded. Saving records progress only for the pending models shown above."):""}
   ${e.event?sub('Changes apply to the original '+e.ids.length+' model'+(e.ids.length===1?'':'s')+'. Stock and the log date stay unchanged.'+(e.keys.length>1?' This shared log covers '+e.keys.length+' parts. Each part keeps its own instruction.':'')):''}
-  ${!e.step?(e.keys?.length>1?'':partPicker('logPart',e.part,e.pass))+field('Title',input('logTitle',e.title,'Painting note')):sub((genericPart(e.part,e.pass)?'':e.part+' · ')+(e.pass||phase)+'. Remove any paints you did not use.'+(e.keys?.length>1?' Each part keeps its selected colours. New colours apply to all selected parts.':''))}
+  ${!e.step?(e.keys?.length>1?'':partPicker('logPart',e.part,e.pass))+field('Title',input('logTitle',e.title,'Painting note')):sub((genericPart(e.part,e.pass)?'':e.part+' · ')+(e.pass||phase)+'. Remove any paints you did not use.')}
+  ${e.keys.length>1?sub('New paints start on all parts. Untick any parts where you did not use that colour.'):''}
   ${!e.step&&!e.event?'<div id="variantPicker">'+variantPicker(e)+'</div>':''}
   ${!e.step&&!e.event&&currentRows().some(x=>x.waiting.length)?sub('This adds a new entry. To complete a planned step, use Log on its row.'):''}
   <div id="photo">${photoHTML()}</div>
   ${field('What did you do?',`<textarea id="logNote" rows="3" placeholder="Type or dictate a note, including paints and results…">${esc(e.note)}</textarea>`)}
-  <div class="sectionhead"><b>Paints & materials</b><div class="links">${(e.event?'':btn('scan','Scan','barcode','plain','log'))+btn('findPaint','Add paint','plus')}</div></div>
+  <div class="sectionhead"><b>Paints & materials</b><div class="links">${(e.event?'':btn('scan','Scan','','plain','log'))+btn('findPaint','Add paint','')}</div></div>
   <datalist id="brushSizes">${opts(['Small','Medium','Large','XL','10/0','5/0','3/0','000','00','0','1','2','3','4','5','6','8','10','12'])}</datalist><div id="uses">${usesHTML()}</div>
   ${field('Next time (optional)',input('logNext',e.next,'What should you do next?',500))}
-  <div class="rowActions">${btn('discard','Discard draft')}<small id="draftStatus">${dirtyDraft?'Saving draft…':draft?'Private draft saved':'Saved steps are public'}</small></div>`,
+  <div class="rowActions">${btn('discard','Discard draft')}<small role="status" id="draftStatus"></small></div><div id="draftReview"></div>`,
   primary('complete',e.event?'Save changes':'Save & next'));
+  draftStatus();
 }
 function photoHTML(){
-  return editing.photo?`<div class="photoBox"><img alt="Attached photo" src="${editing.photo}">${btn('removePhoto','Remove','close')}</div>`:
+  return editing.photo?`<div class="photoBox"><img alt="Attached photo" src="${editing.photo}">${btn('removePhoto','Remove','')}</div>`:
    `<label class="addPhoto">${icon('camera',21)} Add photo<input id="photoInput" type="file" accept="image/*"></label>`;
 }
 function applicationHTML(u,i){
@@ -1274,11 +1404,34 @@ function useWarning(u){
   if(u.pot==='new')items.push({name:u.name,status:u.status||'Open'});
   return potWarning(C.stock({pots:items},u.name));
 }
+function paintParts(u,i,steps){
+  if(!steps.length)return '';
+  if(steps.some(s=>!s))return sub('The chosen steps have changed. Reopen the pass.');
+  if(!u.stepIds){
+    // A draft created before per-part controls may already have planned colours.
+    const assigned=steps.filter(s=>editing.event?(s.done.applied??s.done.paints).includes(u.name):s.paints.includes(u.name));
+    u.stepIds=assigned.length?assigned.map(s=>s.id):[...editing.keys];
+  }
+  return '<fieldset class="schemeChecks"><legend>Used on · '+esc(u.name)+'</legend>'+
+    steps.map(s=>'<label class="checkrow"><input type="checkbox" data-use-step="'+i+'" value="'+s.id+'" '+
+      (u.stepIds.includes(s.id)?'checked':'')+'><span class="grow">'+esc(partLabel(s))+'</span></label>').join('')+'</fieldset>';
+}
 function usesHTML(){
+  const choices=new Map();
+  if(editing.keys.length>1)for(const model of unit().models){
+    if(!editing.ids.includes(model.id))continue;
+    for(const s of model.steps){
+      const chosen=editing.event?s.done?.id===editing.event:!s.done&&C.applies(s)&&
+        (!editing.targets||editing.targets.some(t=>t.id===s.id&&t.ids.includes(model.id)));
+      if(chosen&&!choices.has(s.id))choices.set(s.id,s);
+    }
+  }
+  const steps=editing.keys.length>1?editing.keys.map(id=>choices.get(id)):[];
   return editing.uses.map((u,i)=>{
     const stock=C.stock(db,u.name),{pots}=stock, found=pots.find(p=>p.id===u.pot);
     return `<div class="use">
-    <div class="sectionhead"><strong>${swatch(u.name)}</strong>${btn('removeUse','','close','round',i,'Remove '+u.name)}</div>
+    <div class="sectionhead"><strong>${swatch(u.name)}</strong>${btn('removeUse','','','round',i,'Remove '+u.name)}</div>
+    ${paintParts(u,i,steps)}
     ${applicationHTML(u,i)}
     ${editing.event?'':`<div class="potselect"><select aria-label="Pot for ${esc(u.name)}" data-pot="${i}">
     <option value="">Log only / borrowed</option>
@@ -1295,7 +1448,7 @@ const resultLimits={rack:24,catalogue:24};
 function paintSearch(log=true){
   const controls='<div class="paintFilters"><select id="brand" aria-label="Paint brand"><option value="">All brands</option>'+opts(['Citadel','Warhammer','Vallejo','AK','AMMO by MIG','Personal'])+'</select>'+
     '<select id="category" aria-label="Product type"><option value="">All products</option>'+opts(['Primers','Pigments','Washes','Paints'])+'</select></div>';
-  show(log?'Choose a paint':'Add paint',(log?'':btn('scan','Scan a barcode','barcode','secondary','rack'))+
+  show(log?'Choose a paint':'Add paint',(log?'':btn('scan','Scan a barcode','','secondary','rack'))+
     field('Paint or material',input('paintQuery','','Name, brand, code or hex'))+controls+'<div id="matches"></div>',log?btn('returnLog','Back to step','back'):'');
   matches();
   if(!log)$('#paintQuery').focus();
@@ -1409,7 +1562,7 @@ function preview(){
 function settings(){
   show('Settings & backup',`<div class="context"><strong>${editor?'Owner · editing enabled':'Public journal'}</strong>
     <p>Saved models, notes, stock and photos are visible to visitors. Only the owner can make changes.</p></div>
-    <div class="links">${editor?btn('logout','Sign out','shield','secondary'):btn('access','Owner sign-in','shield','secondary')}${btn('display','Display theme','dial','secondary')}</div>
+    <div class="links">${editor?btn('logout','Sign out','shield','secondary'):btn('access','Owner sign-in','','secondary')}${btn('display','Display theme','dial','secondary')}</div>
     ${btn('issues','Report an issue or suggest a change','flag','wide plain')}
     ${editor?`<h3>Automatic backups</h3>${sub('The website keeps the last 20 saved versions. Export a copy with photos for long-term storage. Finish drafts before exporting.')}
     ${btn('snapshots','Restore an earlier version','circle','wide secondary')}
@@ -1457,6 +1610,13 @@ async function restore(file){
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
+  recoverDraft:reviewPending,usePending:()=>resolvePending(true),useWebsite:()=>resolvePending(false),
+  copyDraft:async b=>{
+    const box=b.previousElementSibling;
+    box.focus();box.select();
+    try{await navigator.clipboard.writeText(box.value);b.textContent='Copied'}
+    catch{b.textContent='Copy the selected text'}
+  },
   journalEntry,openRecipe,continueProject,
   fixScheme:i=>reviewLogChange(i,'sync'),moveLog:i=>reviewLogChange(i,'move'),clearLog:i=>reviewLogChange(i,'clear'),confirmLogChange,
   reviewDelete,confirmDelete:id=>draft?draftBlock():change(d=>C.deleteStep(d,id),'Step deleted'),
@@ -1476,7 +1636,7 @@ const actions={
   restore:()=>draft?draftBlock():show('Restore a backup','<input type="file" id="restore" accept=".json,application/json">'),
   replace:replaceJournal,
   undo:()=>draft?draftBlock():change(d=>Object.assign(d,{paintCodes:{},savedChoices:[]},undo),'Undone',{noUndo:true}),
-  pickUnit:()=>show('Choose a unit',db.units.map(u=>btn('pick',esc(unitLabel(u)+' · '+modelCount(u.models.length)),'layers','secondary wide',u.id)).join('')+btn('newUnit','New unit','plus','wide')),
+  pickUnit:()=>show('Choose a unit',db.units.map(u=>btn('pick',esc(unitLabel(u)+' · '+modelCount(u.models.length)),'layers','secondary wide',u.id)).join('')+btn('newUnit','New unit','','wide')),
   pick:v=>openUnit(v,false),single:v=>openUnit(v,true),
   select:selection,
   all:()=>document.querySelectorAll('.choose').forEach(el=>el.checked=true),
@@ -1568,10 +1728,12 @@ const actions={
   },
   removeUse:i=>{editing.removed.push(editing.uses.splice(Number(i),1)[0].name);keep();$('#uses').innerHTML=usesHTML()},
   removePhoto:()=>{editing.photo='';keep();$('#photo').innerHTML=photoHTML()},
-  discard:()=>show('Discard this draft?',sub('The unsaved step and its photo will be removed.'),primary('discardNow','Discard draft')+btn('draft','Keep editing')),
+  discard:()=>draftFailure?reviewPending():show('Discard this draft?',sub('The unsaved step and its photo will be removed.'),primary('discardNow','Discard draft')+btn('draft','Keep editing')),
   discardNow:async()=>{
     readToken++;await flushDraft();
-    const result=await Library.api('draft','PUT',{draft:null,rev:db.rev});
+    let result;
+    try{result=await Library.api('draft','PUT',{draft:null,rev:db.rev})}
+    catch(e){if(e.status===409&&draft)draftFailed(e);throw e}
     db.rev=result.rev;draft=null;editing=null;close();render();
   },
   complete,
@@ -1609,7 +1771,7 @@ document.addEventListener('click',async e=>{
     if(photoReading&&a!=='removePhoto')throw Error('Please wait for the photo to load.');
     if(a==='choosePaint'&&!$('[data-act=returnLog]'))return showPot(v);
     if(a==='moveStep')return moveStep(v,b);
-    await actions[a](v);
+    await actions[a](a==='copyDraft'?b:v);
   }catch(err){error(err)}
 });
 main.addEventListener('toggle',e=>{
@@ -1675,12 +1837,17 @@ document.addEventListener('change',async e=>{
     if(el.id==='stockFilter'){filter=el.value;refreshRack()}
     if(el.id==='rackSort'){rackSort=el.value;refreshRack()}
     if(el.dataset.rack){rackFilters[el.dataset.rack]=el.value;refreshRack()}
+    if(el.hasAttribute('data-use-step')){
+      const u=editing.uses[el.dataset.useStep];
+      u.stepIds=Array.from(el.closest('fieldset').querySelectorAll('input:checked'),box=>box.value);
+      u.auto=false;keep();
+    }
     if(el.hasAttribute('data-pot')){const u=editing.uses[el.dataset.pot];u.pot=el.value;u.status='';u.manualStatus=false;u.auto=false;$('#uses').innerHTML=usesHTML();keep()}
     if(el.hasAttribute('data-condition')){const u=editing.uses[el.dataset.condition];u.status=el.value;u.manualStatus=true;u.auto=false;el.closest('.use').querySelector('.useAdvice').innerHTML=useWarning(u);keep()}
   }catch(err){error(err)}
 });
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(dirtyDraft)flushDraft().catch(error)}
+  if(document.hidden){if(dirtyDraft&&!draftFailure)flushDraft().catch(error)}
   else refresh();
 });
 window.addEventListener('focus',refresh);

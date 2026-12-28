@@ -20,7 +20,8 @@ const Library=(()=>{
     if(d.targets!==undefined&&(!Array.isArray(d.targets)||!d.targets.every(t=>t&&d.keys.includes(t.id)&&Array.isArray(t.ids)&&t.ids.every(i=>d.ids.includes(i)))))return false;
     return !!unit && d.ids.every(i=>unit.models.some(m=>m.id===i)) &&
       [d.title,d.pass,d.part,d.note,d.next].every(string) && (!d.photo||media(d.photo)) &&
-      Array.isArray(d.uses)&&d.uses.every(p=>validMethod(p,core,true)&&string(p.pot));
+      Array.isArray(d.uses)&&d.uses.every(p=>validMethod(p,core,true)&&string(p.pot)&&
+        (p.stepIds===undefined||d.keys.length>1&&strings(p.stepIds)&&p.stepIds.every(key=>d.keys.includes(key))));
   }
   function validate(db,core=Desk,archive=false){
     const group=g=>(g.character===undefined||typeof g.character==='boolean')&&
@@ -77,6 +78,57 @@ const Library=(()=>{
     return db;
   }
 
+  // The server also enforces this on the reconstructed journal. Photo bodies
+  // live separately. Leave headroom for validation within a Worker request.
+  const journalLimit=8_000_000;
+  const sizeOf=text=>new TextEncoder().encode(text).length;
+  const limitMessage='Journal capacity reached. This change was not saved. Keep the form open, copy your new work and export a backup before reducing stored history or increasing capacity.';
+  let baseline;
+  function journalIndex(db){
+    const index={bytes:0};
+    for(const field of ['units','pots']){
+      index[field]=new Map();
+      for(const row of db[field]){
+        const text=JSON.stringify(row);
+        index[field].set(row.id,text);
+        index.bytes+=sizeOf(text);
+      }
+      index.bytes+=Math.max(0,db[field].length-1);
+    }
+    index.bytes+=sizeOf(JSON.stringify({...db,units:[],pots:[]}));
+    return index;
+  }
+  function trackJournal(db){baseline=journalIndex(db)}
+  function capacityWarning(db){
+    const used=baseline?.bytes??sizeOf(JSON.stringify(db));
+    return used<journalLimit*.8?'':'Journal '+Math.floor(100*used/journalLimit)+'% full. Export a backup and plan more capacity before large imports. Photos are stored separately.';
+  }
+  // A delta contains the complete ordering, replacing unchanged records with
+  // their IDs. Omissions represent deletions. Never diff a mutated view of db.
+  function journalWrite(db,rev,clear){
+    const index=journalIndex(db);
+    if(index.bytes>journalLimit)throw Object.assign(Error(limitMessage),{status:413});
+    if(!baseline||index.bytes<256_000)return {index,body:{db,rev,clear}};
+    const delta={...db};
+    for(const field of ['units','pots']){
+      delta[field]=db[field].map(row=>baseline[field].get(row.id)===index[field].get(row.id)?row.id:row);
+    }
+    return {index,body:{delta,rev,clear}};
+  }
+  async function saveJournal(db,rev,clear){
+    const {index,body}=journalWrite(db,rev,clear);
+    const result=await api('journal','PUT',body);
+    baseline=index;
+    return result;
+  }
+  function applyDelta(before,delta){
+    const result={...delta};
+    for(const field of ['units','pots']){
+      const refs=new Map(before[field].map(row=>[row.id,row]));
+      result[field]=delta[field].map(row=>string(row)?refs.get(row):row);
+    }
+    return result;
+  }
   async function api(path,method='GET',body){
     const headers={'X-Journal':'1'};
     if(body&&typeof body!=='string'&&!(body instanceof Blob)){
@@ -142,6 +194,7 @@ const Library=(()=>{
     }
     return copy;
   }
-  return {api,validate,media,validDraft,archive,restoreMedia,photo};
+  return {api,validate,media,validDraft,archive,restoreMedia,photo,
+    trackJournal,saveJournal,capacityWarning,applyDelta,journalLimit,limitMessage};
 })();
 if(typeof module!=='undefined')module.exports=Library;

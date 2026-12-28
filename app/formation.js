@@ -120,7 +120,7 @@ const Formation=(()=>{
   }
   function foldLabel(){
     const b=document.querySelector('[data-fold-roster]');
-    if(b)b.textContent=document.querySelector('.rosterGame[open] .rosterArmy[open]')?'Collapse all':'Expand all';
+    if(b)b.innerHTML=icon('down')+(document.querySelector('.rosterGame[open] .rosterArmy[open]')?'Collapse all':'Expand all');
   }
   document.addEventListener('toggle',e=>{
     const el=e.target;
@@ -175,7 +175,7 @@ const Formation=(()=>{
         '<small>'+tally(g.units.size,g.count)+'</small></summary>'+armies.map(a=>armySection(a,renderCard)).join('')+'</details>';
     }).join('');
     return '<div class="rosterTotal"><span>'+tally(units.size,all.length)+' · '+C.totals(all).percent+'% complete</span>'+
-      '<button class="plain" data-fold-roster>'+(anyOpen?'Collapse all':'Expand all')+'</button></div>'+groups;
+      '<button class="plain" data-fold-roster>'+icon('down')+(anyOpen?'Collapse all':'Expand all')+'</button></div>'+groups;
   }
   let previewIndex=0;
   function preview(ranks,w,h,shape,visible,u){
@@ -195,6 +195,18 @@ const Formation=(()=>{
       '<path d="M5 0H0V5" fill="none" stroke="var(--line)" stroke-width="1.4"/></pattern></defs>'+
       '<g transform="translate('+((vw-width)/2)+' '+((vh-height)/2)+')">'+
       '<rect x="'+(-vw)+'" y="'+(-vh)+'" width="'+3*vw+'" height="'+3*vh+'" fill="url(#'+pattern+')"/>'+cells+'</g></svg></span>';
+  }
+  // Both Collection views open the models represented by this row. A single
+  // unit may span multiple army headings even with no active filters.
+  function unitHeader(u,matches){
+    const partial=matches.length!==u.models.length;
+    const target=partial?[u.id,...matches.map(m=>m.id)].join(','):u.id;
+    const count=(partial?matches.length+' of ':'')+modelCount(u.models.length);
+    const caption=partial?'Workbench · '+count:view==='list'?count:[u.army,u.tribe].filter(Boolean).join(' · ')||'Unit';
+    const whole=partial?'<div class="badgeRow">'+btn('pick','Open whole unit · '+modelCount(u.models.length),'layers','plain',u.id)+'</div>':'';
+    return '<div class="cardHead"><button class="unitCard" data-act="pick" data-v="'+target+'"><span class="grow"><small>'+esc(caption)+'</small>'+
+      unitTitle(u)+(view==='list'?chips(u):'')+'</span></button>'+
+      btn('editUnit','Edit unit','edit','plain',u.id)+unitBadge({...u,models:matches})+whole+'</div>';
   }
   function card(u,matches,key){
     const f=C.layout(u),stats=C.totals(matches);
@@ -235,8 +247,7 @@ const Formation=(()=>{
       '<span class="rosterStats"><span>'+stats.done+' / '+stats.all+' painted <b>'+stats.percent+'%</b></span>'+
       '<span class="unitMeter" style="background:'+fill+'"></span><span class="rankStages">'+stages+'</span></span>'+icon('next')+'</summary>';
     return '<details class="paper formationCard" data-unit="'+u.id+'" data-row="'+esc(row)+'" '+(expanded.has(row)?'open':'')+'>'+summary+
-      '<div class="cardHead"><button class="unitCard" data-act="pick" data-v="'+u.id+'"><span class="grow"><small>'+esc([u.army,u.tribe].filter(Boolean).join(' · ')||'Unit')+'</small>'+unitTitle(u)+'</span></button>'+
-      btn('editUnit','Edit unit','edit','plain',u.id)+unitBadge(u)+'</div>'+
+      unitHeader(u,matches)+
       '<div class="formationEdit"><span>'+esc(f.base)+'</span>'+btn('editRanks','Edit formation','','plain',u.id)+'</div>'+
       '<div class="formationBody"><div class="rankInfo"><span>'+f.widths.length+(f.widths.length===1?' rank':' ranks')+' · '+widthLabel+'</span><b>'+percent(stats)+'</b></div>'+
       '<div class="unitMeter" style="background:'+fill+'"></div><div class="rankLegend"><span>Front</span><span>Grid · '+gridMm+' × '+gridMm+' mm</span></div>'+
@@ -245,9 +256,9 @@ const Formation=(()=>{
       '<div class="rankStages">'+stages+'</div>'+
       (next?sub('Next planned · '+next):'')+
       (stats.all!==u.models.length?sub('Dimmed bases are outside this group or filter and excluded from totals.'):'')+
-      '<div class="rankHint">'+sub('Select a model or rank to view its progress.')+'<button class="plain" data-all>All</button></div>'+
+      '<div class="rankHint">'+sub('Select a model or rank to view its progress.')+'<button class="plain" data-all>'+(matches.length===u.models.length?'All':'All shown')+'</button></div>'+
       '<div class="rankTools" hidden><div class="rankSelection" aria-live="polite"></div><div class="links">'+
-      '<button class="secondary" data-work>Workbench</button>'+(editor?'<button class="plain" data-edit-model hidden>Edit model</button><button class="plain" data-milestone>Set stage</button>':'')+'<button class="plain" data-clear-selection>Clear</button></div>'+
+      '<button class="secondary" data-work>Workbench</button>'+(editor?'<button class="plain" data-edit-model hidden>'+icon('edit')+'Edit model</button><button class="plain" data-milestone>Set stage</button>':'')+'<button class="plain" data-clear-selection>Clear</button></div>'+
       '</div></div></details>';
   }
   function selected(root){
@@ -299,5 +310,5 @@ const Formation=(()=>{
       update(root);
     }catch(e){error(e)}
   });
-  return {restore,write,fields,baseField,baseFor,read,edit,save,tabs,board,active:()=>view==='formations',switchTo:k=>{view=k==='list'?'list':'formations'}};
+  return {restore,write,fields,baseField,baseFor,read,edit,save,tabs,board,unitHeader,active:()=>view==='formations',switchTo:k=>{view=k==='list'?'list':'formations'}};
 })();
