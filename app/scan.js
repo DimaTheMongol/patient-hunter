@@ -99,8 +99,23 @@ const Scanner=(()=>{
   }
   function layout(body,footer=''){
     stop();
+    panel.classList.remove('typingPaint');
     panel.innerHTML='<div class="dialoghead"><h2 autofocus tabindex="-1">'+title()+'</h2><button class="round" data-scan="close" aria-label="Close scanner">'+icon('close')+'</button></div>'+
       '<div class="inside">'+body+'<div class="scanError" role="alert"></div></div>'+(footer?'<div class="foot">'+footer+'</div>':'');
+    panel.scrollTop=0;
+  }
+  // Safari can pan the visual viewport independently of the layout viewport.
+  function fitSearch(){
+    if(!panel.open||!panel.classList.contains('typingPaint'))return;
+    const viewport=window.visualViewport;
+    panel.style.setProperty('--search-height',(viewport?.height||innerHeight)+'px');
+    panel.style.setProperty('--search-top',(viewport?.offsetTop||0)+'px');
+  }
+  window.visualViewport?.addEventListener('resize',fitSearch);
+  window.visualViewport?.addEventListener('scroll',fitSearch);
+  function positionSearch(){
+    panel.classList.add('typingPaint');
+    fitSearch();
     panel.scrollTop=0;
   }
   function tell(msg){
@@ -249,8 +264,10 @@ const Scanner=(()=>{
       const file=e.target.files[0];e.target.value='';
       if(file)readLabel(()=>LabelReader.photo(file));
     };
+    $s('#labelText').onfocus=positionSearch;
     $s('#labelText').oninput=()=>{
       if(reading||stream)resetReader();
+      positionSearch();
       matchedText();
     };
   }
@@ -311,9 +328,11 @@ const Scanner=(()=>{
       return button((bulk?'quick':'paint')+i,'<span class="grow">'+swatch(p.name)+'<small>'+esc(productInfo(p,true))+'</small>'+
         (bulk?'<small>'+esc(detail)+'</small>':'')+'</span>'+(bulk?'<span class="scanConfirm">'+icon('check')+'Confirm</span>':icon('next')),'pickOption');
     }).join('');
+    $s('#labelResults').scrollTop=0;
     tell(hits.length?(bulk?'Confirm a paint to resume scanning.':'Choose a match to review before saving.'):'No clear match. Tilt the pot away from glare and frame just the name. You can also paste text from iPhone Live Text.');
   }
   async function readLabel(getFrame){
+    panel.classList.remove('typingPaint');
     const frame=getFrame();
     resetReader();
     const id=token;
@@ -341,11 +360,13 @@ const Scanner=(()=>{
       field('Paint or material',input('identify','','Search for a paint…'))+'<div id="identifyList"></div>');
     const query=$s('#identify');
     query.oninput=()=>{
+      positionSearch();
       const q=query.value.trim();
       const extras=Object.values(Products.paints).filter(name=>!palette.has(name)).map(name=>({name}));
       choices=Ranges.unique(C.searchPaints(listPaints().concat(extras),q).map(p=>p.name)).slice(0,12);
       if(q&&!choices.some(n=>Ranges.key(n)===Ranges.key(q)))choices.push(q);
       $s('#identifyList').innerHTML=choices.map((n,i)=>button('paint'+i,swatch(n)+icon('next'),'pickOption')).join('');
+      $s('#identifyList').scrollTop=0;
     };
     query.oninput();
     if(!window.matchMedia('(pointer: coarse)').matches)query.focus();
@@ -440,6 +461,7 @@ const Scanner=(()=>{
         await turnPot(digits);
       }
       if(action==='labelCamera'){
+        panel.classList.remove('typingPaint');
         resetReader();$s('.labelFrame').hidden=false;
         $s('#labelText').value='';
         $s('#labelResults').innerHTML='';panel.scrollTop=0;

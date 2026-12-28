@@ -59,8 +59,29 @@ test('Resume private scans on another device, rescan to match, correct and dismi
   await visibleReader();
   await phone.scan('queueLabel12345670');
   assert.match(await phone.page.innerText('.scanMark'),/12345670/);
-  await phone.page.fill('#labelText','Layer Krieg Khaki');
+  // Constrain the visible area as if a phone keyboard were open. Use raw
+  // coordinates for the tap so Playwright cannot scroll a hidden result in.
+  const narrow=async(selector,term)=>{
+    const page=phone.page;
+    await page.focus(selector);
+    await page.setViewportSize({width:375,height:380});
+    await page.keyboard.type(term[0]);
+    const start=await page.locator(selector).boundingBox();
+    for(const letter of term.slice(1)){
+      await page.keyboard.type(letter);
+      assert.equal((await page.locator(selector).boundingBox()).y,start.y);
+    }
+    const box=await page.locator('#scanner .pickOption').first().boundingBox();
+    assert.ok(box.y>=start.y+start.height&&box.y+box.height<=380);
+    return box;
+  };
+  await narrow('#labelText','Layer Krieg Khaki');
   await phone.page.waitForSelector('#labelResults button:has-text("Krieg Khaki")');
+  await phone.scan('manual');
+  const option=await narrow('#identify','Militarum Green');
+  await phone.page.touchscreen.tap(option.x+option.width/2,option.y+option.height/2);
+  await phone.page.waitForSelector('.scanMatch:has-text("Militarum Green")');
+  await phone.page.setViewportSize({width:375,height:630});
   await phone.page.goto(origin+'/paint-rack?scan=bulk');
   await phone.page.waitForSelector('.dialoghead .scanRead');
   await visibleReader();

@@ -791,6 +791,17 @@ footer,footer div{flex-wrap:wrap}
 #labelResults .scanConfirm{display:inline-flex;align-items:center;gap:6px;padding:0 12px;min-height:44px;background:var(--press);color:var(--on);border-radius:var(--radius-control)}
 #labelResults .scanConfirm svg{color:inherit}
 #labelText{resize:vertical}
+#scanner.typingPaint{height:min(680px,90dvh);overflow-anchor:none}
+#scanner.typingPaint .inside{display:flex;flex-direction:column}
+#scanner.typingPaint .inside>*{flex:none}
+#scanner.typingPaint .field{order:-2;margin:0 0 8px}
+#scanner.typingPaint :is(#identifyList,#labelResults){order:-1;overflow-y:auto;max-height:min(40dvh,320px);scrollbar-width:thin}
+#identifyList .pickOption{width:100%}
+@media(max-width:670px),(pointer:coarse){
+ #scanner.typingPaint{inset:var(--search-top,0px) 0 auto;margin:0 auto;height:var(--search-height,100dvh);max-height:none}
+ #scanner.typingPaint :is(#identify,#labelText){font-size:16px}
+ #scanner.typingPaint :is(#identifyList,#labelResults){max-height:max(110px,calc(var(--search-height,100dvh) - 206px))}
+}
 .manualCode{margin-top:16px;padding-top:16px;border-top:1px solid var(--edge)}
 .manualCode input{flex:1;min-width:125px}
 .scanError:not(:empty){margin-top:12px;font-size:var(--type-label);color:var(--danger)}
