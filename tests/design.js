@@ -109,6 +109,7 @@ async function run(phone){
         await p.click('nav [data-v='+tab+']');
         if(tab==='units'&&!await p.locator('.formationCard[open]').count())await p.click('.rosterRow');
         await inspect(theme+' '+tab);
+        assert.equal(await p.locator('.brand .sigil').getAttribute('src'),theme==='mooncap'?'mooncap.png':'mark.webp');
         const appearance=await p.evaluate(()=>{
           const nav=getComputedStyle(document.querySelector('nav .selected'),'::after');
           const marks=[];

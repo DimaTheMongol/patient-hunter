@@ -291,7 +291,10 @@ function displayForm(){
     <span class="grow"><strong>${theme.name}</strong><small>${theme.desc}</small></span>${display()===key?icon('check',22):''}</button>`).join('')}</div>`);
 }
 const displayButton=()=>btn('display',`<i class="lens"></i><span>${displays[display()].name}</span>${icon('down',13)}`,'','displayButton','','Display theme · '+displays[display()].name);
-const sigil='<img src="mark.webp" class="sigil" alt="">';
+function sigil(){
+  const src=display()==='mooncap'?'mooncap.png':'mark.webp';
+  return '<img src="'+src+'" class="sigil" alt="">';
+}
 // Original map contours and range marks stay sharp at any zoom.
 function terrain(){
   let lines='';
@@ -325,7 +328,7 @@ const glyphs=`<svg aria-hidden="true" viewBox="0 0 110 15" fill="none" stroke="c
 function holo(rows){
   const {count,all}=stats(rows);
   return `<div class="holograph" aria-hidden="true">${cartography}<div class="graticule"></div>
-   <div class="sight">${scope}${sigil}</div>
+   <div class="sight">${scope}${sigil()}</div>
    <div class="callout"><span>KAUYON</span>${glyphs}</div></div>
    <div class="tracker"><span><b>${count}</b> / ${all} steps</span><i><s style="width:${all?100*count/all:0}%"></s></i></div>`;
 }
@@ -336,7 +339,7 @@ function render(top=false,push=false){
   const headKey=editor+'-'+display();
   if(header.dataset.mode!==headKey){
     header.dataset.mode=headKey;
-    header.innerHTML=`<div class="wrap head"><a class="brand" data-act="tab" data-v="home">${sigil}<span>Patient <b>Hunter</b></span></a>
+    header.innerHTML=`<div class="wrap head"><a class="brand" data-act="tab" data-v="home">${sigil()}<span>Patient <b>Hunter</b></span></a>
     <nav aria-label="Journal">${navs.map(([key,title,ico])=>`<a data-act="tab" data-v="${key}">${icon(ico)}${title}</a>`).join('')}</nav>
     <div class="right">${displayButton()}${btn('access',editor?'Owner':'Sign in','','mode','',editor?'Owner settings':'Owner sign-in')}${btn('settings','','settings','gear','','Settings and backup')}</div></div>`;
   }
@@ -422,7 +425,7 @@ function openRecipe(id,matchedItem){
 }
 function empty(){
   return `<section class="empty paper welcome">
-    <div class="welcomeMap" aria-hidden="true">${cartography}${scope}${sigil}</div>
+    <div class="welcomeMap" aria-hidden="true">${cartography}${scope}${sigil()}</div>
     <div class="welcomeBody"><div class="eyebrow"><i></i>Painting journal</div>
     <h1>${editor?'Start your collection':'Patient Hunter'}</h1>
     <p>${editor?'Add your first unit or stock the paint rack. You can record a primer, add a photo and build the recipe as you go.':'The collection is empty. Saved models and painting sessions will appear here.'}</p>

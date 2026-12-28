@@ -84,7 +84,7 @@ b,strong{font-weight:600}
  --page-bg:radial-gradient(circle,#d0b9fd30 1px,transparent 1.3px) 0 0/69px 71px,radial-gradient(circle,#e4cf8536 1px,transparent 1.4px) 13px 21px/109px 94px,radial-gradient(ellipse at top,#382550,#110e22 75%) fixed;
  --army-bg:linear-gradient(100deg,#452960,#211932);
  --map-bg:radial-gradient(ellipse at top,#493565,#171327);
- --title-shadow:0 0 22px #f9d74b3d;
+ --title-shadow:0 0 22px #f9d74b3d;--sigil-bg:transparent;
 }
 
 *{box-sizing:border-box}
@@ -172,7 +172,7 @@ small{font-size:var(--type-label);line-height:1.5;color:var(--sub)}
  .latestLog .journalText{gap:8px}
  .journalLinks .secondary{flex:1 1 120px}
 }
-.sigil{width:37px;display:block;aspect-ratio:1;object-fit:contain;border-radius:50%;background:#000}
+.sigil{width:37px;display:block;aspect-ratio:1;object-fit:contain;border-radius:50%;background:var(--sigil-bg,#000)}
 .head nav{height:100%;gap:8px}
 .head nav a{border-radius:0;height:100%;padding:0 16px;position:relative;color:var(--sub);font-size:var(--type-label);gap:8px}
 @media(min-width:791px) and (max-width:1080px){
