@@ -234,10 +234,19 @@ const Formation=(()=>{
     const width=Math.max(...ranks.map(r=>r.length))*(w+5)-5,height=ranks.length*(h+5)-5;
     const scale=Math.max(1,(width+12)/212,(height+12)/124);
     const vw=224*scale,vh=136*scale;
+    const size=Math.min(16*scale,w,h);
+    function badge(x,side,color,glyph){
+      return '<svg class="previewBadge" x="'+x+'" y="-3" width="'+side+'" height="'+side+'" viewBox="0 0 24 24">'+
+        '<rect x="1" y="1" width="22" height="22" rx="4" fill="var(--'+color+')" stroke="var(--panel)" stroke-width="2"/>'+
+        '<path transform="translate(3 3) scale(.75)" d="'+paths[glyph]+'" fill="'+(glyph==='star'?'var(--panel)':'none')+
+        '" stroke="var(--panel)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
     const cells=ranks.map((row,i)=>row.map((m,j)=>{
       const c=colour(C.milestone(m)),rx=shape==='round'||shape==='oval'?'50%':'2';
-      const marks=(m.specialRole?'<rect x="'+(w-(m.character||u.character?20:10))+'" y="-3" width="10" height="10" rx="2" fill="var(--good)"/>':'')+
-        (m.character||u.character?'<path transform="translate('+(w-5)+' 2) scale(.5) translate(-12 -12)" fill="var(--gold)" d="'+paths.star+'"/>':'');
+      const character=m.character||u.character;
+      const side=character&&m.specialRole?Math.min(size,w/2):size;
+      const marks=(m.specialRole?badge(w-side*(character?2:1),side,'good',roleIcons.get(m.specialRole)||'specialist'):'')+
+        (character?badge(w-side,side,'gold','star'):'');
       return '<g transform="translate('+j*(w+5)+' '+i*(h+5)+')" opacity="'+(visible.has(m)?1:.18)+'">'+
         '<rect width="'+w+'" height="'+h+'" rx="'+rx+'" stroke="'+c+'" stroke-width="1.6" fill="'+c+'" fill-opacity="'+(C.complete(m)?1:.36)+'"/>'+marks+'</g>';
     }).join('')).join('');

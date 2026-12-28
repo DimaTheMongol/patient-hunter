@@ -38,6 +38,16 @@ async function check(phone){
     const save=async()=>{await p.click('[data-act=saveRanks]');await p.waitForSelector('#arrangeBases',{state:'hidden'})};
     const numbers=()=>p.locator('[data-pos]').evaluateAll(bs=>bs.map(b=>Number(b.textContent)));
     await card.waitFor();
+    const badges=await card.locator('.rosterMap .previewBadge').evaluateAll(nodes=>nodes.map(node=>{
+      const {width,height}=node.getBoundingClientRect();
+      return [node.querySelector('rect').getAttribute('fill'),width,height];
+    }));
+    assert.deepEqual(badges.map(b=>b[0]).sort(),['var(--gold)','var(--good)']);
+    assert.ok(badges[0][1]>0&&badges.every(([,w,h])=>Math.abs(w-h)<.01&&Math.abs(w-badges[0][1])<.01));
+    assert.ok(await p.locator('.head .mode').evaluate(el=>{
+      const style=getComputedStyle(el);
+      return parseFloat(style.paddingLeft)>=8&&style.paddingLeft===style.paddingRight;
+    }));
     if(!phone){
       const original=p.viewportSize();
       await p.evaluate(()=>document.fonts.ready);
