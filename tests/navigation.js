@@ -136,7 +136,7 @@ async function check(mobile){
     assert.equal(await named.locator('.rosterName > strong:first-child + small').textContent(),'Goblin Wolf Riders');
     assert.equal(await unnamed.locator('.rosterName strong').innerText(),'Unnamed unit');
     assert.equal(await unnamed.locator('.rosterName > strong:first-child + small').textContent(),'Goblin Mob');
-    assert.match(await p.locator('.rosterName b').innerText(),/Warlord/);
+    assert.match(await p.locator('.rosterName .characterBadge').innerText(),/Warlord/);
     assert.equal(await named.locator('.rosterRow').getAttribute('title'),'Spear Riders · Goblin Wolf Riders');
     assert.equal(await named.locator('.cardTitle').count(),1);
     assert.equal(await named.locator('.unitCard').textContent(),'Workbench');

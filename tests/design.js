@@ -156,12 +156,17 @@ async function run(phone){
             }
             const card=await p.locator('.formationCard[open]').first().getAttribute('data-unit');
             const toggle=p.locator('.formationCard[data-unit="'+card+'"]>.rosterRow').first();
-            const arrow=()=>toggle.locator(':scope > svg').evaluate(el=>getComputedStyle(el).color);
-            assert.equal(await arrow(),accent,theme+' expanded '+card);
+            const arrow=()=>toggle.locator(':scope > svg').evaluate(el=>{
+              const style=getComputedStyle(el);
+              return {fill:style.backgroundColor,stroke:style.stroke};
+            });
+            const opened=await arrow();
+            assert.equal(opened.fill,accent,theme+' expanded '+card);
+            assert.notEqual(opened.stroke,accent,theme+' contrasting chevron');
             await toggle.click();
-            assert.notEqual(await arrow(),accent,theme+' folded '+card);
+            assert.equal((await arrow()).fill,'rgba(0, 0, 0, 0)',theme+' folded '+card);
             await toggle.click();
-            assert.equal(await arrow(),accent,theme+' reopened '+card);
+            assert.deepEqual(await arrow(),opened,theme+' reopened '+card);
             const corners=await p.locator('.rosterMap').first().evaluate(el=>getComputedStyle(el,'::after').backgroundImage);
             assert.ok(corners.includes(accent),theme+' formation corners: '+corners);
           }

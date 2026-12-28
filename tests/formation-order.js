@@ -70,7 +70,10 @@ async function check(phone){
       }
       await p.setViewportSize(original);
     }
-    assert.match(await card.locator('.rosterName b').innerText(),/1 character/);
+    assert.match(await card.locator('.rosterName .characterBadge').innerText(),/1 character/);
+    assert.match(await card.locator('.rosterName .specialBadge').innerText(),/1 special model/);
+    assert.equal(await card.locator('.cardHead .badgeBox').count(),0);
+    assert.equal(await card.locator('.formationBody ~ .cardHead .unitCard').count(),1);
     assert.equal(await p.locator('.formationCard').evaluateAll(cs=>new Set(cs.map(c=>getComputedStyle(c).borderColor)).size),1);
     await edit();
     assert.deepEqual(await numbers(),[6,1,2,3,4,5,7,8,9,10]);

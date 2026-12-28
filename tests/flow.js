@@ -415,7 +415,7 @@ async function run(){
     assert.equal(await marked.locator('.baseMarks .roleMark').count(),4);
     assert.equal(await marked.locator('.baseMarks .characterMark').count(),1);
     assert.deepEqual(await marked.locator('.characterBase .badgeBox').evaluateAll(xs=>xs.map(x=>[x.offsetWidth,x.offsetHeight])),[[17,17],[17,17]]);
-    const badgeLines=await marked.locator('.cardHead .badgeBox').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
+    const badgeLines=await marked.locator('.rosterName .badgeBox').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
     assert.equal(badgeLines.length,2);assert.equal(badgeLines[0],badgeLines[1]);
     assert.equal(await marked.locator('.rankRoles .specialBadge').count(),4);
     await snap('special-roles');
