@@ -55,6 +55,11 @@ async function run(phone){
           const rects=Array.from(range.getClientRects()).filter(r=>r.width&&r.height);
           if(!rects.length)continue;
           const style=getComputedStyle(el),label=el.className||el.tagName;
+          if(rects.length>1)for(const word of node.data.matchAll(/[a-zA-Z]{2,}/g)){
+            range.setStart(node,word.index);range.setEnd(node,word.index+word[0].length);
+            const lines=Array.from(range.getClientRects()).filter(r=>r.width&&r.height);
+            if(lines.length>1&&Math.abs(lines[0].top-lines.at(-1).top)>5)issues.push(label+' split word '+word[0]);
+          }
           if(!sizes.has(parseFloat(style.fontSize))||!['400','600'].includes(style.fontWeight))
             issues.push(label+' type '+style.fontSize+'/'+style.fontWeight);
           if(!el.getClientRects().length)continue;
@@ -81,12 +86,24 @@ async function run(phone){
         icons.set(group,glyph);
       }
     }
-    for(const theme of ['sacea','halo','night']){
+    for(const theme of ['sacea','halo','night','mooncap']){
       await p.evaluate(theme=>document.documentElement.dataset.display=theme,theme);
       for(const tab of ['home','bench','units','rack']){
         await p.click('nav [data-v='+tab+']');
         if(tab==='units'&&!await p.locator('.formationCard[open]').count())await p.click('.rosterRow');
         await inspect(theme+' '+tab);
+        if(tab==='units'||tab==='rack'){
+          const prev=p.viewportSize();
+          const actions=p.locator('.pageTitle .links button');
+          assert.equal(await actions.count(),tab==='rack'?5:2);
+          const edge=await actions.last().evaluate(b=>b.closest('.pageTitle').getBoundingClientRect().right-b.getBoundingClientRect().right);
+          assert.ok(Math.abs(edge)<1,'Title actions aligned right');
+          await p.click('[data-act=toggleFilters]');
+          if(phone)await p.setViewportSize({width:320,height:800});
+          await inspect(theme+' filters '+tab);
+          await p.setViewportSize(prev);
+          await p.click('[data-act=toggleFilters]');
+        }
         const action={home:'newUnit',bench:'log',units:'editUnit',rack:'addPot'}[tab];
         await p.locator('[data-act='+action+']').first().click();
         await p.waitForSelector('#sheet[open]');
@@ -131,7 +148,7 @@ async function run(phone){
           await inspect('breakpoint '+width);
         }
       }
-      for(const theme of ['sacea','halo','night']){
+      for(const theme of ['sacea','halo','night','mooncap']){
         await p.evaluate(theme=>document.documentElement.dataset.display=theme,theme);
         await inspect(theme+' expanded');
         if(editor&&theme==='sacea')await snap('with-options');
@@ -151,7 +168,7 @@ async function run(phone){
     assert.equal(new Set(icons.values()).size,5);
     assert.deepEqual([...violations],[]);
     assert.deepEqual(errors,[]);
-    console.log(phone?'WebKit':'Chrome','passed 3 themes, 4 pages, dialogs, owner and reader panels');
+    console.log(phone?'WebKit':'Chrome','passed 4 themes, 4 pages, dialogs, owner and reader panels');
   }finally{await browser.close()}
 }
 (async()=>{await run(true);await run(false)})().catch(e=>{console.error(e);process.exitCode=1});

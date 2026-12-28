@@ -35,7 +35,7 @@ Use Back and Forward to revisit sections, model selections and stages. Changing 
 5. To pause, wait for **Private draft saved**. Choose **Resume draft** to continue on either device. Finish or discard this draft before switching models. Open idle pages check for changes every 30 seconds and on return.
 6. Choose **Paint rack → Check a list** to paste or import paint names and quantities. Only the missing quantities are proposed. Confirm physical condition while logging a step using **Add my pot** or an existing pot. **Log only / borrowed** leaves stock unchanged.
 
-The header colour control switches between Sa’cea, Hologram and Night watch. This preference stays in the browser. Journal changes need a connection.
+The header colour control switches between Sa’cea, Hologram, Night watch and Mooncap Hollow. This preference stays in the browser. Journal changes need a connection.
 
 ## Recover an unsaved step
 
@@ -179,7 +179,7 @@ Choose **Report an issue**. Anyone can read published issues in the public GitHu
 
 See [automated checks](docs/ci.md), [kit reference sources](reference/PRODUCTS.md) and [40K credits](docs/KITS40K.md).
 
-Follow the [interface guide](docs/design.md) for typography, controls and layout. Run `node tests/design.js` to check all three themes in mobile WebKit and desktop Chrome.
+Follow the [interface guide](docs/design.md) for typography, controls and layout. Run `node tests/design.js` to check all four themes in mobile WebKit and desktop Chrome.
 
 Use Node.js 22.13 or later with node:sqlite. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 37 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
 

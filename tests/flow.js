@@ -228,7 +228,7 @@ async function run(){
     await p.click('[data-clear-selection]');
     await desk.p.reload();await desk.act('tab','units');await desk.p.click('.rosterRow');await desk.p.waitForSelector('.baseCell.complete');
     assert.equal(await desk.p.locator('.baseCell.complete').count(),10);await desk.snap('formation');
-    for(const theme of ['halo','night','sacea']){
+    for(const theme of ['halo','night','mooncap','sacea']){
       await act('display');await act('theme',theme);await noModal();
       assert.equal(await p.locator('.baseCell.complete').count(),10);
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -586,6 +586,7 @@ async function run(){
     await p.click('.rosterRow');
     await p.click('[data-all]');assert.equal(await p.locator('.baseCell[aria-pressed=true]').count(),1);
     await act('collectionMode','list');await act('resetFilters');
+    await act('toggleFilters');
     await p.selectOption('[data-facet=tribe]','North');assert.equal(await p.locator('.modelrow').count(),1);
     await act('resetFilters');await act('pick');
     await act('log');await fill('logNote','Airbrushed Vallejo 74.602. Next check the missed edges.');
@@ -706,7 +707,7 @@ async function run(){
     await p.reload();await act('tab','rack');
     assert.ok(await p.locator('#potlist .status').filter({hasText:/^Spare ready$/}).count());
     assert.match(await p.innerText('#potlist'),/Dried out/);
-    await snap('spare');
+    await snap('spare');await act('toggleFilters');
     await p.selectOption('#stockFilter','Restock');assert.doesNotMatch(await p.innerText('#potlist'),/Khorne Red/);
     await p.selectOption('#stockFilter','Dry');await act('pot','Khorne Red');
     assert.equal(await p.locator('[data-potlabel]').nth(1).inputValue(),'Desk');
@@ -748,6 +749,7 @@ async function run(){
     assert.equal(matched.pots.at(-1).status,'Check');
     await snap('matched');
     await scan('close');
+    await act('toggleFilters');
     await p.selectOption('[data-rack=maker]','Vallejo');await p.selectOption('[data-rack=type]','Primer');
     assert.equal(await p.locator('.rackGroup .potrow').count(),1);
     await act('tab','bench');await act('log');await act('findPaint');

@@ -34,6 +34,17 @@ async function check(mobile){
     };
     const nav=key=>p.click('nav [data-v='+key+']');
     await open('/paint-rack');
+    const filters=p.locator('[data-act=toggleFilters]');
+    const expand=async()=>{
+      assert.equal(await filters.getAttribute('aria-expanded'),'false');
+      assert.equal(await p.locator('#filterPanel').isVisible(),false);
+      await filters.click();
+      assert.equal(await p.locator('#filterPanel').isVisible(),true);
+    };
+    await p.click('[data-act=display]');
+    await p.click('[data-act=theme][data-v=mooncap]');
+    await p.reload();await p.waitForSelector('body[data-access=reader]');
+    assert.equal(await p.locator('html').getAttribute('data-display'),'mooncap');
     await p.waitForSelector('.rackgrid .potrow');
     await p.evaluate(()=>document.fonts.ready);
     await p.screenshot({path:path.join(root,(mobile?'phone':'desktop')+'-tiles.png')});
@@ -84,10 +95,12 @@ async function check(mobile){
     await p.selectOption('#rackSort','colour');
     assert.deepEqual(await tileNames('Base'),byColour);
     assert.equal(new URL(p.url()).searchParams.has('sort'),false);
-    await p.fill('#rackSearch','red');await p.selectOption('[data-rack=maker]','Games Workshop');
+    await expand();await p.fill('#rackSearch','red');await p.selectOption('[data-rack=maker]','Games Workshop');
+    await filters.click();
+    assert.equal(await filters.innerText(),'Filters (1)');
     const rack=p.url();
     await p.reload();assert.equal(await p.inputValue('#rackSearch'),'red');
-    await nav('units');await p.click('[data-v=list]');await p.selectOption('[data-facet=tag]','mounted');
+    await nav('units');await p.click('[data-v=list]');await expand();await p.selectOption('[data-facet=tag]','mounted');
     const collection=p.url();
     await p.click('[data-act=single]');await p.click('[data-v=Basing]');
     const bench=p.url();
@@ -154,7 +167,7 @@ async function check(mobile){
     await p.click('[data-fold-roster]');await p.waitForSelector('[data-fold-roster]:has-text("Expand all")');
     await p.click('[data-fold-roster]');await p.waitForSelector('[data-fold-roster]:has-text("Collapse all")');
     assert.equal(await p.locator('.rosterGame[open] .rosterArmy[open]').count(),2);
-    await p.selectOption('[data-facet=game]','40K');
+    await expand();await p.selectOption('[data-facet=game]','40K');
     assert.equal(await p.locator('.rosterRow').count(),1);
     await nav('units');await p.click('[data-v=list]');
     assert.equal(await p.locator('.modelrow').count(),1);
@@ -173,7 +186,7 @@ async function check(mobile){
     assert.equal(await p.inputValue('[data-facet=tag]'),'Warlord');
     await p.click('[data-act=resetFilters]');
     assert.equal(await p.locator('.modelrow').count(),31);
-    await p.selectOption('[data-facet=tag]','Musician');
+    await expand();await p.selectOption('[data-facet=tag]','Musician');
     assert.equal(await p.locator('.modelrow [data-act=single]').getAttribute('data-v'),riders.models[1].id);
     // A role filter narrows a unit. An individual army override splits that
     // same unit into distinct rows even without an active filter.

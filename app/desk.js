@@ -273,7 +273,8 @@ async function logout(){
 const displays={
   sacea:{name:'Sa’cea',desc:'Fenrisian blue panels and orange controls',chrome:'#0b1a2b'},
   halo:{name:'Hologram',desc:'Frosted glass, pale grey and sky blue',chrome:'#e5f1f9'},
-  night:{name:'Night watch',desc:'Black panels with luminous cyan markings',chrome:'#030c13'}
+  night:{name:'Night watch',desc:'Black panels with luminous cyan markings',chrome:'#030c13'},
+  mooncap:{name:'Mooncap Hollow',desc:'Violet stone, moonlit gold and glowing green',chrome:'#211a38'}
 };
 const display=()=>document.documentElement.dataset.display;
 function setDisplay(key){
@@ -628,11 +629,37 @@ function chips(g){
   return (group.length?'<small class="groupPath">'+esc(group.join(' · '))+'</small>':'')+
     (tags?'<span class="labels">'+tags+'</span>':'');
 }
+const openFilters=new Set();
+function filterLabel(){
+  const values=tab==='rack'?[...Object.values(rackFilters),filter==='All stock'?'':filter]:Object.values(facets);
+  const count=values.filter(Boolean).length;
+  return count?'Filters ('+count+')':'Filters';
+}
+function searchPanel(fields){
+  const rack=tab==='rack',expanded=openFilters.has(tab);
+  return `<div class="searchPanel">
+    <div class="searchRow">
+      <input id="${rack?'rackSearch':'collectionQuery'}" type="text" inputmode="search" ${rack?'maxlength="100"':''} value="${esc(rack?search:collectionQuery)}"
+        placeholder="${rack?'Search paints…':'Search units…'}" aria-label="${rack?'Search paints and supplies':'Search units, games and roles'}">
+      <button type="button" class="secondary" data-act="toggleFilters" aria-controls="filterPanel" aria-expanded="${expanded}"><span>${filterLabel()}</span>${icon('down')}</button>
+      ${btn(rack?'clearRack':'resetFilters','Clear','','plain','','Clear search and filters')}
+    </div>
+    <div id="filterPanel" ${expanded?'':'hidden'}>
+      <div class="filterFields">${fields}</div>
+      ${rack?'':'<p class="tip">Search matches partial words. Filters match exactly. Tags include character types and special roles.</p>'}
+    </div>
+  </div>`;
+}
+function toggleFilters(){
+  const panel=$('#filterPanel'),expanded=panel.hidden;
+  if(expanded)openFilters.add(tab);else openFilters.delete(tab);
+  panel.hidden=!expanded;
+  $('[data-act=toggleFilters]').setAttribute('aria-expanded',String(expanded));
+}
 function unitsPage(){
   const filters=groupFields.map(k=>`<select data-facet="${k}" aria-label="Filter by ${k}"><option value="">All ${k==='army'?'armies':k+'s'}</option>${opts(groupOptions(k),facets[k],k==='tag'?Choices.tagLabel:esc)}</select>`).join('');
   return `<div class="pageTitle"><h1>Collection</h1><div class="links">${db.archivedUnits?.length?btn('archives','Archived units · '+db.archivedUnits.length,'archive'):''}${editor?btn('importUnits','Import units','file','secondary'):''}${btn('newUnit','New unit','','primary')}</div></div>
-    ${db.units.length?`<div class="collectionFilters"><input type="search" id="collectionQuery" placeholder="Find units, games or #roles…" aria-label="Search collection" aria-describedby="collectionHelp" value="${esc(collectionQuery)}">${filters}${btn('resetFilters','Clear')}</div>
-      <p class="tip" id="collectionHelp">Search matches partial words. Filters match exactly. Tags include character types and special roles.</p>`:''}
+    ${db.units.length?searchPanel(filters):''}
     ${db.units.length?Formation.tabs():''}<div id="collectionResults">${collectionResults()}</div>`
 }
 function collectionResults(){
@@ -652,10 +679,11 @@ function rackPage(){
   const {count,content}=rackList();
   const facet=(key,label)=>'<select data-rack="'+key+'" aria-label="'+label+'"><option value="">All '+label+'</option>'+
     opts(C.unique([...choices.flatMap(x=>x[key]),rackFilters[key]].filter(Boolean)).sort(),rackFilters[key])+'</select>';
-  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('browsePaints','Catalogue','search','plain')+btn('import','Check a list','file','plain')+btn('addPot','Add paint','','secondary')}</div></div>
-    <div class="rackTools">${btn('scan','Scan one','','secondary','rack')+btn('scan','Bulk scan','','primary','bulk')}</div>
-    <div class="rackSearchBar">${input('rackSearch',search,'Search paints and supplies…')}${btn('clearRack','Clear')}</div>
-    <div class="rackFilters">${facet('colour','colours')+facet('maker','makers')+facet('type','types')}<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Restock','Ready','Check','Missing'],filter,k=>k==='Check'?'Check level':k)}<optgroup label="Pot condition">${conditionOptions(filter,C.modes.filter(k=>k!=='Check'))}</optgroup></select></div>
+  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">
+      <div class="rackActions">${btn('browsePaints','Catalogue','search','plain')+btn('import','Check a list','file','plain')}</div>
+      <div class="rackActions">${btn('addPot','Add paint','','secondary')+btn('scan','Scan one','','secondary','rack')+btn('scan','Bulk scan','','primary','bulk')}</div>
+    </div></div>
+    ${searchPanel(facet('colour','colours')+facet('maker','makers')+facet('type','types')+`<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Restock','Ready','Check','Missing'],filter,k=>k==='Check'?'Check level':k)}<optgroup label="Pot condition">${conditionOptions(filter,C.modes.filter(k=>k!=='Check'))}</optgroup></select>`)}
     <div class="rackOrder"><small><span id="rackCount" aria-live="polite">${count}</span> · includes planned paints</small>
       <label>Sort<select id="rackSort" aria-label="Sort within each paint type">${Object.entries(C.rackOrders).map(([value,label])=>`<option value="${value}" ${value===rackSort?'selected':''}>${label}</option>`).join('')}</select></label></div>
     <div id="potlist">${content}</div>`
@@ -1724,6 +1752,7 @@ const actions={
   display:displayForm,
   theme:v=>{setDisplay(v);close();render()},
   close,
+  toggleFilters,
   clearRack:()=>{filter='';search='';rackFilters={};closedGroups.clear();render()},
   tab:Navigation.visit,
   access:unlock, logout, snapshots, snapshot:v=>reviewBackup(Library.api('backups/'+v),'Version '+v),
@@ -1932,6 +1961,7 @@ document.addEventListener('change',async e=>{
     if(el.id==='stockFilter'){filter=el.value;refreshRack()}
     if(el.id==='rackSort'){rackSort=el.value;refreshRack()}
     if(el.dataset.rack){rackFilters[el.dataset.rack]=el.value;refreshRack()}
+    if(el.closest('#filterPanel'))$('[data-act=toggleFilters] span').textContent=filterLabel();
     if(el.hasAttribute('data-use-step')){
       const u=editing.uses[el.dataset.useStep];
       u.stepIds=Array.from(el.closest('fieldset').querySelectorAll('input:checked'),box=>box.value);

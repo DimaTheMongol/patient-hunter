@@ -3,11 +3,11 @@
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path');
 const root=process.env.PH_QA||'test-output',to=name=>path.resolve('output',name);
-const themes=[['sacea','Sa’cea','#fd9b55'],['halo','Hologram','#c1eaff'],['night','Night watch','#52eafa']];
+const themes=[['sacea','Sa’cea','#fd9b55'],['halo','Hologram','#c1eaff'],['night','Night watch','#52eafa'],['mooncap','Mooncap Hollow','#ffe369']];
 (async()=>{
   const b=await chromium.launch({channel:'chrome'});
   try{
-    const page=await b.newPage({viewport:{width:1298,height:768}});
+    const page=await b.newPage({viewport:{width:414*themes.length+56,height:768}});
     const data=(p,mime)=>'data:'+mime+';base64,'+fs.readFileSync(p).toString('base64');
     await page.setContent(`<!doctype html><meta charset="utf-8"><style>
     @font-face{font-family:Oxanium;src:url(${data('app/Oxanium.woff2','font/woff2')})}

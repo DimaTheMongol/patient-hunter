@@ -20,7 +20,7 @@ for(const mobile of [true,false]){
     const label=mobile?'iphone':'pc';
     await page.locator('[data-act=display]').first().click();
     await page.screenshot({path:path.join(root,label+'-display.png')});
-    for(const key of ['halo','night','sacea']){
+    for(const key of ['halo','night','mooncap','sacea']){
       await page.locator('dialog [data-act=theme][data-v="'+key+'"]').click();
       await page.locator('#sheet').waitFor({state:'hidden'});
       await page.waitForTimeout(210);

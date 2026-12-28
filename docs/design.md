@@ -1,6 +1,8 @@
 # Patient Hunter interface
 
-Keep Home, Workbench, Collection, Paint Rack and dialogs on one set of rules in `app/desk.css`. Sa’cea, Halo and Night share the same measurements. Use the display palette for panel, border, text and state colours. Paint samples and model progress carry their own data colours.
+Keep Home, Workbench, Collection, Paint Rack and dialogs on one set of rules in `app/desk.css`. Sa’cea, Hologram, Night watch and Mooncap Hollow share the same measurements. Mooncap Hollow uses Georgia for headings. Use the display palette for panel, border, text and state colours. Paint samples and model progress carry their own data colours.
+
+Collection and Paint Rack group actions at the right of the title and wrap them together on narrow screens. Both use the same search row. Keep Clear visible, collapse the filters by default and show the active count on the Filters button.
 
 ## Text
 

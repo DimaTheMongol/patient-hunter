@@ -114,6 +114,7 @@ async function run(){
     for(const n of ['Carroburg Crimson','Sigvald Burgundy','Militarum Green','Aeldari Emerald'])db.pots.push(D.paint(n));
     await p.reload();
     const visible=()=>p.locator('#potlist .potrow').evaluateAll(rows=>rows.map(r=>r.dataset.v).sort());
+    await p.click('[data-act=toggleFilters]');
     await p.selectOption('[data-rack=colour]','Red');
     assert.deepEqual(await visible(),['Carroburg Crimson','Khorne Red','Sigvald Burgundy']);
     await p.selectOption('[data-rack=type]','Contrast');
