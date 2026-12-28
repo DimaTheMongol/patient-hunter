@@ -123,6 +123,17 @@ async function check(mobile){
       assert.equal(new Set(await p.locator('.rosterRow').evaluateAll(rs=>rs.map(r=>r.offsetHeight))).size,1);
     }
     await p.screenshot({fullPage:true,path:path.join(root,(mobile?'phone':'desktop')+'-roster.png')});
+    await p.click('.stageKey summary');
+    assert.deepEqual(await p.locator('.stageKey li').allTextContents(),D.stages);
+    const swatches=await p.locator('.stageKey li i').evaluateAll(items=>items.map(i=>i.style.backgroundColor));
+    assert.equal(new Set(swatches).size,D.stages.length);
+    for(const stage of ['Primed','Painted','Unpainted']){
+      const chip=p.locator('.rosterStats .rankStages span').filter({hasText:new RegExp(' '+stage+'$')}).first();
+      assert.equal(await chip.locator('i').evaluate(i=>i.style.backgroundColor),swatches[D.stages.indexOf(stage)]);
+    }
+    await p.locator('.stageKey').screenshot({path:path.join(root,(mobile?'phone':'desktop')+'-key.png')});
+    await p.click('[data-v=list]');await p.waitForSelector('.stageKey[open] li');
+    await p.click('[data-v=formations]');await p.click('.stageKey summary');
     await p.locator('.rosterGame>summary').first().click();
     await p.locator('.rosterRow').last().click();
     await p.waitForURL(url=>url.searchParams.has('closed')&&url.searchParams.has('open'));

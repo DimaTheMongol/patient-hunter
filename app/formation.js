@@ -81,11 +81,19 @@ const Formation=(()=>{
   });
   function tabs(){
     return '<div class="collectionModes" role="group" aria-label="Collection view">'+
-      ['formations','list'].map(k=>btn('collectionMode',k==='list'?'Model list':'Formations',k==='list'?'layers':'formation',view===k?'selected':'',k)).join('')+'</div>';
+      ['formations','list'].map(k=>btn('collectionMode',k==='list'?'Model list':'Formations',k==='list'?'layers':'formation',view===k?'selected':'',k)).join('')+'</div>'+stageKey();
   }
   const included=(u,m)=>C.matchModel(u,m,collectionQuery,facets);
   const colours=['#525f73','#687891','#899db6','#a6b8cb','#a89ced','#779bf1','#59b5fa','#359bc8','#56d8e8','#65e0c6','#9cd6a1','#90e688','#bae76e','#ffcf68','#ff9852'];
   const colour=stage=>colours[C.stages.indexOf(stage)]||colours[0];
+  let keyOpen=false;
+  function stageKey(){
+    const swatch=stage=>'<i style="background:'+colour(stage)+'" aria-hidden="true"></i>';
+    return '<details class="stageKey"'+(keyOpen?' open':'')+'><summary>Stage colour key'+
+      '<span aria-hidden="true">'+C.stages.map(swatch).join('')+'</span>'+icon('down')+'</summary>'+
+      '<ul>'+C.stages.map(stage=>'<li>'+swatch(stage)+esc(stage)+'</li>').join('')+'</ul>'+
+      '<p>Models count as complete from <strong>Painted</strong> onwards.</p></details>';
+  }
   function distribution(models){
     const counts=new Map();
     for(const m of models){
@@ -116,6 +124,7 @@ const Formation=(()=>{
   }
   document.addEventListener('toggle',e=>{
     const el=e.target;
+    if(el.isConnected&&el.matches('.stageKey')){keyOpen=el.open;return}
     if(!el.isConnected||!el.matches('[data-section],[data-row]'))return;
     const row=el.hasAttribute('data-row'),set=row?expanded:closed;
     const key=row?el.dataset.row:el.dataset.section;

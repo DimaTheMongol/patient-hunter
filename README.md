@@ -43,6 +43,8 @@ Choose the models, open the stage and tap **Reorder**. Use the arrows to move co
 
 ## Track an army
 
+Open **Stage colour key** above the roster totals to see all 15 colours in order. The same key is available in **Model list**.
+
 Open **Collection → Formations**. Both Collection views group matching models by game, then by army with its faction alongside. Tap a game or army heading to fold that section, or use **Collapse all**. The address remembers folded sections, expanded formations and filters. A model with its own game or army appears under that classification and counts only once.
 
 Tap a compact unit row to expand its full formation and editing controls. Each numbered base represents one model in **Model list**. The most advanced inventory milestones appear in front, at the top. Models at the same milestone keep their inventory order. A model keeps its number, name, notes and painting history as it moves. Tap a base or a rank to inspect it or open the selection on the **Workbench**.

@@ -788,6 +788,21 @@ footer,footer div{flex-wrap:wrap}
 .collectionModes{display:flex;gap:3px;border:1px solid var(--edge);padding:4px;background:var(--glass);border-radius:10px;width:fit-content;margin:16px 0}
 .collectionModes button{color:var(--sub);padding:8px 16px;font-size:14px}
 .collectionModes .selected{color:var(--cyan);background:var(--strong);box-shadow:inset 0 0 0 1px var(--focus)}
+.stageKey{margin:-6px 0 4px}
+.stageKey summary{display:flex;align-items:center;gap:10px;min-height:44px;width:fit-content;color:var(--cyan);font:600 15px var(--title);list-style:none;cursor:pointer}
+.stageKey summary::-webkit-details-marker{display:none}
+.stageKey summary span{display:flex;overflow:hidden;border-radius:3px}
+.stageKey summary i{width:clamp(5px,2vw,9px);height:11px}
+.stageKey[open] svg{transform:rotate(180deg)}
+.stageKey ul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 8px;list-style:none;margin:0;background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:15px}
+.stageKey li{display:flex;gap:8px;align-items:center;font-size:14px;overflow-wrap:anywhere}
+.stageKey li i{flex:none;width:16px;height:16px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--edge)}
+.stageKey p{margin:8px 0 12px;font-size:13px;color:var(--sub)}
+@media(max-width:820px){.stageKey ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:510px){
+ .stageKey ul{grid-template-columns:repeat(2,minmax(0,1fr));padding:11px;row-gap:9px}
+ .stageKey li{font-size:13px;gap:6px}
+}
 .rankInfo b{color:var(--cyan);font:600 16px var(--title);white-space:nowrap}
 .rosterTotal,.rosterGame>summary,.rosterStats>span:first-child{display:flex;align-items:center;justify-content:space-between}
 .rosterTotal{color:var(--sub);font-size:14px;margin:0 0 6px}
