@@ -28,6 +28,13 @@ test('The Worker serves only the owner’s domain and binds its journal database
   assert.equal(path.resolve(configDir,config.assets.directory),folder);
   assert.equal(config.route,undefined);
 });
+test('The shared page preloads Oxanium before styles and avoids late font swaps',()=>{
+  const html=fs.readFileSync(path.join(folder,'index.html'),'utf8');
+  const css=fs.readFileSync(path.join(folder,'desk.css'),'utf8');
+  const head=html.split('<link rel="stylesheet"')[0];
+  assert.match(head,/<link rel="preload" href="Oxanium\.woff2" as="font" type="font\/woff2" crossorigin>/);
+  assert.match(css,/@font-face\{[^}]*url\(Oxanium\.woff2\)[^}]*font-display:optional/);
+});
 test('The site uses the supplied emblem with both PNG sizes for home screen icons',()=>{
   const logo=fs.readFileSync(path.join(folder,'mark.webp'));
   assert.equal(logo.toString('ascii',8,12),'WEBP');
