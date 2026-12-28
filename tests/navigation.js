@@ -138,7 +138,8 @@ async function check(mobile){
     assert.equal(await unnamed.locator('.rosterName > strong:first-child + small').textContent(),'Goblin Mob');
     assert.match(await p.locator('.rosterName b').innerText(),/Warlord/);
     assert.equal(await named.locator('.rosterRow').getAttribute('title'),'Spear Riders · Goblin Wolf Riders');
-    assert.equal(await named.locator('.unitCard .grow > strong:first-child + small').textContent(),'Goblin Wolf Riders');
+    assert.equal(await named.locator('.cardTitle').count(),1);
+    assert.equal(await named.locator('.unitCard').textContent(),'Workbench');
     for(const width of mobile?[320,390]:[768,1190]){
       await p.setViewportSize({width,height:880});
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

@@ -353,8 +353,10 @@ const Formation=(()=>{
     const count=(partial?matches.length+' of ':'')+modelCount(u.models.length);
     const caption=partial?'Workbench · '+count:count;
     const whole=partial?'<div class="badgeRow">'+btn('pick','Open whole unit · '+modelCount(u.models.length),'layers','plain',u.id)+'</div>':'';
-    return '<div class="cardHead"><button class="unitCard" data-act="pick" data-v="'+target+'"><span class="grow">'+cardTitle(u)+'<small>'+esc(caption)+'</small>'+
-      (view==='list'?chips({tribe:u.tribe,tags:u.tags}):'')+'</span></button>'+
+    const open=view==='list'?'<button class="unitCard" data-act="pick" data-v="'+target+'"><span class="grow">'+cardTitle(u)+'<small>'+esc(caption)+'</small>'+
+      chips({tribe:u.tribe,tags:u.tags})+'</span></button>':
+      btn('pick',partial?caption:'Workbench','dial','plain unitCard',target);
+    return '<div class="cardHead">'+open+
       btn('editUnit','Edit unit','edit','plain',u.id)+unitBadge({...u,models:matches})+whole+'</div>'+links(u);
   }
   function card(u,matches,key){
