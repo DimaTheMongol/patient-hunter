@@ -489,6 +489,14 @@ footer,footer div{flex-wrap:wrap}
  aside{--panel-inset:12px}
  .paper .sectionhead h2{font-size:var(--type-subhead)}
 }
+/* Keep all four destinations visible with wide fallback fonts on tablets. */
+@media(min-width:791px) and (max-width:960px){
+ .head .brand{font-size:var(--type-body);letter-spacing:.04em}
+ .head nav a{flex-direction:column;gap:4px;padding-inline:6px;font-size:var(--type-caption);white-space:nowrap}
+}
+@media(min-width:1141px) and (max-width:1200px){
+ .head nav a{padding-inline:12px}
+}
 @media(max-width:790px){
  body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
  #header{backdrop-filter:none;position:relative;z-index:5}

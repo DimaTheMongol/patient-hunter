@@ -122,7 +122,11 @@ async function run(phone){
       await p.locator('.variantStep>summary').first().click();
       await p.locator('.schemeCluster>summary').first().click();
       if(!phone){
-        for(const width of [360,790,791,900,960,961,1024,1280]){
+        const fallback=await p.addStyleTag({content:':root{--ui:Verdana,system-ui;--title:Verdana,system-ui}'});
+        await p.setViewportSize({width:791,height:900});
+        await inspect('wide font 791');
+        await fallback.evaluate(el=>el.remove());
+        for(const width of [360,790,791,900,960,961,1024,1141,1280]){
           await p.setViewportSize({width,height:900});
           await inspect('breakpoint '+width);
         }
