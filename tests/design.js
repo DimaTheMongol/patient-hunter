@@ -94,6 +94,19 @@ async function run(phone){
         await inspect(theme+' '+tab);
         if(tab==='units'||tab==='rack'){
           const prev=p.viewportSize();
+          const primary=p.locator('.pageTitle .primary');
+          assert.equal(await primary.evaluate(el=>getComputedStyle(el).borderRadius),'6px');
+          if(tab==='units'){
+            const army=p.locator('.armyProgress').first();
+            const accent=await primary.evaluate(el=>getComputedStyle(el).backgroundColor);
+            for(const open of [true,false]){
+              assert.equal(await army.evaluate(el=>el.parentElement.open),open);
+              const band=await army.evaluate(el=>getComputedStyle(el).boxShadow);
+              assert.ok(band.includes(accent)&&band.includes('4px 0px'),theme+' army accent: '+band);
+              await army.locator(':scope > span:first-child').click();
+            }
+            assert.ok(await p.locator('.rosterMap').first().evaluate(el=>getComputedStyle(el,'::after').backgroundImage.includes('gradient')));
+          }
           const actions=p.locator('.pageTitle .links button');
           assert.equal(await actions.count(),tab==='rack'?5:2);
           const edge=await actions.last().evaluate(b=>b.closest('.pageTitle').getBoundingClientRect().right-b.getBoundingClientRect().right);
