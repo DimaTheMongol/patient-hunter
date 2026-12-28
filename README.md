@@ -10,6 +10,8 @@ One shared painting journal lives on Cloudflare. Everyone can read saved models,
 
 [Home](https://patient-hunter.space/) shows your four latest published painting entries and recent photographs when available. Owners also see **New unit** and **Bulk scan**. A session logged across multiple models in one unit appears once. Select a photo or entry to read the full log. **Open recipe** takes you to the stage and models recorded in that entry and expands the relevant steps.
 
+**Continue painting** shows up to three recently logged units with unfinished work. Each card opens the first pending step in painting order for the whole unit. Each segment represents a model eligible for that step, with skipped models counted separately. Units without a pending step stay off this list.
+
 Bookmark [Workbench](https://patient-hunter.space/workbench), [Collection](https://patient-hunter.space/collection) or [Paint rack](https://patient-hunter.space/paint-rack). Each section has its own link. The address includes your selected unit, models and painting stage, or the collection view, searches, filters and collapsed rack groups for the current section. Check the visible search terms before sharing a link. Draft text, photos and sign-in details stay out of the address.
 
 Use Back and Forward to revisit sections, model selections and stages. Changing a filter updates the current link in place. Refresh returns to the same view. Temporary dialogs such as the scanner close on refresh. An unfinished private step keeps its original models when you resume it.

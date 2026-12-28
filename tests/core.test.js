@@ -111,6 +111,24 @@ t('Tool settings accept decimal commas, retain shared details and clear incompat
   D.setMethod(paint,'Airbrush');assert.equal(paint.brushSize,undefined);
   D.setMethod(paint,'Sponge');assert.equal(paint.mix,undefined);assert.equal(paint.consistency,undefined);
 });
+t('Home resumes the next applicable step for recent units without counting skipped work as completed',()=>{
+  const db=dbWithRiders(4),u=D.active(db),[a,b,c,d]=u.models;
+  D.focus(db,u,[a.id]);
+  const first=a.steps[0];
+  log(db,first);
+  b.steps[0].done={...first.done,id:D.id(),skipped:true};
+  D.changeFinish(c,first.part,'White');c.steps[0].exceptSchemes=['White'];
+  const noPlan=D.unit('Other',1),finished=D.unit('Finished',1);
+  finished.models[0].stage='Painted';finished.models[0].steps=structuredClone(d.steps);
+  const logs=[{unit:finished},{unit:noPlan},...D.recentLogs(db),{unit:u}];
+  const projects=D.continuingProjects(logs);
+  assert.equal(projects.length,1);
+  const [project]=projects;
+  assert.equal(project.unit.id,u.id);assert.equal(project.row.id,first.id);
+  assert.deepEqual(project.row.waiting,[d.id]);assert.equal(project.skipped,1);assert.equal(project.completed,1);
+  assert.deepEqual(db.selection,[a.id]);
+  assert.deepEqual(D.continuingProjects([]),[]);
+});
 t('Specialist brush types work independently of size and survive editing and restore',()=>{
   const db=dbWithRiders(1);
   const event=log(db,D.next(D.current(db)),[

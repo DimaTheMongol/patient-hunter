@@ -8,9 +8,9 @@
   "theme_color": "#0b1a2b",
   "icons": [
     {
-      "src": "mark.svg",
-      "type": "image/svg+xml",
-      "sizes": "any"
+      "src": "mark.webp",
+      "type": "image/webp",
+      "sizes": "200x200"
     },
     {
       "src": "mark-192.png",

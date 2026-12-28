@@ -252,12 +252,7 @@ function displayForm(){
     <span class="grow"><strong>${theme.name}</strong><small>${theme.desc}</small></span>${display()===key?icon('check',22):''}</button>`).join('')}</div>`);
 }
 const displayButton=()=>btn('display',`<i class="lens"></i><span>${displays[display()].name}</span>${icon('down',13)}`,'','displayButton','','Display theme · '+displays[display()].name);
-const sigil=`<svg viewBox="0 0 84 84" class="sigil" fill="none" aria-hidden="true">
-  <circle cx="42" cy="42" r="37" stroke="currentColor" stroke-width="6"/>
-  <path stroke="currentColor" stroke-width="6" d="M42 5v25M42 55v24"/>
-  <path stroke="currentColor" stroke-width="4" d="M16 42a26 26 0 0 0 52 0"/>
-  <circle cx="42" cy="42" r="12" stroke="var(--hot)" stroke-width="7"/>
-</svg>`;
+const sigil='<img src="mark.webp" class="sigil" alt="">';
 // Original map contours and range marks stay sharp at any zoom.
 function terrain(){
   let lines='';
@@ -328,6 +323,31 @@ function journalCard(item,featured=false){
     ${featured&&d.next?'<span class="reminder"><b>Next time</b>'+esc(d.next)+'</span>':''}
     </span>${icon('next',18)}</button>`;
 }
+function projectCards(logs){
+  const projects=C.continuingProjects(logs);
+  if(!projects.length)return '';
+  const cards=projects.map(({unit:u,row,completed,skipped})=>{
+    const label=[row.pass,!C.genericPart(row.part,row.pass)&&row.part].filter(Boolean).join(' · ');
+    const segments=row.members.map((_,i)=>'<i class="'+(i<completed?'painted':i<completed+skipped?'skipped':'')+'"></i>').join('');
+    return `<button class="projectCard" data-act="continueProject" data-v="${u.id}">
+      <span class="projectName"><strong>${esc(u.loreName||u.name)}</strong>${icon('next',18)}</span>
+      <small>${esc([u.loreName&&u.name,modelCount(u.models.length)].filter(Boolean).join(' · '))}</small>
+      <span class="projectStep"><b>${esc(label)}</b>${esc(row.title)}</span>
+      <span class="projectMeter" aria-hidden="true">${segments}</span>
+      <span class="projectCounts">${completed} completed${skipped?' · '+skipped+' skipped':''}<b>${row.waiting.length} pending</b></span>
+    </button>`;
+  }).join('');
+  return '<section class="projects"><h2>Continue painting</h2><div>'+cards+'</div></section>';
+}
+function continueProject(id){
+  if(draft)return draftBlock();
+  const project=C.continuingProjects(C.recentLogs(db)).find(p=>p.unit.id===id);
+  if(!project)return;
+  C.focus(db,project.unit);
+  phase=project.row.pass;tab='bench';render(true,true);
+  const step=main.querySelector('.step[data-step="'+project.row.id+'"]');
+  if(step){step.open=true;step.scrollIntoView({block:'start'})}
+}
 function journalHome(){
   const logs=C.recentLogs(db);
   if(!db.units.length)return empty();
@@ -339,6 +359,7 @@ function journalHome(){
     sub('Saved painting steps and photos will appear here.');
   return `<div class="journalHome"><div class="pageTitle"><h1>Painting journal</h1></div>${gallery}
     <section><h2>Recent entries</h2>${recent}</section>
+    ${projectCards(logs)}
     ${editor?'<section class="journalLinks"><div class="actions">'+btn('newUnit','New unit','plus','secondary')+btn('scan','Bulk scan','barcode','secondary','bulk')+'</div></section>':''}</div>`;
 }
 function journalEntry(id){
@@ -1427,7 +1448,7 @@ async function restore(file){
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
-  journalEntry,openRecipe,
+  journalEntry,openRecipe,continueProject,
   fixScheme:i=>reviewLogChange(i,'sync'),moveLog:i=>reviewLogChange(i,'move'),clearLog:i=>reviewLogChange(i,'clear'),confirmLogChange,
   reviewDelete,confirmDelete:id=>draft?draftBlock():change(d=>C.deleteStep(d,id),'Step deleted'),
   editLog,editPlan,savePlan,sortSteps,saveOrder,toggleSteps,renameStep,saveStepTitle,

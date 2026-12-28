@@ -248,6 +248,26 @@ const Desk = (() => {
     }
     return [...events.values()].sort((a,b)=>b.step.done.date.localeCompare(a.step.done.date));
   }
+  // One project per recently logged unit. Counts refer only to its next open step.
+  function continuingProjects(logs){
+    const projects=[],seen=new Set();
+    for(const {unit:u} of logs){
+      if(seen.has(u.id))continue;
+      seen.add(u.id);
+      const unfinished=new Set(u.models.filter(m=>!complete(m)).map(m=>m.id));
+      if(!unfinished.size)continue;
+      const rows=planned(u.models);
+      for(const phase of passes){
+        const row=rows.find(r=>r.pass===phase&&r.waiting.some(id=>unfinished.has(id)));
+        if(!row)continue;
+        const skipped=row.groups.reduce((n,g)=>n+g.skipped,0);
+        projects.push({unit:u,row,skipped,completed:row.members.length-row.waiting.length-skipped});
+        break;
+      }
+      if(projects.length===3)break;
+    }
+    return projects;
+  }
   // Group only adjacent, unambiguous components in the displayed recipe order.
   function stepRuns(rows){
     const runs=[];
@@ -935,7 +955,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {continuingProjects,componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
           recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();

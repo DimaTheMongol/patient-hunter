@@ -28,9 +28,19 @@ test('The Worker serves only the owner’s domain and binds its journal database
   assert.equal(path.resolve(configDir,config.assets.directory),folder);
   assert.equal(config.route,undefined);
 });
+test('The site uses the supplied emblem with both PNG sizes for home screen icons',()=>{
+  const logo=fs.readFileSync(path.join(folder,'mark.webp'));
+  assert.equal(logo.toString('ascii',8,12),'WEBP');
+  const manifest=JSON.parse(fs.readFileSync(path.join(folder,'manifest.webmanifest'),'utf8'));
+  for(const size of [192,512]){
+    const file=manifest.icons.find(icon=>icon.sizes===size+'x'+size);
+    const png=fs.readFileSync(path.join(folder,file.src));
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[size,size]);
+  }
+});
 test('Only the journal, its catalogue, font, icons and credits are packaged',()=>{
   const expected=['core.js','desk.css','desk.js','Oxanium.woff2','index.html','manifest.webmanifest',
-    'mark-192.png','mark-512.png','mark.svg','Oxanium-OFL.txt','paints.js','storage.js','issues.js',
+    'mark-192.png','mark-512.png','mark.webp','Oxanium-OFL.txt','paints.js','storage.js','issues.js',
     'products.js','ranges.js','choices.js','scan.js','formation.js','navigation.js','zxing.js','zxing-licenses.txt'];
   assert.deepEqual(fs.readdirSync(folder).sort(),expected.sort());
   for(const name of expected){

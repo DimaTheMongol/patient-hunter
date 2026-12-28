@@ -8,6 +8,7 @@
 
 - Anyone can read saved entries, photos, model notes and paint stock.
 - I can open a recent photo or log on Home and jump to its recipe and models.
+- I can continue a recent project from Home and see how many models still need its next step.
 - I can refresh or bookmark my current section with its filters, selected models or painting stage.
 - I can use Back and Forward between views without reloading the journal.
 - I can sign in once per device to edit the same journal on my iPhone and desktop.
