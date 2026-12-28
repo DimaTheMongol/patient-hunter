@@ -248,10 +248,10 @@ const Formation=(()=>{
       '<g transform="translate('+((vw-width)/2)+' '+((vh-height)/2)+')">'+
       '<rect x="'+(-vw)+'" y="'+(-vh)+'" width="'+3*vw+'" height="'+3*vh+'" fill="url(#'+pattern+')"/>'+cells+'</g></svg></span>';
   }
-  const cardLabel=u=>[u.name,u.loreName].filter(Boolean).join(' · ');
+  const cardLabel=u=>[u.loreName,u.name].filter(Boolean).join(' · ');
   function cardTitle(u){
     const lore=u.loreName?.trim();
-    return '<small>'+esc(u.name)+'</small><strong class="cardTitle'+(lore?'':' unnamed')+'">'+esc(lore||'Unnamed unit')+'</strong>';
+    return '<strong class="cardTitle'+(lore?'':' unnamed')+'">'+esc(lore||'Unnamed unit')+'</strong><small class="groupPath">'+esc(u.name)+'</small>';
   }
   // Both Collection views open the models represented by this row. A single
   // unit may span multiple army headings even with no active filters.

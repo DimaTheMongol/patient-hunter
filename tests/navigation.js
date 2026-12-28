@@ -120,10 +120,12 @@ async function check(mobile){
     const named=p.locator('[data-unit="'+riders.id+'"]');
     const unnamed=p.locator('[data-unit="'+db.units[1].id+'"]');
     assert.equal(await named.locator('.rosterName strong').innerText(),'Spear Riders');
-    assert.equal(await named.locator('.rosterName > small').textContent(),'Goblin Wolf Riders');
+    assert.equal(await named.locator('.rosterName > strong:first-child + small').textContent(),'Goblin Wolf Riders');
     assert.equal(await unnamed.locator('.rosterName strong').innerText(),'Unnamed unit');
-    assert.equal(await unnamed.locator('.rosterName > small').textContent(),'Goblin Mob');
+    assert.equal(await unnamed.locator('.rosterName > strong:first-child + small').textContent(),'Goblin Mob');
     assert.match(await p.locator('.rosterName b').innerText(),/Warlord/);
+    assert.equal(await named.locator('.rosterRow').getAttribute('title'),'Spear Riders · Goblin Wolf Riders');
+    assert.equal(await named.locator('.unitCard .grow > strong:first-child + small').textContent(),'Goblin Wolf Riders');
     for(const width of mobile?[320,390]:[768,1190]){
       await p.setViewportSize({width,height:880});
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -141,7 +143,7 @@ async function check(mobile){
     await p.locator('.stageKey').screenshot({path:path.join(root,(mobile?'phone':'desktop')+'-key.png')});
     await p.click('[data-v=list]');await p.waitForSelector('.stageKey[open] li');
     assert.equal(await named.locator('.cardTitle').innerText(),'Spear Riders');
-    assert.equal(await named.locator('.unitCard .grow > small:first-child').textContent(),'Goblin Wolf Riders');
+    assert.equal(await named.locator('.unitCard .grow > strong:first-child + small').textContent(),'Goblin Wolf Riders');
     assert.doesNotMatch(await unnamed.locator('.unitCard').textContent(),/Orc & Goblin Tribes/);
     await p.click('[data-v=formations]');await p.click('.stageKey summary');
     await p.locator('.rosterGame>summary').first().click();
