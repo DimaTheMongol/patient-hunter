@@ -25,9 +25,60 @@ const Formation=(()=>{
   }
   function edit(id){
     const u=db.units.find(x=>x.id===id);
-    show('Formation',sub(unitLabel(u)+' · '+u.models.length+(u.models.length===1?' model':' models'))+baseField(u)+fields(u)+
-      sub('The most advanced models fill the front ranks first. Layout changes keep every model and its progress.'),
+    show('Formation',sub(unitLabel(u)+' · '+u.models.length+(u.models.length===1?' model':' models'))+
+      (u.models.length>1?'<section id="arrangeBases"><div class="orderModes"><button type="button" data-sort="progress">Progress</button><button type="button" data-sort="number">Model number</button><button type="button" data-sort="manual">Manual</button></div>'+
+        '<p class="tip" aria-live="polite"></p><div class="positionScroll"></div></section>':'')+baseField(u)+fields(u),
       primary('saveRanks','Save formation',id));
+    if($('#arrangeBases'))arrange(u);
+  }
+  function baseMarks(m){
+    const marks=(m.specialRole?roleMark(m.specialRole):'')+(m.character?characterMark():'');
+    return marks?'<span class="baseMarks">'+marks+'</span>':'';
+  }
+  function arrange(u){
+    const panel=$('#arrangeBases'),board=panel.querySelector('.positionScroll');
+    const progress=C.ranks({...u,formation:{...u.formation,order:undefined}}).flat();
+    let models=C.ranks(u).flat(),selected=null,mode=u.formation?.order?'manual':'progress';
+    const number=m=>u.models.indexOf(m)+1;
+    function draw(){
+      panel.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sort===mode)));
+      panel.querySelector('.tip').textContent=selected!==null?
+        'Model '+number(models[selected])+' selected. Tap another base to swap or tap again to cancel.':
+        (mode==='progress'?'More advanced models move to the front. ':'Positions stay fixed as you paint. ')+'Tap two bases to swap.';
+      panel.order=mode==='progress'?undefined:models.map(m=>m.id);
+      const widths=widthsOf($('.rankConfig'));
+      if(!C.validWidths(widths,models.length))return;
+      let offset=0;
+      board.innerHTML=widths.map((width,i)=>{
+        const cells=models.slice(offset,offset+width).map(m=>{
+          const pos=offset++,stage=C.milestone(m);
+          const info=['Rank '+(i+1),'Model '+number(m),m.name,m.specialRole,m.characterType,stage].filter(Boolean).join(' · ');
+          return `<button type="button" data-pos="${pos}" aria-pressed="${selected===pos}" title="${esc(info)}" aria-label="${esc(info)}" style="--milestone:${colour(stage)}">${number(m)}${baseMarks(m)}</button>`;
+        }).join('');
+        return '<div class="positionRank"><span>R'+(i+1)+'</span>'+cells+'</div>';
+      }).join('');
+    }
+    panel.onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      const pos=Number(b.dataset.pos);
+      if(b.dataset.sort){
+        mode=b.dataset.sort;
+        if(mode!=='manual')models=(mode==='number'?u.models:progress).slice();
+        selected=null;
+      }else if(selected===null)selected=pos;
+      else{
+        if(selected!==pos){
+          [models[selected],models[pos]]=[models[pos],models[selected]];
+          mode='manual';
+        }
+        selected=null;
+      }
+      draw();
+      board.querySelector('[data-pos="'+pos+'"]')?.focus({preventScroll:true});
+    };
+    panel.redraw=draw;
+    draw();
   }
   function summaryText(widths,count){
     if(!C.validWidths(widths,count)){
@@ -51,6 +102,7 @@ const Formation=(()=>{
     return change(d=>{
       const u=d.units.find(x=>x.id===id);
       u.formation=read(u);
+      if($('#arrangeBases')?.order)u.formation.order=$('#arrangeBases').order;
     },'Formation saved');
   }
   document.addEventListener('input',e=>{
@@ -77,6 +129,7 @@ const Formation=(()=>{
       root.querySelector('.widthFields').innerHTML=widthFields(widths,count);
     }
     info.textContent=summaryText(widths,count);
+    $('#arrangeBases')?.redraw();
     $('#err').textContent='';
   });
   function tabs(){
@@ -196,10 +249,9 @@ const Formation=(()=>{
       '<rect x="'+(-vw)+'" y="'+(-vh)+'" width="'+3*vw+'" height="'+3*vh+'" fill="url(#'+pattern+')"/>'+cells+'</g></svg></span>';
   }
   const cardLabel=u=>[u.name,u.loreName].filter(Boolean).join(' · ');
-  function cardTitle(u,compact=false){
-    const role=compact&&u.character?'<b>★ '+esc(u.characterType||'Character')+'</b>':'';
-    return '<strong'+(compact?'':' class="cardTitle"')+'>'+esc(u.name)+'</strong>'+
-      (u.loreName||role?'<small>'+esc(u.loreName||'')+role+'</small>':'');
+  function cardTitle(u){
+    const lore=u.loreName?.trim();
+    return '<small>'+esc(u.name)+'</small><strong class="cardTitle'+(lore?'':' unnamed')+'">'+esc(lore||'Unnamed unit')+'</strong>';
   }
   // Both Collection views open the models represented by this row. A single
   // unit may span multiple army headings even with no active filters.
@@ -209,8 +261,8 @@ const Formation=(()=>{
     const count=(partial?matches.length+' of ':'')+modelCount(u.models.length);
     const caption=partial?'Workbench · '+count:count;
     const whole=partial?'<div class="badgeRow">'+btn('pick','Open whole unit · '+modelCount(u.models.length),'layers','plain',u.id)+'</div>':'';
-    return '<div class="cardHead"><button class="unitCard" data-act="pick" data-v="'+target+'"><span class="grow"><small>'+esc(caption)+'</small>'+
-      cardTitle(u)+(view==='list'?chips({tribe:u.tribe,tags:u.tags}):'')+'</span></button>'+
+    return '<div class="cardHead"><button class="unitCard" data-act="pick" data-v="'+target+'"><span class="grow">'+cardTitle(u)+'<small>'+esc(caption)+'</small>'+
+      (view==='list'?chips({tribe:u.tribe,tags:u.tags}):'')+'</span></button>'+
       btn('editUnit','Edit unit','edit','plain',u.id)+unitBadge({...u,models:matches})+whole+'</div>';
   }
   function card(u,matches,key){
@@ -234,8 +286,7 @@ const Formation=(()=>{
       const cells=rank.map(m=>{
         const stage=C.milestone(m),number=numbers.get(m);
         const info=['#'+number,m.name,stage,m.character?'Character':'',m.characterType,m.specialRole].filter(Boolean).join(' · ');
-        const marks=(m.specialRole?roleMark(m.specialRole):'')+(m.character?characterMark():'');
-        const marker=marks?'<span class="baseMarks">'+marks+'</span>':'';
+        const marker=baseMarks(m);
         const classes=[shape,C.complete(m)&&'complete',m.character&&'characterBase',m.specialRole&&'specialBase'].filter(Boolean).join(' ');
         return '<button type="button" style="--milestone:'+colour(stage)+'" class="baseCell '+classes+'" data-model="'+m.id+'" title="'+esc(info)+'" aria-label="'+esc(info)+'" aria-pressed="false" '+(visible.has(m)?'':'disabled')+'>'+number+marker+'</button>';
       }).join('');
@@ -244,14 +295,16 @@ const Formation=(()=>{
     const row=u.id+':'+key;
     const rankLabel=ranks.length+(ranks.length===1?' rank':' ranks');
     const count=matches.length===u.models.length?matches.length:matches.length+' / '+u.models.length;
+    const characters=matches.filter(m=>m.character).length;
+    const role=u.character?u.characterType||'Character':characters?characters+(characters===1?' character':' characters'):'';
     const summary='<summary class="rosterRow" title="'+esc(cardLabel(u))+'">'+preview(ranks,w,h,shape,visible,u)+
-      '<span class="rosterName">'+cardTitle(u,true)+'<span>'+icon('models',15)+count+(u.tribe?' <small>· '+esc(u.tribe)+'</small>':'')+'</span></span>'+
+      '<span class="rosterName">'+cardTitle(u)+'<span>'+icon('models',15)+count+(role?'<b>★ '+esc(role)+'</b>':'')+(u.tribe?' <small>· '+esc(u.tribe)+'</small>':'')+'</span></span>'+
       '<span class="rosterSize">'+esc(dims)+' mm'+(shape==='round'||shape==='oval'?' '+shape:'')+'<br>'+rankLabel+'</span>'+
       '<span class="rosterStats"><span>'+stats.done+' / '+stats.all+' painted <b>'+stats.percent+'%</b></span>'+
       '<span class="unitMeter" style="background:'+fill+'"></span><span class="rankStages">'+stages+'</span></span>'+icon('next')+'</summary>';
     return '<details class="paper formationCard" data-unit="'+u.id+'" data-row="'+esc(row)+'" '+(expanded.has(row)?'open':'')+'>'+summary+
       unitHeader(u,matches)+
-      '<div class="formationEdit"><span>'+esc(f.base)+'</span>'+btn('editRanks','Edit formation','','plain',u.id)+'</div>'+
+      '<div class="formationEdit"><span>'+esc(f.base)+(u.models.length>1?(u.formation?.order?' · Manual':' · By progress'):'')+'</span>'+btn('editRanks','Edit formation','','plain',u.id)+'</div>'+
       '<div class="formationBody"><div class="rankInfo"><span>'+f.widths.length+(f.widths.length===1?' rank':' ranks')+' · '+widthLabel+'</span><b>'+percent(stats)+'</b></div>'+
       '<div class="unitMeter" style="background:'+fill+'"></div><div class="rankLegend"><span>Front</span><span>Grid · '+gridMm+' × '+gridMm+' mm</span></div>'+
       '<div class="rankScroll"><div class="rankBoard" style="--grid-size:'+gridPx+'px;--unit-size:'+size+'px;--ratio:'+w+'/'+h+';--cols:'+columns+'">'+grid+'</div></div>'+

@@ -875,6 +875,26 @@ t('Rank count, uniform width and custom widths always account for each inventory
     assert.deepEqual(D.ranks(u).flat(),u.models);
   }
 });
+t('Manual ranks keep model identity through stage changes, resizing and transfers',()=>{
+  const db=dbWithRiders(4),u=D.active(db),[a,b,c,d]=u.models;
+  u.formation={widths:[2,2],order:[d.id,c.id,b.id,a.id]};
+  a.stage='Painted';
+  assert.deepEqual(D.ranks(u),[[d,c],[b,a]]);
+  D.resizeUnit(db,u,5);
+  const added=u.models[4];
+  assert.deepEqual(D.ranks(u).flat(),[d,c,b,a,added]);
+  D.resizeUnit(db,u,3,[a.id,b.id],'new','Second rank');
+  const target=db.units.at(-1);
+  assert.deepEqual(D.ranks(target).flat(),[b,a]);
+  D.resizeUnit(db,u,2,[d.id],target.id);
+  assert.deepEqual(D.ranks(target).flat(),[b,a,d]);
+  assert.deepEqual(D.ranks(u).flat(),[c,added]);
+  L.validate(db);
+  for(const order of [[c.id],[c.id,c.id],[a.id,added.id],null]){
+    u.formation.order=order;
+    assert.throws(()=>L.validate(db));
+  }
+});
 t('Journal updates move the exact models involved without inferring completion from a partial recipe',()=>{
   const db=dbWithRiders(3),u=D.active(db),m=u.models[2];
   D.finishLog(db,{ids:[m.id],pass:'Priming',title:'Primer',part:'Model',note:'Spray',next:'',uses:[]});

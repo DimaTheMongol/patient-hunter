@@ -119,10 +119,10 @@ async function check(mobile){
     assert.match(await p.locator('.rosterGame').last().innerText(),/Dimz/);
     const named=p.locator('[data-unit="'+riders.id+'"]');
     const unnamed=p.locator('[data-unit="'+db.units[1].id+'"]');
-    assert.equal(await named.locator('.rosterName strong').innerText(),'Goblin Wolf Riders');
-    assert.equal(await named.locator('.rosterName > small').textContent(),'Spear Riders');
-    assert.equal(await unnamed.locator('.rosterName strong').innerText(),'Goblin Mob');
-    assert.equal(await unnamed.locator('.rosterName > small').count(),0);
+    assert.equal(await named.locator('.rosterName strong').innerText(),'Spear Riders');
+    assert.equal(await named.locator('.rosterName > small').textContent(),'Goblin Wolf Riders');
+    assert.equal(await unnamed.locator('.rosterName strong').innerText(),'Unnamed unit');
+    assert.equal(await unnamed.locator('.rosterName > small').textContent(),'Goblin Mob');
     assert.match(await p.locator('.rosterName b').innerText(),/Warlord/);
     for(const width of mobile?[320,390]:[768,1190]){
       await p.setViewportSize({width,height:880});
@@ -140,8 +140,8 @@ async function check(mobile){
     }
     await p.locator('.stageKey').screenshot({path:path.join(root,(mobile?'phone':'desktop')+'-key.png')});
     await p.click('[data-v=list]');await p.waitForSelector('.stageKey[open] li');
-    assert.equal(await named.locator('.cardTitle').innerText(),'Goblin Wolf Riders');
-    assert.equal(await named.locator('.cardTitle + small').textContent(),'Spear Riders');
+    assert.equal(await named.locator('.cardTitle').innerText(),'Spear Riders');
+    assert.equal(await named.locator('.unitCard .grow > small:first-child').textContent(),'Goblin Wolf Riders');
     assert.doesNotMatch(await unnamed.locator('.unitCard').textContent(),/Orc & Goblin Tribes/);
     await p.click('[data-v=formations]');await p.click('.stageKey summary');
     await p.locator('.rosterGame>summary').first().click();

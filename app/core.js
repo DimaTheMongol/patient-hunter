@@ -153,9 +153,19 @@ const Desk = (() => {
     const widths=validWidths(f.widths,count)?f.widths:rankWidths(count,{wide:f.wide||5});
     return {base,widths};
   }
+  function orderedModels(u){
+    const order=u.formation?.order;
+    if(!order)return u.models.slice().sort((a,b)=>stageIndex(b)-stageIndex(a));
+    // Keep existing positions relative to each other as models leave or join.
+    const remaining=new Map(u.models.map(m=>[m.id,m])),placed=[];
+    for(const id of order)if(remaining.has(id)){
+      placed.push(remaining.get(id));
+      remaining.delete(id);
+    }
+    return placed.concat([...remaining.values()]);
+  }
   function ranks(u){
-    // Sort a copy. Stable ties keep the inventory order and identity of each model.
-    const sorted=u.models.slice().sort((a,b)=>stageIndex(b)-stageIndex(a));
+    const sorted=orderedModels(u);
     let offset=0;
     return layout(u).widths.map(width=>{
       const row=sorted.slice(offset,offset+width);
@@ -519,12 +529,12 @@ const Desk = (() => {
       const {models,formation,character,characterType,variations,...metadata}=u;
       const widths=rankWidths(moved.length,{wide:layout(u).widths[0]});
       target={...structuredClone(metadata),id:id(),models:[],loreName:loreName.trim(),
-        formation:{widths,...(formation?.base?{base:formation.base}:{})}};
+        formation:{widths,...(formation?.order?{order:formation.order.filter(id=>moved.some(m=>m.id===id))}:{}),...(formation?.base?{base:formation.base}:{})}};
       db.units.push(target);
     }else{
       if(!target)throw Error('Choose another unit.');
       const widths=resizedWidths(target,target.models.length+moved.length);
-      target.formation={widths,...(target.formation?.base?{base:target.formation.base}:{})};
+      target.formation={widths,...(target.formation?.order?{order:[...target.formation.order,...moved.map(m=>m.id)]}:{}),...(target.formation?.base?{base:target.formation.base}:{})};
       if(db.unit===target.id&&db.selection.length===target.models.length)db.selection.push(...moved.map(m=>m.id));
     }
     splitLogs(db,u.models.filter(m=>!moved.includes(m)),moved);
@@ -554,7 +564,7 @@ const Desk = (() => {
         u.models.push(m);
       }
     }
-    u.formation={widths,...(u.formation?.base?{base:u.formation.base}:{})};
+    u.formation={widths,...(u.formation?.order?{order:orderedModels(u).map(m=>m.id)}:{}),...(u.formation?.base?{base:u.formation.base}:{})};
     if(db.unit===u.id){
       const kept=db.selection.filter(id=>!ids.has(id));
       focus(db,u,db.selection.length===old?undefined:kept.length?kept:[u.models[0].id]);

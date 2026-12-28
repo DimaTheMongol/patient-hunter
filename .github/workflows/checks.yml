@@ -43,7 +43,7 @@ jobs:
         run: node tests/pot-selection.js
       - name: Check history, supplies, imports, inventory, scan queue, continuation and layout
         run: |
-          for suite in history-browser supplies imports archive-browser pots unmatched label-reader continue design; do
+          for suite in history-browser supplies imports archive-browser pots formation-order unmatched label-reader continue design; do
             echo "Running tests/$suite.js"
             node "tests/$suite.js"
           done

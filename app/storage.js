@@ -73,6 +73,8 @@ const Library=(()=>{
       if(u.formation!==undefined){
         const f=u.formation;
         check(f&&(f.base===undefined||core.bases.includes(f.base)));
+        if(f.order!==undefined)check(Array.isArray(f.order)&&f.order.length===u.models.length&&
+          new Set(f.order).size===u.models.length&&u.models.every(m=>f.order.includes(m.id)));
         if(f.widths!==undefined)check(core.validWidths(f.widths,u.models.length));
         else check(core.bases.includes(f.base)&&core.stages.slice(core.stages.indexOf('Painted')).includes(f.goal)&&
           Number.isInteger(f.wide)&&f.wide>=1&&f.wide<=50);

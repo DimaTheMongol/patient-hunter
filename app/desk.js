@@ -860,7 +860,7 @@ function updateUnit(id,confirm=false){
     const item=d.units.find(v=>v.id===id);delete item.barcode;
     Object.assign(item,{name,loreName,...readGroup()});saveCharacter(item);
     const base=Formation.baseFor(item);
-    item.formation={widths:C.layout(item).widths,...(base?{base}:{})};
+    item.formation={...(item.formation?.order?{order:item.formation.order}:{}),widths:C.layout(item).widths,...(base?{base}:{})};
     C.resizeUnit(d,item,count,ids,where,splitName);
   },message);
 }
