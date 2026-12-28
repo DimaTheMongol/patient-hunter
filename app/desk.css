@@ -3,6 +3,8 @@
 :root{--title:Oxanium,"Segoe UI",system-ui,sans-serif;--mono:Consolas,"SFMono-Regular",monospace;--ui:"Segoe UI",system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
 /* Shared across displays. Form values stay at 1rem even on phones. */
 :root{
+ /* Keep centred content in place when a fold or filter removes the scrollbar. */
+ scrollbar-gutter:stable;
  --type-caption:.75rem;
  --type-label:.875rem;
  --type-body:1rem;

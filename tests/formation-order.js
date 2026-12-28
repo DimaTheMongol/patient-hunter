@@ -3,7 +3,7 @@ const {webkit,chromium,devices}=require('playwright');
 const assert=require('node:assert/strict'),path=require('node:path');
 const D=require('../app/core'),L=require('../app/storage');
 async function check(phone){
-  const browser=await (phone?webkit:chromium).launch(phone?{}:{channel:'chrome'});
+  const browser=await (phone?webkit:chromium).launch(phone?{}:{channel:'chrome',ignoreDefaultArgs:['--hide-scrollbars']});
   try{
     const p=await browser.newPage(phone?{...devices['iPhone 13'],deviceScaleFactor:1}:{});
     p.setDefaultTimeout(5000);
@@ -38,6 +38,28 @@ async function check(phone){
     const save=async()=>{await p.click('[data-act=saveRanks]');await p.waitForSelector('#arrangeBases',{state:'hidden'})};
     const numbers=()=>p.locator('[data-pos]').evaluateAll(bs=>bs.map(b=>Number(b.textContent)));
     await card.waitFor();
+    if(!phone){
+      const original=p.viewportSize();
+      await p.evaluate(()=>document.fonts.ready);
+      const measure=()=>p.evaluate(()=>({
+        scrolls:document.documentElement.scrollHeight>innerHeight,
+        bounds:['.head','.pageTitle','.rosterGame'].map(selector=>{
+          const {left,right}=document.querySelector(selector).getBoundingClientRect();
+          return [left,right];
+        })
+      }));
+      for(const [selector,height] of [['.rosterGame>summary',740],['.armyProgress>span:first-child',740],['.rosterRow',1000]]){
+        await p.setViewportSize({width:1600,height});
+        const control=p.locator(selector).first(),before=await measure();
+        await control.click();
+        const after=await measure();
+        assert.notEqual(before.scrolls,after.scrolls,selector+' must cross the scrollbar threshold');
+        assert.deepEqual(after.bounds,before.bounds,selector+' shifted the layout');
+        await control.click();
+        assert.deepEqual(await measure(),before);
+      }
+      await p.setViewportSize(original);
+    }
     assert.match(await card.locator('.rosterName b').innerText(),/1 character/);
     assert.equal(await p.locator('.formationCard').evaluateAll(cs=>new Set(cs.map(c=>getComputedStyle(c).borderColor)).size),1);
     await edit();
