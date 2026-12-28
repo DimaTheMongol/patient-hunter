@@ -960,7 +960,8 @@ h1,.rosterGame>summary{text-shadow:var(--title-shadow,none)}
 .rosterRow{display:grid;grid-template-columns:16% 32% 18% 1fr 32px;align-items:center;min-height:98px}
 .rosterRow:hover,.rosterRow:focus-visible{background:var(--strong)}
 .rosterRow:focus-visible{outline-offset:-3px}
-.rosterRow>svg{color:var(--cyan)}
+.rosterRow>svg{color:var(--icon)}
+.formationCard[open]>.rosterRow>svg{color:var(--accent)}
 .rosterMap{position:relative;background:var(--map-bg);box-shadow:inset -1px 0 var(--map-edge);height:98px;overflow:hidden}
 .rosterMap:after{
  content:"";position:absolute;pointer-events:none;inset:5px;

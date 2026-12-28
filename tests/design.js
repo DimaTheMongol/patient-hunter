@@ -154,6 +154,14 @@ async function run(phone){
               assert.ok(band.includes(accent)&&band.includes('4px 0px'),theme+' army accent: '+band);
               await army.locator(':scope > span:first-child').click();
             }
+            const card=await p.locator('.formationCard[open]').first().getAttribute('data-unit');
+            const toggle=p.locator('.formationCard[data-unit="'+card+'"]>.rosterRow').first();
+            const arrow=()=>toggle.locator(':scope > svg').evaluate(el=>getComputedStyle(el).color);
+            assert.equal(await arrow(),accent,theme+' expanded '+card);
+            await toggle.click();
+            assert.notEqual(await arrow(),accent,theme+' folded '+card);
+            await toggle.click();
+            assert.equal(await arrow(),accent,theme+' reopened '+card);
             const corners=await p.locator('.rosterMap').first().evaluate(el=>getComputedStyle(el,'::after').backgroundImage);
             assert.ok(corners.includes(accent),theme+' formation corners: '+corners);
           }
