@@ -318,7 +318,7 @@ const scope=`<svg viewBox="0 0 240 240" class="scope" fill="none" stroke="curren
   <circle cx="120" cy="120" r="83" opacity=".37" />
   <circle cx="120" cy="120" r="74" opacity=".6" stroke-dasharray="3 4"/>
   <path d="M120 0v36m0 168v36M0 120h36m168 0h36M43 43l14 14m126 126 14 14M43 197l14-14M183 57l14-14" opacity=".8"/>
-  <g stroke="var(--hot)" stroke-width="4"><path d="M28 120a92 92 0 0 1 27-65M212 120a92 92 0 0 1-27 65"/></g>
+  <g stroke="var(--accent)" stroke-width="4"><path d="M28 120a92 92 0 0 1 27-65M212 120a92 92 0 0 1-27 65"/></g>
   <path d="M120 25l-4-7h8zm0 190-4 7h8zM25 120l-7 4v-8zm190 0 7 4v-8z" stroke="none" fill="currentColor"/>
 </svg>`;
 const glyphs=`<svg aria-hidden="true" viewBox="0 0 110 15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 2h9v5H1m4 2v5M16 1v13m5-13v12h7m5-12v13m6-13v13m6-13v6h8V1m-4 7v6M59 2h9v11h-9m5-8v5m10-9v13m5-13v6h7v7m5-12h7v11h-7zM104 1v13m5-13v5"/></svg>`;

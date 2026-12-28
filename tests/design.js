@@ -86,19 +86,61 @@ async function run(phone){
         icons.set(group,glyph);
       }
     }
+    // Theme rules can supply artwork and colours, never override individual components.
+    const overrides=await p.evaluate(()=>{
+      const bad=[];
+      function check(rules){
+        for(const rule of rules){
+          if(rule.cssRules)check(rule.cssRules);
+          if(!rule.selectorText?.includes('[data-display'))continue;
+          if(!/^\[data-display=["']?[a-z]+["']?\]$/.test(rule.selectorText)||
+            [...rule.style].some(name=>!name.startsWith('--')&&name!=='color-scheme'))bad.push(rule.selectorText);
+        }
+      }
+      for(const sheet of document.styleSheets)check(sheet.cssRules);
+      return bad;
+    });
+    assert.deepEqual(overrides,[]);
+    const layouts=new Map();
     for(const theme of ['sacea','halo','night','mooncap']){
+      const accent={sacea:'rgb(255, 156, 85)',halo:'rgb(3, 107, 158)',night:'rgb(99, 234, 255)',mooncap:'rgb(255, 227, 105)'}[theme];
       await p.evaluate(theme=>document.documentElement.dataset.display=theme,theme);
       for(const tab of ['home','bench','units','rack']){
         await p.click('nav [data-v='+tab+']');
         if(tab==='units'&&!await p.locator('.formationCard[open]').count())await p.click('.rosterRow');
         await inspect(theme+' '+tab);
+        const appearance=await p.evaluate(()=>{
+          const nav=getComputedStyle(document.querySelector('nav .selected'),'::after');
+          const marks=[];
+          for(const [selector,pseudo] of [['.pageTitle h1','::after'],['.hero','::after'],['.rosterGame>summary small','::before']]){
+            for(const el of document.querySelectorAll(selector)){
+              const style=getComputedStyle(el,pseudo);
+              marks.push([style.width,style.height,style.transform,style.backgroundImage]);
+            }
+          }
+          const layout=Array.from(document.querySelectorAll('main :is(h1,.paper,.pass,.step,.armyProgress,.rosterMap,.primary,.secondary,.rosterGame>summary small)'),el=>{
+            const style=getComputedStyle(el);
+            return [style.fontFamily,style.fontSize,style.fontWeight,style.padding,style.borderWidth,style.borderRadius,style.gap];
+          });
+          return {marks,layout,underline:[nav.height,nav.backgroundColor]};
+        });
+        assert.deepEqual(appearance.underline,['3px',accent]);
+        assert.ok(appearance.marks.length>=(tab==='units'?2:1));
+        for(const [w,h,angle,image] of appearance.marks){
+          assert.deepEqual([w,h],['20px','14px']);
+          assert.ok(image.includes(accent)&&image.includes('4px')&&image.includes('8px'));
+          if(!layouts.has('angle'))layouts.set('angle',angle);
+          assert.equal(angle,layouts.get('angle'));
+        }
+        if(!layouts.has(tab))layouts.set(tab,appearance.layout);
+        assert.deepEqual(appearance.layout,layouts.get(tab),theme+' '+tab+' shared layout');
         if(tab==='units'||tab==='rack'){
           const prev=p.viewportSize();
           const primary=p.locator('.pageTitle .primary');
           assert.equal(await primary.evaluate(el=>getComputedStyle(el).borderRadius),'6px');
+          assert.equal(await primary.evaluate(el=>getComputedStyle(el).backgroundColor),accent);
           if(tab==='units'){
             const army=p.locator('.armyProgress').first();
-            const accent={sacea:'rgb(255, 156, 85)',halo:'rgb(3, 107, 158)',night:'rgb(99, 234, 255)',mooncap:'rgb(255, 227, 105)'}[theme];
             for(const open of [true,false]){
               assert.equal(await army.evaluate(el=>el.parentElement.open),open);
               const band=await army.evaluate(el=>getComputedStyle(el).boxShadow);
