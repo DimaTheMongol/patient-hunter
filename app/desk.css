@@ -947,12 +947,12 @@ h1,.rosterGame>summary{text-shadow:var(--title-shadow,none)}
 .armyProgress:before{content:"";border:6px solid transparent;border-left:8px solid var(--cyan);transform-origin:4px center}
 .rosterArmy[open]>summary:before,.formationCard[open]>.rosterRow>svg{transform:rotate(90deg)}
 .rosterArmy{margin-bottom:12px}
-.armyProgress{display:grid;grid-template-columns:12px minmax(0,1fr) 25% auto;gap:12px;align-items:center;padding:8px 16px;background:var(--army-bg);border-radius:var(--radius-control);font:600 var(--type-subhead) var(--title);overflow-wrap:anywhere}
+.armyProgress{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:12px 16px 4px;background:var(--army-bg);border-radius:var(--radius-control);font:600 var(--type-subhead) var(--title);overflow-wrap:anywhere}
 .armyProgress{box-shadow:inset 4px 0 var(--accent),inset 0 0 0 1px var(--army-edge)}
 
 .armyProgress small{font:var(--type-label) var(--ui);margin-left:12px;color:var(--sub)}
 .armyProgress strong{font-size:var(--type-label);white-space:nowrap;text-align:right;min-width:114px}
-.unitSegments{display:flex;gap:4px;min-width:0}
+.unitSegments{grid-row:2;grid-column:1/-1;display:flex;gap:4px;min-width:0}
 .unitSegments button{min-height:28px;padding:0;border:0;border-radius:0;min-width:0;background-clip:content-box!important;padding-block:8px}
 .unitSegments button:hover,.unitSegments button:focus-visible{filter:brightness(1.25)}
 .rosterRows,.rosterArmy>.unitgrid{margin-top:8px}
@@ -1003,7 +1003,6 @@ h1,.rosterGame>summary{text-shadow:var(--title-shadow,none)}
  .rosterGame>summary small{font-size:var(--type-caption);white-space:normal;text-align:right}
  .armyProgress{grid-template-columns:10px 1fr auto;padding:8px 12px 0;gap:0 8px;font-size:var(--type-body)}
  .armyProgress strong{font-size:var(--type-label);min-width:0}
- .armyProgress .unitSegments{grid-row:2;grid-column:2/-1}
  .rosterRow{grid-template-columns:31% 1fr 24px}
  .rosterMap{height:92px}
  .rosterName{padding:0 8px}

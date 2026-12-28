@@ -144,6 +144,12 @@ async function run(phone){
             const army=p.locator('.armyProgress').first();
             for(const open of [true,false]){
               assert.equal(await army.evaluate(el=>el.parentElement.open),open);
+              assert.ok(await army.evaluate(el=>{
+                const bar=el.querySelector('.unitSegments').getBoundingClientRect();
+                const style=getComputedStyle(el);
+                const width=el.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+                return Math.abs(bar.width-width)<1&&bar.top>=el.querySelector('strong').getBoundingClientRect().bottom;
+              }),theme+' full-width army bar below totals');
               const band=await army.evaluate(el=>getComputedStyle(el).boxShadow);
               assert.ok(band.includes(accent)&&band.includes('4px 0px'),theme+' army accent: '+band);
               await army.locator(':scope > span:first-child').click();
