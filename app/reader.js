@@ -41,6 +41,36 @@ const LabelReader=(()=>{
       return capture(img);
     }finally{URL.revokeObjectURL(url);img.removeAttribute('src')}
   }
+  // Locate lettering by horizontal changes in brightness. Ignore the edges
+  // of the guide, where the desk and the sides of the pot often dominate.
+  function nameLines(canvas){
+    const {width:w,height:h}=canvas;
+    if(w<160||h<48||w<h)return [];
+    const data=canvas.getContext('2d').getImageData(0,0,w,h).data;
+    const step=Math.max(2,Math.round(w/170)),scores=new Float32Array(h);
+    for(let y=0;y<h;y++){
+      for(let x=Math.floor(w*.27);x<w*.73;x+=2){
+        const i=4*(w*y+x)+1;
+        scores[y]+=Math.max(0,Math.abs(data[i]-data[i+4*step])-24);
+      }
+    }
+    const peak=scores.reduce((a,b)=>Math.max(a,b),0),bands=[];
+    if(!peak)return bands;
+    for(let y=0;y<h;y++){
+      if(scores[y]<peak*.36)continue;
+      const last=bands.at(-1);
+      if(!last||y-last.end>h*.035)bands.push({start:y,end:y,score:scores[y]});
+      else{last.end=y;last.score+=scores[y]}
+    }
+    return bands.filter(b=>b.end-b.start>h*.05&&b.end-b.start<h*.48)
+      .sort((a,b)=>b.score-a.score).slice(0,2).map(b=>{
+        const line=document.createElement('canvas');
+        const pad=Math.round((b.end-b.start)*.65),y=Math.max(0,b.start-pad);
+        line.width=Math.round(w*.60);line.height=Math.min(h,b.end+pad)-y;
+        line.getContext('2d').drawImage(canvas,-Math.round(w*.20),-y);
+        return line;
+      });
+  }
   // Compare each pixel with its immediate surroundings so reflections on a
   // curved pot don't set the threshold for the whole photograph.
   function enhance(canvas){
@@ -91,9 +121,19 @@ const LabelReader=(()=>{
       if(cancelled){await local.terminate();return}
       worker=local;
       await worker.setParameters({tessedit_pageseg_mode:engine.PSM.SINGLE_BLOCK});
-      const recognize=async()=> (await worker.recognize(canvas)).data.text.trim().slice(0,240);
+      const recognize=async(source=canvas)=> (await worker.recognize(source)).data.text.trim().slice(0,240);
       const raw=await recognize();
       if(!matched||matched(raw)||cancelled)return raw;
+      const lines=nameLines(canvas);
+      try{
+        for(const line of lines){
+          if(cancelled)return raw;
+          pass=-1;
+          const text=await recognize(line);
+          if(matched(text))return text;
+        }
+      }finally{for(const line of lines)line.width=line.height=0}
+      pass=0;
       const adjust=enhance(canvas);
       await worker.setParameters({tessedit_pageseg_mode:engine.PSM.SPARSE_TEXT});
       for(const polarity of [1,-1]){

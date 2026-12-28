@@ -114,5 +114,24 @@ test('Resume private scans on another device, rescan to match, correct and dismi
   assert.equal(db.pots.length,2);
   assert.equal(db.paintCodes['12345670'],'Fenrisian Grey');
   assert.equal(db.pots[0].status,'Half');
+  // A barcode queued before a catalogue update should be reviewable without typing.
+  const code='5011921185504';
+  const queued=await worker.fetch(new Request(origin+'/api/unmatched',{method:'PUT',
+    headers:{'X-Journal-Access':'edit'},body:JSON.stringify({code,condition:'Half',rev:db.rev})}));
+  assert.equal(queued.status,200);
+  await phone.start();
+  await phone.page.click('.unmatched summary');
+  assert.match(await phone.page.innerText('[data-scan=match'+code+']'),/Review Militarum Green/);
+  await phone.scan('match'+code);
+  assert.equal(await phone.page.inputValue('#scanCondition'),'Half');
+  await phone.scan('confirm');
+  await phone.page.waitForSelector('#batchResult:has-text("1 saved")');
+  await phone.start();
+  await phone.read('5011921262069');
+  await phone.page.waitForSelector('#batchResult:has-text("already on rack")');
+  const after=await (await worker.fetch(new Request(origin+'/api/journal'))).json();
+  assert.equal(after.db.pots.length,3);
+  assert.equal(after.db.paintCodes[code],'Militarum Green');
+  assert.equal(await phone.page.locator('.unmatched').count(),0);
   assert.deepEqual(errors,[]);
 });

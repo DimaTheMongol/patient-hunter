@@ -32,7 +32,7 @@ const Scanner=(()=>{
     const expanded=box.querySelector('details')?.open;
     box.innerHTML=unknown.size?'<details class="unmatched" '+(expanded?'open':'')+'><summary>Match unknown barcodes ('+unknown.size+')</summary>'+
       sub('Private · newest first. Scan a pot again to bring up its match button, or choose a code below.')+
-      [...unknown.keys()].map(s=>'<div class="queuePair">'+button('match'+s,s.slice(0,-4)+' <strong>'+s.slice(-4)+'</strong>')+
+      [...unknown.keys()].map(s=>'<div class="queuePair">'+button('match'+s,s.slice(0,-4)+' <strong>'+s.slice(-4)+'</strong>'+(known(s)?' · Review '+esc(known(s)):''))+
         readButton('queueLabel'+s,'secondary')+'</div>').join('')+'</details>':'';
   }
   function bulkResult(name,message){
@@ -62,12 +62,17 @@ const Scanner=(()=>{
     }
     const count=C.stock(db,name).pots.length;
     if(count&&!extra){bulkResult(name,count+' already on rack. Tap Add 1 pot for a spare.');tell('Ready for the next barcode.');return}
-    const pot=C.paint(name,$s('#batchCondition').value);
+    const queued=unknown.has(digits);
+    const pot=C.paint(name,unknown.get(digits)||$s('#batchCondition').value);
     busy=true;
     try{
       $s('.scanError').textContent='';
       tell('Saving '+name+'…');
-      await change(d=>d.pots.push(pot),'',{keepForm:true});
+      await change(d=>{
+        d.pots.push(pot);
+        if(queued)C.rememberPaint(d,digits,name);
+      },'',{keepForm:true});
+      if(queued){unknown.delete(digits);renderQueue()}
       added.push(pot);
       bulkResult(name,'Saved · '+C.potLabels[pot.status]);
       tell('Ready for the next barcode.');
@@ -283,10 +288,10 @@ const Scanner=(()=>{
       const canvas=await frame;
       if(id!==token){canvas.width=canvas.height=0;return}
       const raw=await LabelReader.read(canvas,reading.signal,(n,pass)=>{
-        if(id===token)tell((pass?'Adjusting contrast · '+pass+'/2':'Reading label')+' · '+n+'%');
+        if(id===token)tell((pass<0?'Reading individual lines':pass?'Adjusting contrast · '+pass+'/2':'Reading label')+' · '+n+'%');
       },text=>LabelMatch.rank(catalogue,text).length>0);
       if(id!==token)return;
-      $s('#labelText').value=raw;
+      $s('#labelText').value=LabelMatch.rank(catalogue,raw).length?raw:'';
       matchedText();
       panel.scrollTop=0;
     }catch{
@@ -398,6 +403,7 @@ const Scanner=(()=>{
       }
       if(action==='labelCamera'){
         resetReader();$s('.labelFrame').hidden=false;
+        $s('#labelText').value='';
         $s('#labelResults').innerHTML='';panel.scrollTop=0;
         await camera(true);
       }
@@ -408,7 +414,8 @@ const Scanner=(()=>{
       if(action.startsWith('match')){
         const selected=action==='matchLast'?last:action.slice(5);
         if(!unknown.has(selected))return;
-        stop();batchCondition=$s('#batchCondition').value;code=selected;identify();
+        stop();batchCondition=$s('#batchCondition').value;code=selected;
+        if(known(code))review(known(code));else identify();
       }
       if(action==='dismiss'){
         busy=true;

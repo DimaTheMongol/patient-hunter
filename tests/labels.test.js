@@ -6,6 +6,17 @@ const rows=runInNewContext(readFileSync('app/paints.js','utf8')+';paintSource');
 const paints=D.catalogue(Array.from(rows));
 const rank=text=>LabelMatch.rank(paints,text);
 
+test('Paint packaging variants resolve to the same product and never collide with kit codes',()=>{
+  const {paints:codes,kits}=require('../app/products');
+  for(const [code,name] of Object.entries(codes)){
+    assert.equal(D.barcode(code),code);
+    assert.ok(!kits[code]&&name.trim());
+  }
+  for(const code of ['5011921185504','5011921262069','5011921262762'])assert.equal(codes[code],'Militarum Green');
+  assert.equal(codes['8429551706056'],'Vallejo 70.605 · German Red Brown');
+  assert.equal(codes['8435568302341'],'AK11001 · White');
+});
+
 test('Label suggestions handle noisy names and preserve range variants and catalogue identity',()=>{
   for(const [label,expected] of [
     ['CITADEL COLOUR\nLayer Fenr1sian Gray 12ml','Fenrisian Grey'],

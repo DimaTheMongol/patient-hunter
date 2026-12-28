@@ -101,7 +101,10 @@ for(const phone of [true,false])test((phone?'WebKit':'Chrome')+' local label rea
         window.clock=setInterval(draw,75);return stream;
       };
     },(await label('KHORNE RED')).toString('base64'));
-    await scan('labelCamera');await scan('capture');
+    await p.fill('#labelText','stale result');
+    await scan('labelCamera');
+    assert.equal(await p.inputValue('#labelText'),'');
+    await scan('capture');
     await p.waitForSelector('#labelResults button:has-text("Khorne Red")',{timeout:30000});
     assert.equal(await p.evaluate(()=>{clearInterval(window.clock);return window.track.readyState}),'ended');
   }else await p.fill('#labelText','KHORNE RED');
