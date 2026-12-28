@@ -61,6 +61,10 @@ test('Resume private scans on another device, rescan to match, correct and dismi
   assert.match(await phone.page.innerText('.scanMark'),/12345670/);
   await phone.page.fill('#labelText','Layer Krieg Khaki');
   await phone.page.waitForSelector('#labelResults button:has-text("Krieg Khaki")');
+  await phone.page.goto(origin+'/paint-rack?scan=bulk');
+  await phone.page.waitForSelector('.dialoghead .scanRead');
+  await visibleReader();
+  await phone.scan('close');
   await phone.page.reload();
   const desk=await device(false);
   await desk.page.waitForSelector('.unmatched summary:has-text("(2)")');

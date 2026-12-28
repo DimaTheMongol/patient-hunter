@@ -16,6 +16,8 @@ test('Label suggestions handle noisy names and preserve range variants and catal
     ['AGRaX Earthshde','Agrax Earthshade'],
     ['GAMES WORKSHOP contrast Griffcharger grey','Gryph-Charger Grey'],
     ['Citadel base Mephistno Red','Mephiston Red'],
+    ['CITADEL aver KRIEG knAK','Krieg Khaki'],
+    ['CONTRAST MILI TARUM GREEN','Militarum Green'],
     ['Khorne','Khorne Red'],
     ['Vallejo Surface Primer\nGerman Red Brown','Vallejo 70.605 · German Red Brown'],
     ['Vallejo MODEL COLOR black','Vallejo 70.950 · Black'],

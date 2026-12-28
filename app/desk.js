@@ -1919,6 +1919,8 @@ window.addEventListener('beforeunload',event=>{
 });
 setInterval(refresh,30000);
 (async()=>{
+  const bulk=location.pathname.replace(/\/$/,'')==='/paint-rack'&&new URLSearchParams(location.search).get('scan')==='bulk';
   try{loadData(await Library.api('journal'))}
   catch(e){main.innerHTML='<div class="wrap empty"><h2>Journal unavailable</h2><p>Check your connection and reload the page. No data has been replaced.</p><a href="/">Try again</a></div>'}
+  if(bulk&&editor&&!$('dialog[open]'))Scanner.open('bulk');
 })();

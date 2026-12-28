@@ -269,7 +269,7 @@ const Scanner=(()=>{
     choices=hits.map(p=>p.name);
     $s('#labelResults').innerHTML=hits.map((p,i)=>button('paint'+i,
       '<span class="grow">'+swatch(p.name)+'<small>'+esc(productInfo(p,true))+'</small></span>'+icon('next'),'pickOption')).join('');
-    tell(hits.length?'Choose a match to review before saving.':'No clear match. Try the code, another photo or manual search.');
+    tell(hits.length?'Choose a match to review before saving.':'No clear match. Tilt the pot away from glare and frame just the name. You can also paste text from iPhone Live Text.');
   }
   async function readLabel(getFrame){
     const frame=getFrame();
@@ -282,7 +282,9 @@ const Scanner=(()=>{
     try{
       const canvas=await frame;
       if(id!==token){canvas.width=canvas.height=0;return}
-      const raw=await LabelReader.read(canvas,reading.signal,n=>{if(id===token)tell('Reading label · '+n+'%')});
+      const raw=await LabelReader.read(canvas,reading.signal,(n,pass)=>{
+        if(id===token)tell((pass?'Adjusting contrast · '+pass+'/2':'Reading label')+' · '+n+'%');
+      },text=>LabelMatch.rank(catalogue,text).length>0);
       if(id!==token)return;
       $s('#labelText').value=raw;
       matchedText();

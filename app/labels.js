@@ -84,7 +84,7 @@ const LabelMatch=(()=>{
       const byRange=range&&(phrases.has(range)||(range==='surfaceprimer'&&brand==='vallejo'&&phrases.has('primer')));
       const byName=title&&!generic.has(title)&&(!common.has(title)||byRange)?nameScore(title):0;
       if(!byCode&&!byName){
-        if(name.split(' ').some(w=>w.length>=6&&phrases.has(w)&&!generic.has(w)&&!common.has(w)))fragments.push(p);
+        if(name.split(' ').some(w=>(w.length>=6||w.length>=4&&brand==='gw'&&/^[a-z]+$/.test(w))&&phrases.has(w)&&!generic.has(w)&&!common.has(w)))fragments.push(p);
         continue;
       }
       const score=byName+(byName?Math.min(25,title.length):0)+

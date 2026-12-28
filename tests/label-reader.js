@@ -50,11 +50,29 @@ for(const phone of [true,false])test((phone?'WebKit':'Chrome')+' local label rea
   await p.fill('#labelText','CITADEL BASE Khorne Red');
   await p.waitForSelector('#labelResults button:has-text("Khorne Red")');
   assert.ok(!gets.some(x=>x.includes('ocr-')||x.includes('traineddata')));
-  const before=gets.length,begin=Date.now();
+  const before=gets.length;
+  // Synthetic curved lettering with a bright reflection across the title.
+  const curved=await p.evaluate(async()=>{
+    const curvature=2;
+    const c=document.createElement('canvas'); c.width=720;c.height=288;
+    const ctx=c.getContext('2d');ctx.fillStyle='#101520';ctx.fillRect(0,0,720,288);
+    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold italic 42px serif';ctx.fillText('CITADEL',360,48);
+    ctx.fillStyle='#ab2222';ctx.fillRect(130,70,460,55);ctx.fillStyle='#fff';ctx.font='bold 33px sans-serif';ctx.fillText('CONTRAST',360,109);
+    ctx.font='bold 37px sans-serif';const title='MILITARUM GREEN';
+    for(let k=0;k<title.length;k++){ctx.save();const x=(k-7)/7;ctx.translate(360+192*Math.sin(x*1.1),205-curvature*5*x*x);ctx.rotate(-x*curvature*.045);ctx.scale(Math.cos(x*.85),1);ctx.fillText(title[k],0,0);ctx.restore()}
+    ctx.font='21px sans-serif';ctx.fillText('12 ml',360,267);
+    const grad=ctx.createLinearGradient(0,0,720,0);
+    grad.addColorStop(0,'#000c');grad.addColorStop(.32,'#0007');grad.addColorStop(.62,'#fff9');grad.addColorStop(.84,'#000a');grad.addColorStop(1,'#000c');ctx.fillStyle=grad;ctx.fillRect(0,0,720,288);
+    const raw=await LabelReader.read(c,new AbortController().signal,()=>{},s=>LabelMatch.rank(catalogue,s).length>0);
+    return LabelMatch.rank(catalogue,raw)[0]?.name;
+  });
+  assert.equal(curved,'Militarum Green');
+  assert.deepEqual(writes,[]);
+  const begin=Date.now();
   await p.setInputFiles('#labelFile',{name:'sample.png',mimeType:'image/png',buffer:await label('FENRISIAN GREY')});
   try{await p.waitForSelector('#labelResults button:has-text("Fenrisian Grey")',{timeout:45000})}
   catch(e){console.log(gets.slice(before),errors,await p.innerText('#scanStatus'),await p.inputValue('#labelText'));throw e}
-  console.log('First local read (ms)',Date.now()-begin);
+  console.log('Flat label read (ms)',Date.now()-begin);
   assert.ok(await p.locator('#labelResults button').count()<=3);
   assert.deepEqual([...new Set(gets.slice(before))].sort(),['/eng.traineddata.gz','/ocr-core.js','/ocr-engine.js','/ocr-worker.js']);
   assert.deepEqual(writes,[]);
