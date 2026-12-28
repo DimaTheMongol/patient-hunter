@@ -10,12 +10,13 @@ async function run(phone){
     p.setDefaultTimeout(5000);
     const db=D.fresh(),u=D.unit('Goblin Wolf Riders',10);
     db.units.push(u);D.focus(db,u);
-    const errors=[],icons=new Map();
+    const errors=[],icons=new Map(),violations=new Set();
+    let editor=true;
     p.on('pageerror',e=>errors.push(e.message));
     await p.route('**/*',r=>{
       const url=new URL(r.request().url());
       if(url.origin!=='https://journal.invalid'||r.request().method()!=='GET')return r.abort();
-      if(url.pathname==='/api/journal')return r.fulfill({json:{editor:true,draft:null,db}});
+      if(url.pathname==='/api/journal')return r.fulfill({json:{editor,draft:null,db}});
       return r.fulfill({path:path.join(__dirname,'../app',path.basename(url.pathname)||'index.html')});
     });
     await p.goto('https://journal.invalid/');
@@ -29,13 +30,51 @@ async function run(phone){
           const css=getComputedStyle(el);
           return css.padding==='8px 12px'&&css.fontSize==='16px'&&el.offsetHeight>=44?[]:[[el.id||el.className,css.padding,css.fontSize,el.offsetHeight]];
         });
-        return {actions,fields,width:document.documentElement.scrollWidth-innerWidth,
+        const issues=[];
+        for(const svg of document.querySelectorAll(':is(.plain,.secondary,.primary,.round,.chip,.gear)>svg')){
+          const {width,height}=svg.getBoundingClientRect();
+          if(width&&height&&(width!==18||height!==18))issues.push(svg.parentElement.className+' icon '+width+'x'+height);
+        }
+        // Measure the content box, including states without a scheme button.
+        for(const child of document.querySelectorAll('aside .paper > :is(.sectionhead,h2,.tip,.supplyLabel,.potrow),aside .schemeCluster > summary')){
+          const panel=child.closest('.paper').getBoundingClientRect(),r=child.getBoundingClientRect(),css=getComputedStyle(child);
+          const left=r.left-panel.left+parseFloat(css.paddingLeft);
+          const right=panel.right-r.right+parseFloat(css.paddingRight);
+          const target=innerWidth>790&&innerWidth<=960?13:17; // includes 1px border
+          if(Math.abs(left-target)>1||Math.abs(right-target)>1)issues.push(child.className+' inset '+left+'/'+right);
+        }
+        const root=document.querySelector('dialog[open]')||document.body;
+        const sizes=new Set(['caption','label','body','subhead','heading','section','page'].map(key=>
+          parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--type-'+key))*16));
+        const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+        const range=document.createRange();
+        while(walker.nextNode()){
+          const node=walker.currentNode,el=node.parentElement;
+          if(el.closest('details:not([open])>:not(summary)')||!node.data.trim()||el.closest('script,style,select,svg,textarea'))continue;
+          range.selectNodeContents(node);
+          const rects=Array.from(range.getClientRects()).filter(r=>r.width&&r.height);
+          if(!rects.length)continue;
+          const style=getComputedStyle(el),label=el.className||el.tagName;
+          if(!sizes.has(parseFloat(style.fontSize))||!['400','600'].includes(style.fontWeight))
+            issues.push(label+' type '+style.fontSize+'/'+style.fontWeight);
+          if(!el.getClientRects().length)continue;
+          const panel=el.closest('.paper,.step,.partGroup,.componentRecipe,.modelSchemes,.journalCard,.projectCard,.hero,dialog');
+          if(!panel)continue;
+          const box=panel.getBoundingClientRect();
+          for(const r of rects){
+            const inset=Math.min(r.left-box.left,box.right-r.right);
+            if(inset<11.9||(!panel.matches('dialog')&&(r.top-box.top<5||box.bottom-r.bottom<5)))
+              issues.push((panel.className||panel.tagName)+' > '+label+' edge '+Math.round(inset));
+          }
+        }
+        return {actions,fields,issues,width:document.documentElement.scrollWidth-innerWidth,
           dialog:document.querySelector('dialog[open]')?.scrollWidth-innerWidth};
       });
       assert.deepEqual(result.fields,[],view+' field styling');
+      for(const issue of result.issues)violations.add(view.split(' ').at(-1)+' '+issue);
       assert.ok(result.width<=1 && !(result.dialog>1),view+' overflow '+result.width+' / '+result.dialog);
       for(const [name,glyph] of result.actions){
-        const group=/^(Add |New unit|Log step)/i.test(name)?'add':/^(Edit |Rename )/i.test(name)?'edit':/^Scan |^Bulk scan/.test(name)?'scan':null;
+        const group=/^(Add\b|New unit|Log step|Create unit)/i.test(name)?'add':/^(Edit |Rename )/i.test(name)?'edit':/^Scan |^Bulk scan/.test(name)?'scan':/^Delete /.test(name)?'delete':/^Save\b/.test(name)?'save':null;
         if(!group)continue;
         assert.ok(glyph,view+' missing icon '+name);
         if(icons.has(group))assert.equal(glyph,icons.get(group),name);
@@ -55,9 +94,60 @@ async function run(phone){
         await p.click('#sheet [data-act=close]');
       }
     }
-    assert.equal(new Set(icons.values()).size,3);
+    u.models[0].notes='Paint the saddle straps last.';
+    D.focus(db,u,[u.models[0].id]);
+    D.finishLog(db,{ids:db.selection,part:'Fur',pass:'Basecoats',title:'Undercoat',note:'Two coats',next:'Check the second coat',uses:[{name:'Griff-charger Grey',pot:'new'}]});
+    const openBench=async()=>{
+      await p.goto('https://journal.invalid/');
+      await inspect('populatedHome');
+      await p.click('nav [data-v=rack]');
+      await inspect('stockedRack');
+      await p.click('nav [data-v=bench]');
+      await p.waitForSelector('aside .paper');
+    };
+    await openBench();
+    await p.waitForSelector('aside .paper > h2');
+    await inspect('unassigned');
+    const snap=async name=>{
+      if(process.env.PH_QA)await p.locator('aside').screenshot({path:path.join(process.env.PH_QA,(phone?'phone':'desktop')+'-'+name+'.png')});
+    };
+    await snap('no-options');
+    u.schemes=[{part:'Fur',name:'Light grey'},{part:'Fur',name:'Orange fox'}];
+    u.models[0].choices.Fur='Light grey';
+    for(const isOwner of [true,false]){
+      editor=isOwner;
+      await openBench();
+      await p.click('[data-act=pass][data-v=Basecoats]');
+      await p.waitForSelector('.stageSupplies .potrow');
+      await p.locator('.variantStep>summary').first().click();
+      await p.locator('.schemeCluster>summary').first().click();
+      if(!phone){
+        for(const width of [360,790,791,900,960,961,1024,1280]){
+          await p.setViewportSize({width,height:900});
+          await inspect('breakpoint '+width);
+        }
+      }
+      for(const theme of ['sacea','halo','night']){
+        await p.evaluate(theme=>document.documentElement.dataset.display=theme,theme);
+        await inspect(theme+' expanded');
+        if(editor&&theme==='sacea')await snap('with-options');
+        await p.click('[data-act=partRecipes]');
+        await inspect(theme+' recipes');
+        await p.click('#sheet [data-act=close]');
+        if(editor){
+          await p.click('[data-act=manageParts]');
+          for(const value of ['compact','roomy']){
+            await p.click('[data-act=partSpacing][data-v='+value+']');
+            await inspect(theme+' '+value);
+          }
+          await p.click('#sheet [data-act=close]');
+        }
+      }
+    }
+    assert.equal(new Set(icons.values()).size,5);
+    assert.deepEqual([...violations],[]);
     assert.deepEqual(errors,[]);
-    console.log(phone?'WebKit':'Chrome','passed 3 themes × 4 pages and dialogs');
+    console.log(phone?'WebKit':'Chrome','passed 3 themes, 4 pages, dialogs, owner and reader panels');
   }finally{await browser.close()}
 }
 (async()=>{await run(true);await run(false)})().catch(e=>{console.error(e);process.exitCode=1});

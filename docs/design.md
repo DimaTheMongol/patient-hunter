@@ -21,10 +21,11 @@ Use system UI for reading and controls, Oxanium for headings, monospace for code
 ## Controls and layout
 
 - Use `--field-padding` for every text field, select, textarea and choice picker. The shared rule gives 8px above and below the text, 12px on both sides and a 44px minimum height. Allow multiline notes to grow.
+- Keep 16px inside Workbench panels, reduced to 12px in the narrow two-column layout (791–960px). Align headings, hints, component names and actions even when there are no rows. Indent child schemes an additional 12px.
 - Use 8px between related controls, 12–16px inside groups and 20–24px between sections. Use 2, 4 or 6px for small details. Keep alignment offsets, safe areas and the scaled formation grid independent.
 - Use one of the four radius tokens for small marks, controls, cards and panels. Use 1px borders for ordinary edges. Reserve heavier strokes for focus, roles and selection.
 - Reuse the shared action helpers and their 18px icons. Use the same symbol whenever the action repeats. Give icon-only controls an accessible name. Let action rows wrap before hiding or shrinking symbols.
 
 ## Review
 
-Check a narrow phone and desktop in every display. Try long unit names, paint warnings, adding and editing a step and an expanded formation. Check that labels remain visible, keyboard focus is clear, fields align and only intentional scroll regions extend beyond the viewport.
+Run `node tests/design.js` with the browser dependencies installed. Check a narrow phone and desktop in every display. Try long unit names, paint warnings, adding and editing a step and an expanded formation. Check that labels remain visible, keyboard focus is clear, fields align and only intentional scroll regions extend beyond the viewport.
