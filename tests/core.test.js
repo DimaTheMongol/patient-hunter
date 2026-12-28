@@ -652,14 +652,20 @@ t('A usable spare suppresses restocking while a dried pot still needs attention'
 });
 t('Opening a sealed pot and using older pots preserve known and unknown levels',()=>{
   assert.equal(D.afterUse('Sealed'),'Fresh');
-  for(const status of ['Open','Half','Fresh','Low']){
+  for(const status of ['Check','Half','Fresh','Low']){
     assert.equal(D.afterUse(status),status);
     const db=D.fresh();
     db.pots.push(D.paint('Red',status));
     L.validate(db);
-    assert.equal(D.stock(db,'Red').state,status==='Low'?'Low':'Ready');
+    assert.equal(D.stock(db,'Red').state,['Low','Check'].includes(status)?status:'Ready');
   }
-  assert.match(D.potLabels.Open,/unknown/);
+  assert.equal(D.afterUse('Open'),'Check');
+  assert.equal(D.paint('Red').status,'Check');
+  const db=D.fresh(),legacy={...D.paint('Red'),status:'Open',label:'Spare'};
+  db.pots.push({...legacy});
+  L.validate(db);
+  assert.deepEqual(db.pots,[{...legacy,status:'Check'}]);
+  assert.equal(D.modes.includes('Open'),false);
 });
 t('Rack filters group ranges across brands without confusing primer, wash and air products',()=>{
   const group=name=>D.paintGroup(list.find(p=>p.name===name));
@@ -705,7 +711,7 @@ t('List comparison and physical pot condition',()=>{
   const str='Name,Quantity\nKhorne Red,2\nAgrax Earthshade,1';
   for(const row of D.preview(str,list,db))for(let k=0;k<row.add;k++)db.pots.push(D.paint(row.name,'Open'));
   assert.equal(D.preview(str,list,db).reduce((n,p)=>n+p.add,0),0);
-  db.pots[0].status='Dry';assert.equal(D.stock(db,'Khorne Red').state,'Ready');
+  db.pots[0].status='Dry';assert.equal(D.stock(db,'Khorne Red').state,'Check');
   db.pots[1].status='Empty';assert.equal(D.stock(db,'Khorne Red').state,'Missing');
   assert.equal(D.stock(db,'No record').state,'Check');
 });

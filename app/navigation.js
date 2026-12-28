@@ -45,7 +45,8 @@ const Navigation=(()=>{
       closedGroups=new Set(q.getAll('closed'));
       rackFilters={};
       for(const k of rackKeys)if(text(k))rackFilters[k]=text(k);
-      filter=['Restock','Ready','Missing',...C.modes].includes(text('stock'))?text('stock'):'';
+      const stock=C.condition(text('stock'));
+      filter=['Restock','Ready','Missing',...C.modes].includes(stock)?stock:'';
     }else if(key==='bench'){
       const u=db.units.find(item=>item.id===text('unit'));
       if(u&&!draft){

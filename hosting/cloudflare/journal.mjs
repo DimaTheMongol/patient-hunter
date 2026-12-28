@@ -116,6 +116,7 @@ export class Journal extends DurableObject {
         return new Response(null,{status:204,headers:defaults});
       const row=this.first('SELECT data,draft FROM current WHERE id=1');
       const db=this.readJournal(row.data);
+      for(const pot of db.pots)pot.status=Desk.condition(pot.status);
       db.rev=rev;
       return reply({db,editor:edit,draft:edit&&row.draft?JSON.parse(row.draft):null});
     }

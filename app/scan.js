@@ -5,7 +5,9 @@ const Scanner=(()=>{
   let context,stream,token=0,timer,code,paintName,choices=[],busy=false,liveMatch=false;
   const $s=s=>panel.querySelector(s);
   const button=(id,text,cls='secondary')=>'<button type="button" class="'+cls+'" data-scan="'+id+'">'+text+'</button>';
+  let reading,resumeBatch=false;
   const title=()=>context==='bulk'?'Bulk scan':context==='kit'?'Scan a kit':'Scan a paint';
+  const readButton=()=>button('label',icon('camera')+'Read label','wide secondary');
   let last='',added=[],unknown=new Map(),batchCondition,queueRequest=0;
   const known=digits=>db.paintCodes?.[digits]||Products.paints[digits];
   async function inbox(method='GET',digits){
@@ -13,7 +15,7 @@ const Scanner=(()=>{
     const payload=digits?{code:digits,condition:$s('#batchCondition')?.value,rev:db.rev}:undefined;
     const rows=await Library.api('unmatched',method,payload);
     if(id!==queueRequest)return;
-    unknown=new Map(rows.map(row=>[row.code,row.condition]));
+    unknown=new Map(rows.map(row=>[row.code,C.condition(row.condition)]));
     renderQueue();
   }
   function renderQueue(){
@@ -28,7 +30,8 @@ const Scanner=(()=>{
     $s('#batchResult').innerHTML='<strong>'+added.length+' saved</strong> · '+esc(message)+
       (name?'<div class="scanMatch">'+swatch(name)+button('extra',icon('plus')+'Add 1 pot')+'</div>':'')+
       (added.length?button('undoPot',icon('undo')+'Undo last · '+esc(added.at(-1).name),'plain'):'')+
-      (unknown.has(last)?button('matchLast',icon('search')+'Match this pot','wide secondary'):'');
+      (unknown.has(last)?button('readLast',icon('camera')+'Read label','wide primary')+
+        button('matchLast',icon('search')+'Match this pot manually','wide plain'):'');
   }
   async function bulkSave(digits,extra=false){
     if(busy||progress||!digits||!extra&&digits===last)return;
@@ -41,7 +44,8 @@ const Scanner=(()=>{
         bulkResult('','Unknown · saving barcode…');
         await inbox('PUT',digits);
         bulkResult('','Unknown · '+digits+'. Saved for later.');
-        tell('Ready for the next barcode.');
+        if(stream)panel.scrollTop=0;
+        tell(stream?'Turn the pot to show the name and range. Tap Read label or scan the next barcode.':'Read the label now or scan another pot.');
       }catch(e){
         last='';bulkResult('','Barcode not confirmed.');pause('Scan again to retry.');fail(e);
       }finally{busy=false}
@@ -69,6 +73,7 @@ const Scanner=(()=>{
     added.pop();bulkResult(known(last),'Last addition removed.');tell('Show a different barcode to continue.');
   }
   function stop(){
+    reading?.abort();reading=null;
     token++;clearTimeout(timer);
     stream?.getTracks().forEach(t=>t.stop());stream=null;
     const video=$s('video');
@@ -79,6 +84,7 @@ const Scanner=(()=>{
     stop();panel.close();panel.innerHTML='';
   }
   function layout(body,footer=''){
+    stop();
     panel.innerHTML='<div class="dialoghead"><h2 autofocus tabindex="-1">'+title()+'</h2><button class="round" data-scan="close" aria-label="Close scanner">'+icon('close')+'</button></div>'+
       '<div class="inside">'+body+'<div class="scanError" role="alert"></div></div>'+(footer?'<div class="foot">'+footer+'</div>':'');
     panel.scrollTop=0;
@@ -91,7 +97,7 @@ const Scanner=(()=>{
   }
   function open(type,resume=false){
     if(!editor)return;
-    stop();context=type;code='';paintName='';liveMatch=false;
+    stop();context=type;code='';paintName='';liveMatch=false;resumeBatch=false;
     const bulk=type==='bulk';
     if(!resume){last='';added=[];unknown.clear();batchCondition='Check'}
     layout((bulk?sub('New colours save automatically. Add 1 pot for spares. Unknown codes wait here across devices.')+
@@ -103,6 +109,7 @@ const Scanner=(()=>{
       '<label class="secondary fileLabel">'+icon('file')+' Take or choose photo<input id="barcodeFile" type="file" accept="image/*"></label></div>'+
       '<div class="manualCode"><input id="barcodeNumber" inputmode="numeric" autocomplete="off" maxlength="22" aria-label="Barcode digits" placeholder="Or enter the digits">'+button('check','Look up')+'</div>'+
       '<small class="privacy">EAN-13, EAN-8 and UPC-A · Decoded locally by ZXing</small>'+
+      (type==='kit'?'':'<div class="labelStart">'+readButton()+'</div>')+
       (bulk?'<div id="unmatchedList"></div>':''));
     if(bulk){
       $s('.dialoghead button').outerHTML=button('close','Done','primary');
@@ -115,7 +122,7 @@ const Scanner=(()=>{
     $s('#barcodeFile').onchange=e=>decodePhoto(e.target.files[0]);
     $s('#barcodeNumber').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$s('[data-scan=check]').click()}};
   }
-  async function camera(){
+  async function camera(label=false){
     stop();const id=token;
     $s('.scanError').textContent='';
     tell('Opening the camera…');
@@ -126,6 +133,13 @@ const Scanner=(()=>{
       stream=proposed;
       const video=$s('video');video.srcObject=stream;video.muted=true;
       await video.play();
+      if(id!==token)return;
+      if(label){
+        $s('[data-scan=labelCamera]').hidden=true;
+        $s('[data-scan=capture]').hidden=false;
+        tell('Fit the name and range, such as Layer or Air, inside the frame.');
+        return;
+      }
       const z=await import('./zxing.js');
       if(id!==token)return;
       $s('[data-scan=camera]').textContent='Stop camera';
@@ -154,6 +168,7 @@ const Scanner=(()=>{
   }
   function pause(message){
     stop();
+    if($s('.labelFrame'))resetReader();
     if($s('[data-scan=camera]'))$s('[data-scan=camera]').innerHTML=icon('camera')+' Live camera';
     tell(message);
   }
@@ -180,9 +195,19 @@ const Scanner=(()=>{
       return bulkSave(code);
     }
     liveMatch=!!stream;
-    pause('Barcode read.');
     const paint=db.paintCodes?.[code]||Products.paints[code];
     const kit=Ranges.unitCode(db,code,Products);
+    if(stream&&context!=='kit'&&!kit&&!paint){
+      // The barcode loop has returned. Keep the same stream until the label is framed.
+      tell('Turn the pot to show the paint name and range, then tap Read label.');
+      $s('.viewfinder').classList.add('turnPot');
+      $s('.labelStart').remove();
+      $s('.scanButtons').innerHTML=button('readLast',icon('camera')+'Read label','primary')+button('manual','Match manually');
+      $s('.manualCode').remove();
+      $s('.privacy').textContent='Unknown barcode · '+code+' · Local label reading, about 7 MB on first use';
+      return;
+    }
+    pause('Barcode read.');
     if(context==='kit'){
       if(paint&&!kit)throw Error('This is '+paint+'. Scan it in the paint rack.');
       hide();Choices.kit(code);return;
@@ -190,10 +215,76 @@ const Scanner=(()=>{
     if(kit&&!paint)throw Error('This is '+kit.name+'. Scan it under New unit.');
     if(paint)review(paint);else identify();
   }
-  const mark=()=>'<div class="scanMark">'+icon('barcode')+code+button('retry',context==='bulk'?icon('back')+'Back to batch':icon('barcode')+'Scan again','plain')+'</div>';
+  const mark=()=>'<div class="scanMark">'+(code?icon('barcode')+code:'Label only')+button('retry',context==='bulk'?icon('back')+'Back to batch':icon('barcode')+'Scan again','plain')+'</div>';
+  function labelMode(){
+    if($s('#batchCondition'))batchCondition=$s('#batchCondition').value;
+    layout(mark()+
+      '<div class="viewfinder labelFrame">'+icon('camera',48)+'<video muted playsinline autoplay></video><i></i></div>'+
+      '<p id="scanStatus" role="status">Include the name and range together, such as Layer or Air. Keep the label upright.</p>'+
+      '<div id="labelResults" aria-live="polite"></div>'+
+      '<div class="scanButtons">'+button('labelCamera',icon('camera')+'Live camera','primary')+
+      '<button type="button" class="primary" data-scan="capture" hidden>'+icon('camera')+'Read frame</button>'+
+      '<label class="secondary fileLabel">'+icon('file')+'Choose photo<input id="labelFile" type="file" accept="image/*"></label></div>'+
+      '<small class="privacy">On this device only · First photo read downloads about 7 MB. No image upload or AI credits. <a href="/ocr-licenses.txt" target="_blank" rel="noopener">Credits</a></small>'+
+      field('Label text · type or paste from Live Text','<textarea id="labelText" rows="2" maxlength="240" autocomplete="off" spellcheck="false" placeholder="Paint name or SKU"></textarea>')+
+      button('manual',icon('search')+'Search all paints','wide plain'));
+    $s('#labelFile').onchange=e=>{
+      const file=e.target.files[0];e.target.value='';
+      if(file)readLabel(()=>LabelReader.photo(file));
+    };
+    $s('#labelText').oninput=()=>{
+      if(reading||stream)resetReader();
+      matchedText();
+    };
+  }
+  function turnPot(){
+    if(context==='bulk'){
+      if(!unknown.has(last))return;
+      code=last;
+      resumeBatch=!!stream;
+    }
+    // Take exactly one still. The selected code is independent of recognized text.
+    const frame=stream?LabelReader.capture($s('video'),$s('.viewfinder i')):null;
+    labelMode();
+    if(frame)return readLabel(()=>frame);
+  }
+  function resetReader(){
+    stop();
+    $s('[data-scan=capture]').hidden=true;
+    $s('[data-scan=labelCamera]').hidden=false;
+  }
+  function matchedText(){
+    const raw=$s('#labelText').value;
+    const hits=LabelMatch.rank(catalogue,raw);
+    $s('.labelFrame').hidden=true;
+    choices=hits.map(p=>p.name);
+    $s('#labelResults').innerHTML=hits.map((p,i)=>button('paint'+i,
+      '<span class="grow">'+swatch(p.name)+'<small>'+esc(productInfo(p,true))+'</small></span>'+icon('next'),'pickOption')).join('');
+    tell(hits.length?'Choose a match to review before saving.':'No clear match. Try the code, another photo or manual search.');
+  }
+  async function readLabel(getFrame){
+    const frame=getFrame();
+    resetReader();
+    const id=token;
+    reading=new AbortController();
+    $s('.scanError').textContent='';
+    $s('#labelResults').innerHTML='';$s('#labelText').value='';
+    tell('Preparing the on-device reader…');
+    try{
+      const canvas=await frame;
+      if(id!==token){canvas.width=canvas.height=0;return}
+      const raw=await LabelReader.read(canvas,reading.signal,n=>{if(id===token)tell('Reading label · '+n+'%')});
+      if(id!==token)return;
+      $s('#labelText').value=raw;
+      matchedText();
+      panel.scrollTop=0;
+    }catch{
+      if(id===token)tell('Could not read this label. Try a close JPEG or PNG under 18 MB, or paste the text.');
+    }finally{if(id===token)reading=null}
+  }
   function identify(){
-    layout(mark()+sub('Choose a paint once. The journal remembers it when you save.')+
-      (context==='bulk'?button('dismiss',icon('close')+'Dismiss this barcode','plain'):'')+
+    layout(mark()+sub(code?'Choose a paint once. The journal remembers it when you save.':'Choose a paint to review. No barcode will be linked.')+
+      (context==='bulk'&&code?button('dismiss',icon('close')+'Dismiss this barcode','plain'):'')+readButton()+
       field('Paint or material',input('identify','','Search for a paint…'))+'<div id="identifyList"></div>');
     const query=$s('#identify');
     query.oninput=()=>{
@@ -203,7 +294,8 @@ const Scanner=(()=>{
       if(q&&!choices.some(n=>Ranges.key(n)===Ranges.key(q)))choices.push(q);
       $s('#identifyList').innerHTML=choices.map((n,i)=>button('paint'+i,swatch(n)+icon('next'),'pickOption')).join('');
     };
-    query.oninput();query.focus();
+    query.oninput();
+    if(!window.matchMedia('(pointer: coarse)').matches)query.focus();
   }
   function review(name){
     paintName=name;
@@ -213,11 +305,11 @@ const Scanner=(()=>{
       '<option value="new">Add '+(pots.length?'another':'one')+' pot</option>';
     const log=context==='log';
     layout(mark()+'<div class="scanMatch"><strong>'+swatch(name)+'</strong>'+button('change',icon('edit')+'Change','plain')+'</div>'+
-      (palette.get(name)?.productId?sub(productInfo(palette.get(name),true)):'')+
+      (palette.has(name)?sub(productInfo(palette.get(name),true)):'')+
       sub(pots.length?pots.length+(pots.length===1?' pot already recorded.':' pots already recorded.'):'No pots recorded yet.')+
       (log?sub('Review stock and condition in the painting step before saving.'):
         field('Inventory action','<select id="whichPot">'+which+'</select>')+
-        field('Condition','<select id="scanCondition">'+conditionOptions(context==='bulk'?unknown.get(code)||batchCondition:'Open')+'</select>')+
+        field('Condition','<select id="scanCondition">'+conditionOptions(context==='bulk'?unknown.get(code)||batchCondition:'Check')+'</select>')+
         '<div id="scanAdvice" aria-live="polite"></div>'),
       button('confirm',icon('check')+(log?'Use in step':'Save pot'),'primary')+(log||context==='bulk'?'':button('again',icon('check')+'Save & scan next')));
     if(!log){
@@ -228,7 +320,7 @@ const Scanner=(()=>{
         $s('#scanAdvice').innerHTML=potWarning(C.stock({pots:items},name));
       };
       $s('#whichPot').onchange=e=>{
-        $s('#scanCondition').value=pots.find(p=>p.id===e.target.value)?.status||(context==='bulk'?unknown.get(code)||batchCondition:pots.length?'Sealed':'Open');
+        $s('#scanCondition').value=pots.find(p=>p.id===e.target.value)?.status||(context==='bulk'?unknown.get(code)||batchCondition:'Check');
         advice();
       };
       $s('#scanCondition').onchange=advice;advice();
@@ -239,7 +331,7 @@ const Scanner=(()=>{
     if(context==='log'){
       let selected=editing.uses.find(p=>p.name===name);
       if(!selected){selected=use(name);editing.uses.push(selected)}
-      selected.auto=false;selected.barcode=code;
+      selected.auto=false;if(code)selected.barcode=code;
       editing.removed=editing.removed.filter(n=>n!==name);
       hide();keep();logForm();return;
     }
@@ -247,7 +339,7 @@ const Scanner=(()=>{
     if(!target)throw Error('Choose an existing pot or add another.');
     const newPot=target==='new'?C.paint(name,status):null;
     await change(d=>{
-      C.rememberPaint(d,code,name);
+      if(code)C.rememberPaint(d,code,name);
       if(newPot)d.pots.push(newPot);
       else{
         const p=d.pots.find(x=>x.id===target&&x.name===name);
@@ -258,7 +350,10 @@ const Scanner=(()=>{
     if(context==='bulk'){
       unknown.delete(code);last=code;
       if(newPot)added.push(newPot);
-      return open('bulk',true);
+      const resume=resumeBatch;
+      open('bulk',true);
+      if(resume)await camera();
+      return;
     }
     hide();
     if(more){
@@ -276,6 +371,18 @@ const Scanner=(()=>{
         hide();
       }
       if(action==='camera'){if(stream)pause('Camera stopped.');else await camera()}
+      if(action==='label'){
+        if($s('#barcodeNumber'))code='';
+        labelMode();
+      }
+      if(action==='manual')identify();
+      if(action==='readLast')await turnPot();
+      if(action==='labelCamera'){
+        resetReader();$s('.labelFrame').hidden=false;
+        $s('#labelResults').innerHTML='';panel.scrollTop=0;
+        await camera(true);
+      }
+      if(action==='capture'&&stream)await readLabel(()=>LabelReader.capture($s('video'),$s('.labelFrame i')));
       if(action==='check')await found($s('#barcodeNumber').value);
       if(action==='extra')await bulkSave(last,true);
       if(action==='undoPot')await undoPot();

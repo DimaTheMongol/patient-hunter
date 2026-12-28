@@ -56,12 +56,26 @@ require('esbuild').buildSync({entryPoints:[path.join(root,'tools/decoder.mjs')],
   banner:{js:'// Adapted from ZXing JS 0.23.0, bundled for Patient Hunter. Copyright ZXing authors. See zxing-licenses.txt.'}});
 write('zxing-licenses.txt','ZXing JS 0.23.0 · https://github.com/zxing-js/library\nCopyright ZXing authors. Compiled and minified for the browser.\n'+
   read('../node_modules/@zxing/library/LICENSE')+'\n\nts-custom-error\n'+read('../node_modules/ts-custom-error/LICENSE'));
+// Pin all recognition assets to the same origin. Never resolve a CDN at runtime.
+for(const [from,to] of [
+  ['tesseract.js/dist/tesseract.min.js','ocr-engine.js'],
+  ['tesseract.js/dist/worker.min.js','ocr-worker.js'],
+  ['tesseract.js-core/tesseract-core-lstm.wasm.js','ocr-core.js'],
+  ['@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz','eng.traineddata.gz']
+])fs.copyFileSync(path.join(root,'node_modules',from),path.join(app,to));
+write('ocr-licenses.txt',[
+  'Tesseract.js v6.0.1 and Tesseract.js Core v6.1.2 · https://github.com/naptha/tesseract.js · Apache 2.0',
+  'English trained data · https://github.com/tesseract-ocr/tessdata_fast · Apache 2.0',
+  read('../node_modules/tesseract.js-core/LICENSE'),
+  read('../node_modules/tesseract.js/dist/tesseract.min.js.LICENSE.txt'),
+  read('../node_modules/tesseract.js/dist/worker.min.js.LICENSE.txt')
+].join('\n'));
 // The retired local prototype now opens the shared site instead of using a second journal.
 fs.mkdirSync(path.join(root,'output'),{recursive:true});
 write('../output/Patient Hunter.html','<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Patient Hunter</title><p>Patient Hunter now saves on the website. <a href="https://patient-hunter.space/">Open the journal</a></p></html>');
 const dist=path.join(root,'output','patient-hunter.space');
 fs.mkdirSync(dist,{recursive:true});
-const approvedFiles=['index.html','mark.webp','mark-192.png','mark-512.png','manifest.webmanifest','desk.css','Oxanium.woff2','Oxanium-OFL.txt','paints.js','core.js','storage.js','issues.js','desk.js','products.js','ranges.js','choices.js','scan.js','formation.js','navigation.js','zxing.js','zxing-licenses.txt','history.js','history.css','supplies.js','pots.js','archive.js','imports.js','kits-old-world.js','versions.js','kits40k.js'];
+const approvedFiles=['index.html','mark.webp','mark-192.png','mark-512.png','manifest.webmanifest','desk.css','Oxanium.woff2','Oxanium-OFL.txt','paints.js','core.js','storage.js','issues.js','desk.js','products.js','ranges.js','choices.js','scan.js','formation.js','navigation.js','zxing.js','zxing-licenses.txt','history.js','history.css','supplies.js','pots.js','archive.js','imports.js','kits-old-world.js','versions.js','kits40k.js','labels.js','reader.js','ocr-engine.js','ocr-worker.js','ocr-core.js','eng.traineddata.gz','ocr-licenses.txt'];
 for(const item of fs.readdirSync(dist,{withFileTypes:true})){
   if(!item.isFile()||!approvedFiles.includes(item.name))throw Error('Unexpected file in website folder: '+item.name);
 }

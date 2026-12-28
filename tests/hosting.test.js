@@ -48,7 +48,7 @@ test('The site uses the supplied emblem with both PNG sizes for home screen icon
 test('Only the journal, its catalogue, font, icons and credits are packaged',()=>{
   const expected=['core.js','desk.css','desk.js','Oxanium.woff2','index.html','manifest.webmanifest',
     'mark-192.png','mark-512.png','mark.webp','Oxanium-OFL.txt','paints.js','storage.js','issues.js',
-    'products.js','ranges.js','choices.js','scan.js','formation.js','navigation.js','zxing.js','zxing-licenses.txt','history.js','history.css','supplies.js','pots.js','archive.js','imports.js','kits-old-world.js','versions.js','kits40k.js'];
+    'products.js','ranges.js','choices.js','scan.js','formation.js','navigation.js','zxing.js','zxing-licenses.txt','history.js','history.css','supplies.js','pots.js','archive.js','imports.js','kits-old-world.js','versions.js','kits40k.js','labels.js','reader.js','ocr-engine.js','ocr-worker.js','ocr-core.js','eng.traineddata.gz','ocr-licenses.txt'];
   assert.deepEqual(fs.readdirSync(folder).sort(),expected.sort());
   for(const name of expected){
     const file=path.join(folder,name);

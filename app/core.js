@@ -8,17 +8,18 @@ const Desk = (() => {
   const now = () => new Date().toISOString();
   const normal = s => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const unique = a => [...new Set(a)];
-  // Keep stored keys compatible with older journals. Open carries no fill estimate.
-  const potLabels={Sealed:'Unopened',Fresh:'Nearly full',Half:'About half',Low:'Running low',
-    Empty:'Empty',Dry:'Dried out',Expired:'Unusable',Open:'In use · level unknown',Check:'Needs checking',Away:'Not at home'};
+  // The retired Open status never included a fill estimate.
+  const condition=value=>value==='Open'?'Check':value;
+  const potLabels={Check:'Check level',Sealed:'Unopened',Fresh:'Nearly full',Half:'About half',Low:'Running low',
+    Empty:'Empty',Dry:'Dried out',Expired:'Unusable',Away:'Not at home'};
   const modes=Object.keys(potLabels);
-  const inUse=status=>['Open','Fresh','Half','Low'].includes(status);
-  const onRack=status=>inUse(status)||status==='Sealed'||status==='Check';
+  const inUse=status=>['Fresh','Half','Low'].includes(status);
+  const onRack=status=>inUse(status)||status==='Sealed'||condition(status)==='Check';
   function rackPaints(db,list){
     const owned=new Set(db.pots.filter(p=>onRack(p.status)).map(p=>p.name));
     return list.filter(p=>owned.has(p.name));
   }
-  const afterUse=status=>status==='Sealed'?'Fresh':inUse(status)||['Dry','Empty','Expired'].includes(status)?status:'Open';
+  const afterUse=status=>status==='Sealed'?'Fresh':inUse(status)||['Dry','Empty','Expired'].includes(status)?status:'Check';
   function swatchValues(hex){
     if(!/^#[\da-f]{6}$/i.test(hex))return null;
     const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
@@ -71,7 +72,7 @@ const Desk = (() => {
       /\bAir(?:brush)?\b/i.test(p.range)?'Air':p.range;
     return {maker,type,colour:p.range==='Tech Pro'?'Clear':colourFamily(p.hex)};
   }
-  const paint = (name, status='Check') => ({id:id(),name,status,checked:now(),used:''});
+  const paint = (name, status='Check') => ({id:id(),name,status:condition(status),checked:now(),used:''});
   const passes=['Priming','Basecoats','Washes','Highlights','Varnish','Basing'];
   const pass=s=>passes.includes(s.pass)?s.pass:'Basecoats';
   const stages=['In box','On sprue','Assembled','Unpainted','Primed','Painting','Basecoats','Washes','Highlights','Varnish','Basing','Painted','Based','Game-ready','Showcase-ready'];
@@ -643,8 +644,8 @@ const Desk = (() => {
   function stock(db,name) {
     const pots=db.pots.filter(p=>p.name===name);
     const counts={};
-    for(const p of pots)counts[p.status]=(counts[p.status]||0)+1;
-    const state=counts.Open||counts.Sealed||counts.Fresh||counts.Half?'Ready':
+    for(const p of pots){const k=condition(p.status);counts[k]=(counts[k]||0)+1}
+    const state=counts.Sealed||counts.Fresh||counts.Half?'Ready':
       counts.Low?'Low':(!pots.length||counts.Check)?'Check':'Missing';
     const replace=!!(counts.Empty||counts.Dry||counts.Expired);
     const restock=state==='Low'||state==='Missing'&&replace&&!counts.Away;
@@ -919,14 +920,14 @@ const Desk = (() => {
       if(!use.pot) continue;
       let p;
       if(use.pot==='new'){
-        p=paint(use.name,'Open');
+        p=paint(use.name);
         db.pots.push(p);
       }else{
         p=db.pots.find(v=>v.id===use.pot && v.name===use.name);
         if(!p) throw Error('That pot has changed. Choose the paint again.');
       }
       p.used=event.date; p.checked=event.date;
-      p.status=use.status||afterUse(p.status);
+      p.status=condition(use.status)||afterUse(p.status);
     }
     return event;
   }
@@ -1036,7 +1037,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {collectionGame,collectionTags,plannedUses,continuingProjects,componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {collectionGame,collectionTags,plannedUses,continuingProjects,componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,condition,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
           recipeFamily,sharedSteps,instruction,recipeIndex,recipeKey,
           recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,requirements,rackNames,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};

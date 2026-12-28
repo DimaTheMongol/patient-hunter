@@ -50,7 +50,7 @@ async function check() {
   const redirect = await request(http, '/', address);
   console.log('HTTP', redirect.status, redirect.headers.location || '');
   const files = fs.readdirSync(dir);
-  assert.equal(files.length, 30);
+  assert.equal(files.length, 37);
   for (const file of ['index.html', ...files.filter(name => name !== 'index.html')]) {
     const pathname = file === 'index.html' ? '/' : '/' + file;
     const result = await request(https, pathname, address);

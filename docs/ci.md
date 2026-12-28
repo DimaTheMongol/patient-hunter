@@ -15,7 +15,7 @@ npm test
 npx --no-install playwright install webkit
 node tests/draft-recovery.js
 node tests/pot-selection.js
-for suite in history-browser supplies imports archive-browser pots unmatched continue design; do node "tests/$suite.js" || exit 1; done
+for suite in history-browser supplies imports archive-browser pots unmatched label-reader continue design; do node "tests/$suite.js" || exit 1; done
 ```
 
 On Linux use `npx --no-install playwright install --with-deps webkit` to include system dependencies. The first browser checks use intercepted requests with synthetic journals. They cover competing drafts, connection recovery and paint selection.

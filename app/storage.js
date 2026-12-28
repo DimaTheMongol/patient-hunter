@@ -105,6 +105,7 @@ const Library=(()=>{
     }
     for(const p of db.pots){
       register(p.id);
+      p.status=core.condition(p.status);
       check(string(p.name)&&core.modes.includes(p.status)&&string(p.used)&&string(p.checked));
       if(p.label!==undefined)check(string(p.label)&&p.label.length<=50);
     }

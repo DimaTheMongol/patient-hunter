@@ -755,7 +755,7 @@ async function run(){
     assert.equal(await rackResults.count(),3);
     assert.equal(await p.locator('#matches section').first().getAttribute('data-results'),'rack');
     assert.equal(await p.locator('[data-results=catalogue] .potrow').count(),24);
-    assert.match(await p.innerText('#matches'),/Needs checking/);
+    assert.match(await p.innerText('#matches'),/Check level/);
     assert.match(await p.innerText('#matches'),/Running low/);
     assert.match(await p.innerText('#matches'),/My custom ink/);
     await snap('rack-picker');

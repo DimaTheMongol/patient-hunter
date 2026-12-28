@@ -654,7 +654,7 @@ function rackPage(){
   return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','plain')+btn('addPot','Add paint','','secondary')}</div></div>
     <div class="rackTools">${btn('scan','Scan one','','secondary','rack')+btn('scan','Bulk scan','','primary','bulk')}</div>
     <div class="rackSearchBar">${input('rackSearch',search,'Search paints and supplies…')}${btn('clearRack','Clear')}</div>
-    <div class="rackFilters">${facet('colour','colours')+facet('maker','makers')+facet('type','types')}<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Restock','Ready','Check','Missing'],filter)}<optgroup label="Pot condition">${conditionOptions(filter,C.modes.filter(k=>k!=='Check'))}</optgroup></select></div>
+    <div class="rackFilters">${facet('colour','colours')+facet('maker','makers')+facet('type','types')}<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Restock','Ready','Check','Missing'],filter,k=>k==='Check'?'Check level':k)}<optgroup label="Pot condition">${conditionOptions(filter,C.modes.filter(k=>k!=='Check'))}</optgroup></select></div>
     <div class="rackOrder"><small><span id="rackCount" aria-live="polite">${count}</span> · includes planned paints</small>
       <label>Sort<select id="rackSort" aria-label="Sort within each paint type">${Object.entries(C.rackOrders).map(([value,label])=>`<option value="${value}" ${value===rackSort?'selected':''}>${label}</option>`).join('')}</select></label></div>
     <div id="potlist">${content}</div>`
@@ -666,7 +666,7 @@ function rackTile(name){
   const maker=[p?.brand||'Personal',p?.code].filter(Boolean).join(' · ');
   const status=!pots.length?'No pot':restock?(state==='Low'?'Restock':counts.Empty?'Empty':'Replace'):
     state==='Ready'&&warnings.length?'Spare ready':
-    pots.length===1?({Open:'In use',Check:'Check level',Away:'Away'}[pots[0].status]||C.potLabels[pots[0].status]):state;
+    pots.length===1?({Away:'Away'}[pots[0].status]||C.potLabels[pots[0].status]):state==='Check'?'Check level':state;
   return `<button class="potrow" data-act="pot" data-v="${esc(name)}" title="${detail}" aria-label="${detail}">
     <span class="tileSwatch" style="--paint:${p?.hex||'transparent'}">
       ${counts.Dry?'<span>Dried out</span>':''}<span>${icon('pots',13)}${pots.length}</span>
@@ -1427,7 +1427,7 @@ function setTool(i,method){
 function useWarning(u){
   const {pots}=C.stock(db,u.name);
   const i=pots.findIndex(p=>p.id===u.pot);
-  const status=u.status||C.afterUse(pots[i]?.status);
+  const status=C.condition(u.status)||C.afterUse(pots[i]?.status);
   const items=pots.map((p,j)=>j===i?{...p,status}:p);
   if(u.pot==='new')items.push({name:u.name,status});
   const label=i>=0?potLabel(pots[i],i):u.pot==='new'?'New pot':'';
@@ -1468,7 +1468,7 @@ function usesHTML(){
     <option value="">Log only / borrowed</option>
     ${pots.map((p,j)=>`<option value="${p.id}" ${p.id===u.pot?'selected':''}>${esc(potLabel(p,j))} · ${esc(C.potLabels[p.status])}</option>`).join('')}
     <option value="new" ${u.pot==='new'?'selected':''}>Add my pot</option></select>
-    ${u.pot?`<select aria-label="Condition of ${esc(u.name)}" data-condition="${i}">${conditionOptions(u.status||C.afterUse(found?.status),['Fresh','Half','Low','Empty','Dry','Expired','Open'])}</select>`:''}</div><div class="useAdvice" aria-live="polite">${useWarning(u)}</div>`}</div>`
+    ${u.pot?`<select aria-label="Condition of ${esc(u.name)}" data-condition="${i}">${conditionOptions(C.condition(u.status)||C.afterUse(found?.status),['Check','Fresh','Half','Low','Empty','Dry','Expired'])}</select>`:''}</div><div class="useAdvice" aria-live="polite">${useWarning(u)}</div>`}</div>`
   }).join('')||sub('No paint selected. Add a name to the note or pick a paint.');
 }
 function productInfo(p,withHex=false){
@@ -1492,7 +1492,7 @@ function paintSearch(log=true,correction=null){
 function paintMatch(p,log,correction){
   const stock=log?C.stock(db,p.name):null;
   const selected=log&&editing.uses.some(u=>u.name===p.name);
-  const status=selected?'In step':stock?.pots.length?({Check:'Needs checking',Low:'Running low',Ready:'Ready',Missing:'Unavailable'}[stock.state]):'';
+  const status=selected?'In step':stock?.pots.length?({Check:'Check level',Low:'Running low',Ready:'Ready',Missing:'Unavailable'}[stock.state]):'';
   const detail=status?'<small class="status '+(selected?'ready':stock.state.toLowerCase())+'">'+status+'</small>':'';
   return '<button class="potrow" data-act="'+(correction?'replacePot':'choosePaint')+'" data-v="'+esc(p.name)+'" '+(selected?'disabled':'')+'>'+dot(p.name,true)+
     '<span class="grow"><strong>'+esc(p.name)+'</strong><small>'+esc(productInfo(p,true))+'</small>'+detail+'</span>'+icon(correction?'next':selected?'check':'plus')+'</button>';
@@ -1578,7 +1578,7 @@ function showPot(name){
     <select aria-label="Pot ${i+1} condition" data-potid="${v.id}">${conditionOptions(v.status)}</select>
     <input aria-label="Pot ${i+1} label" data-potlabel="${v.id}" maxlength="50" value="${esc(v.label||'')}" placeholder="Optional label, e.g. Desk or spare"></section>`).join('')}
   <div class="potAdd">${field(pots.length?'Add more':'Quantity','<input id="potQuantity" type="number" inputmode="numeric" min="0" max="100" value="'+(pots.length?0:1)+'">')}
-  ${field('New pot condition',`<select id="plusPot">${conditionOptions(pots.length?'Sealed':'Open')}</select>`)}</div>
+  ${field('New pot condition',`<select id="plusPot">${conditionOptions('Check')}</select>`)}</div>
   <div id="stockAdvice" aria-live="polite"></div>${sub('Each pot has its own condition and usage dates.')}`,primary('savePots','Save pots',name))
   const advice=()=>{
     const items=[...sheet.querySelectorAll('[data-potid]')].map(el=>({name,status:el.value}));
@@ -1596,7 +1596,7 @@ function importList(){
 function preview(){
   pending=C.preview($('#paste').value,listPaints(),db);
   if(!pending.length) throw Error('Paste at least one paint.');
-  show('Check the shelf',sub('Only additions are proposed. Uncheck any uncertain matches. Existing pots stay unchanged. New pots start as “Needs checking” unless you confirm them.')+
+  show('Check the shelf',sub('Only additions are proposed. Uncheck any uncertain matches. Existing pots stay unchanged. New pots start as “Check level” unless you confirm them.')+
     pending.map((r,i)=>`<label class="checkrow"><input type="checkbox" data-count="${i}" ${r.add?'checked':'disabled'}><span class="grow"><strong>${swatch(r.name)}</strong><small>Listed ${r.count} · Already recorded ${r.existing} · Add ${r.add}</small></span></label>`).join('')+field('Condition for additions',`<select id="bulk">${conditionOptions('Check')}</select>`),
     primary('importSave','Confirm additions')+btn('import','Back','back'));
 }

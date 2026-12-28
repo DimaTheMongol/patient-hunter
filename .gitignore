@@ -23,6 +23,11 @@
 /backups/
 /qa/
 /private/
+/app/ocr-engine.js
+/app/ocr-worker.js
+/app/ocr-core.js
+/app/eng.traineddata.gz
+/app/ocr-licenses.txt
 /app/zxing.js
 /app/zxing-licenses.txt
 patient-hunter-*.json

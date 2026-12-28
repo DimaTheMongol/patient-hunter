@@ -86,6 +86,8 @@
 - I can see stock warnings for logged and planned paints in each stage.
 - I can keep scanning new colours hands-free, add spares with a tap, undo additions and match unresolved codes later from another device.
 - I can scan a barcode with the camera, choose a photo or type the digits to identify a paint.
+- I can turn a pot to read its label after an unknown scan, review up to three candidates and confirm the match without typing.
+- I can leave an uncertain pot at **Check level** until I paint with it.
 - I can teach the journal a missing barcode, update an existing pot or explicitly add another.
 - I can scan a paint during a painting step and review stock before saving it.
 
@@ -109,4 +111,4 @@
 
 | Priority | User story | First acceptance check |
 | --- | --- | --- |
-| P3 | [Recognise printed names on damaged or missing labels](docs/label-reading.md). | Evaluate on-device text recognition after the barcode workflow has been tried with real pots. |
+| P3 | [Measure label accuracy on a real shelf](docs/label-reading.md). | Compare recognition time and corrections with manual entry on an iPhone. |

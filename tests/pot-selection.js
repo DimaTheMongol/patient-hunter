@@ -75,7 +75,7 @@ async function run(phone){
     await load('Dry','Away','Empty','Expired','Check');
     await click('log');await page.fill('#logNote',paint);
     assert.equal(await pot(),db.pots[4].id);
-    assert.equal(await page.inputValue('[data-condition]'),'Open');
+    assert.equal(await page.inputValue('[data-condition]'),'Check');
     await page.selectOption('[data-pot]','');await scan();
     assert.equal(await pot(),'');
     const borrowed=structuredClone(db.pots);

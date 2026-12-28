@@ -7,7 +7,7 @@ const ProjectSupplies=(()=>{
     ['replace','Unavailable','Replace or recover'],
     ['low','Running low','Restock soon'],
     ['unknown','No pot recorded','Check before buying'],
-    ['verify','Needs checking','Verify condition'],
+    ['verify','Check level','Verify condition'],
     ['away','Away','Retrieve'],
     ['ready','Ready']
   ];

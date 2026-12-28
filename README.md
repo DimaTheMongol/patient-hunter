@@ -130,7 +130,7 @@ The rack groups paints by type. Combine colour family, maker, type and stock fil
 
 Use **Sort** to order the tiles within every paint type. **Colour wheel** groups nearby hues, then runs from dark to light within each group. Neutrals follow the colours. You can also sort by lightness in either direction, displayed name or numeric hex code. Clear mediums and missing swatches come last in colour-based sorts. Clearing filters keeps your chosen order, which is included in the rack link.
 
-Each tile shows a swatch, pot count and stock summary. Tap a tile for the full product name, detailed warnings, individual levels and optional public labels such as “Desk” and “Spare”. Use **Add more** for extra pots with a shared starting condition. Older “Open” entries keep their unknown level. Each pot keeps separate check and use dates. When several pots are in use, choose one during logging to update its level.
+Each tile shows a swatch, pot count and stock summary. Tap a tile for the full product name, detailed warnings, individual levels and optional public labels such as “Desk” and “Spare”. Use **Add more** for extra pots with a shared starting condition. New pots, spares and older “Open” entries start at **Check level**. Logging an unchecked pot keeps it there until you specify the level. Each pot keeps separate check and use dates. When several pots are in use, choose one during logging to update its level.
 
 Use **Restock** to find colours running low or needing replacement. A usable spare keeps a colour off that list. **Dried out** still flags a possible recovery even when another pot is ready. Filter by **Empty** or **Dried out** to find individual problem pots across the rack.
 
@@ -140,9 +140,15 @@ Choose **New unit → Army → Orks → Clan → Add new clan**. Enter a name an
 
 The same controls work for tribes, septs, chapters and other army groups. You can also save games, factions, armies and tags. Matching ignores capitalisation, punctuation and spacing. Saved choices sync with the rest of the journal and are included in backups.
 
+## Read a paint label
+
+Choose **Paint rack → Bulk scan → Live camera**. If the barcode is unknown, turn the pot so the **name and range** are both inside the frame. Tap **Read label**, choose one of the suggestions, verify the range and confirm. Scanning resumes after a live batch match. To skip a pot, simply show the next barcode. Use **Read label** without a barcode for a damaged or missing code.
+
+The first photo read loads about 7 MB of local recognition software and English data from Patient Hunter. Barcode scans and pasted text do not require that download. The label photo and recognized text stay on the device. Only confirmed paint choices and actual barcode links are saved to the journal. Unknown barcode digits and the selected condition can be queued privately even before identification. See [label reading and test limits](docs/label-reading.md).
+
 ## Scan a shelf
 
-For a bag of paints, choose **Paint rack → Bulk scan**. Pick a condition once or leave **Needs checking** for a quick count. Tap **Live camera**, hold up one barcode at a time and wait for the result before moving on. Each recognised paint new to the rack saves immediately. Tap **+1 pot** for another physical pot of a colour already recorded. **Undo last** removes the last addition in this batch.
+For a bag of paints, choose **Paint rack → Bulk scan**. Pick a condition once or leave **Check level** for a quick count. Tap **Live camera**, hold up one barcode at a time and wait for the result before moving on. Each recognised paint new to the rack saves immediately. Tap **+1 pot** for another physical pot of a colour already recorded. **Undo last** removes the last addition in this batch.
 
 Unknown codes and their original pot condition stay in a private queue across devices. Rescan and tap **Match this pot** or open **Match unknown barcodes**. Correct the suggestion, save to learn a match, or dismiss the code. No photos are uploaded by the scanner. This queue is separate from journal exports. Each save needs a connection.
 
@@ -175,7 +181,7 @@ See [automated checks](docs/ci.md), [kit reference sources](reference/PRODUCTS.m
 
 Follow the [interface guide](docs/design.md) for typography, controls and layout. Run `node tests/design.js` to check all three themes in mobile WebKit and desktop Chrome.
 
-Use Node.js 22.13 or later with node:sqlite. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 30 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
+Use Node.js 22.13 or later with node:sqlite. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 37 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
 
 Run this fixture locally with Wrangler 4, Playwright, WebKit and Chrome. The example code below works only in the isolated local test instance. Never use it as a production credential.
 

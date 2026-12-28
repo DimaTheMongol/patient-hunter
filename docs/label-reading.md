@@ -1,10 +1,18 @@
-# Proposal for #19 · Reading paint labels
+# Read a paint label
 
-Try this only when a barcode fails. Keep the barcode scanner as the fast path. A repeated unknown code already opens **Match this pot**. First measure how quickly that works with manual search.
+**Paint rack → Bulk scan → Live camera** keeps reading barcodes. If the scanner finds an unknown one, it queues the digits and condition privately. Turn the same pot to centre its name and range. Tap **Read label** while those words are visible. For example, include both **Layer** and **Krieg Khaki**. Choose a suggestion, review the range and stock action, then confirm. A live batch resumes after saving. Alternatively, skip the pot and scan it again later.
 
-1. On a supported iPhone, use [Live Text](https://support.apple.com/guide/iphone/use-live-text-iphcf0b71b0e/ios) to copy the short product code or paint name into the match field. This baseline needs no additional website download. Safari cannot be assumed to expose the camera’s text recognition directly to a website.
-2. In a trial build, compare that with a **Read label** action. Load a browser OCR engine only on demand, crop one still frame to a guide rectangle, and process it locally. Discard the image immediately. Measure the first download, processing time and repeat scans separately.
-3. Rank exact manufacturer and SKU first, then normalized names and ranges. Show up to three swatches with names and codes. Keep manual search available. Record a barcode link or add a pot only after confirmation. A missing barcode cannot create a reusable barcode link.
-4. Compare all methods on the same 30 pots across brands, including similar greys, shiny curved labels and damaged text. Rotate the method order. Record median seconds per pot from failed scan through confirmation, top-three accuracy, corrections, failed reads and first-load bytes. Confirm no image uploads and no paid API requests.
+For a damaged or missing barcode, choose **Read label** without scanning digits. Take a close-up, choose a photo or paste text from [iPhone Live Text](https://support.apple.com/guide/iphone/use-live-text-iphcf0b71b0e/ios). The scanner can add a pot without a barcode. It cannot infer a retail barcode from a name.
 
-Proposed threshold for an in-page trial to ship: at least 27 of 30 matches in the top three, median time at least 20% faster than manual entry, and zero unconfirmed stock changes. Otherwise retain the existing manual flow. These are proposed targets, not measured results.
+## Privacy and performance
+
+- The journal serves the pinned Tesseract.js engine, WebAssembly core, worker and English data itself. A photo read requests about 7 MB of assets before transport compression on first use. Ordinary matching, barcode reading and pasted text do not load those four files.
+- Recognition runs in a local worker. The reader takes one cropped camera frame or downsizes a chosen image, clears the canvas after reading and terminates the worker. No photo, raw text, AI tokens or paid recognition services are needed on the server. Saving publishes the confirmed product, condition and any linked barcode. The private unresolved queue is separate.
+- Suggestions use manufacturer, product identifiers, name and range. A label can be ambiguous. Check the match before saving. Use **Search all paints** to correct it.
+- Run the packaged scanner tests with `node tests/label-reader.js`. They use synthetic stock, a loopback server, browser request checks and real OCR. With the local Worker running as in [the test guide](ci.md), run `node tests/label-sample.js` for a separate diagnostic.
+
+## Trial results and remaining device check
+
+On the development machine the WebKit and Chrome runs each included the correct paint among the first three suggestions on all 30 generated flat labels across five brands. Median recognition and ranking took about 0.56 and 0.46 seconds respectively. This excludes framing, network setup and review. The tests also used a simulated camera switching from an unknown EAN to **Layer / Krieg Khaki** and checked that no paint was added before confirmation.
+
+Actual curved pots, reflections and worn labels remain unmeasured. The proposed physical trial uses 30 pots on an iPhone, comparing manual entry, Live Text and the reader in rotating order. Track top-three accuracy, corrections, first download and median time from failed scan to confirmation. Targets are 27/30 correct, 20% faster than manual matching and zero unconfirmed additions. Leave the manual fallback in place.
