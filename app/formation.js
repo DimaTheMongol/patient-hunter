@@ -156,7 +156,7 @@ const Formation=(()=>{
     const next=C.passes.map(pass=>[pass,upcoming.filter(p=>p===pass).length]).filter(([,n])=>n)
       .map(([pass,n])=>n+' '+pass).join(' · ');
     const stages=parts.map(([stage,count])=>'<span><i style="background:'+colour(stage)+'"></i>'+count+' '+esc(stage)+'</span>').join('');
-    const size=w*8/5;
+    const gridMm=25,gridPx=40,size=w*gridPx/gridMm;
     const roles=C.unique(matches.map(m=>m.specialRole).filter(Boolean));
     const types=C.unique(matches.filter(m=>m.character).map(m=>m.characterType||'Character'));
     const grid=C.ranks(u).map((rank,i)=>{
@@ -166,7 +166,7 @@ const Formation=(()=>{
         const info=['#'+number,m.name,stage,m.character?'Character':'',m.characterType,m.specialRole].filter(Boolean).join(' · ');
         const marks=(m.specialRole?roleMark(m.specialRole):'')+(m.character?characterMark():'');
         const marker=marks?'<span class="baseMarks">'+marks+'</span>':'';
-        const classes=[shape,C.complete(m)&&'complete',m.character&&'characterBase',m.specialRole&&'specialBase'].filter(Boolean).join(' ');
+        const classes=[shape,h<=25&&'shortBase',h<25&&'smallBase',C.complete(m)&&'complete',m.character&&'characterBase',m.specialRole&&'specialBase'].filter(Boolean).join(' ');
         return '<button type="button" style="--milestone:'+colour(stage)+'" class="baseCell '+classes+'" data-model="'+m.id+'" title="'+esc(info)+'" aria-label="'+esc(info)+'" aria-pressed="false" '+(visible.has(m)?'':'disabled')+'>'+number+marker+'</button>';
       }).join('');
       return '<div class="rank"><button class="rankToggle" data-rank="'+i+'" aria-label="Select rank '+(i+1)+'" '+(active?'':'disabled')+'>R'+(i+1)+'</button>'+cells+'</div>';
@@ -176,8 +176,8 @@ const Formation=(()=>{
       btn('editUnit','Edit unit','edit','plain',u.id)+unitBadge(u)+'</div>'+
       '<div class="formationEdit"><span>'+esc(f.base)+'</span>'+btn('editRanks','Edit formation','','plain',u.id)+'</div>'+
       '<div class="formationBody"><div class="rankInfo"><span>'+f.widths.length+(f.widths.length===1?' rank':' ranks')+' · '+widthLabel+'</span><b>'+percent(stats)+'</b></div>'+
-      '<div class="unitMeter" style="background:'+fill+'"></div><div class="rankLegend"><span>Front</span><span>Grid · 5 × 5 mm</span></div>'+
-      '<div class="rankScroll"><div class="rankBoard" style="--unit-size:'+size+'px;--ratio:'+w+'/'+h+';--cols:'+columns+'">'+grid+'</div></div>'+
+      '<div class="unitMeter" style="background:'+fill+'"></div><div class="rankLegend"><span>Front</span><span>Grid · '+gridMm+' × '+gridMm+' mm</span></div>'+
+      '<div class="rankScroll"><div class="rankBoard" style="--grid-size:'+gridPx+'px;--unit-size:'+size+'px;--ratio:'+w+'/'+h+';--cols:'+columns+'">'+grid+'</div></div>'+
       (types.length||roles.length?'<div class="rankRoles">'+types.map(characterBadge).join('')+roles.map(specialBadge).join('')+'</div>':'')+
       '<div class="rankStages">'+stages+'</div>'+
       (next?sub('Next planned · '+next):'')+

@@ -180,6 +180,11 @@ async function run(){
     assert.equal(await p.locator('.rank').count(),4);
     assert.equal(await p.locator('.baseCell.square').count(),20);
     assert.equal(await p.locator('.baseCell').first().evaluate(el=>el.offsetWidth),40);
+    assert.match(await p.innerText('.rankLegend'),/25 × 25 mm/);
+    assert.deepEqual(await p.locator('.rankBoard').first().evaluate(board=>{
+      const [a,b,,,,c]=Array.from(board.querySelectorAll('.baseCell'),el=>el.getBoundingClientRect());
+      return [getComputedStyle(board).backgroundSize,a.width,a.height,b.left-a.left,c.top-a.top];
+    }),['40px 40px',40,40,40,40]);
     await p.click('[data-rank="0"]');await p.click('[data-milestone]');await p.selectOption('#bulkStage','In box');
     await act('saveMilestone');await noModal();assert.match(await p.innerText('.formationCard .rankStages'),/5 In box/);
     await act('undo',undefined,'footer ');await p.waitForSelector('.formationCard .rankStages:not(:has-text("In box"))');
@@ -338,6 +343,10 @@ async function run(){
     await act('tab','units');
     assert.deepEqual(await p.locator('.unitSegments button').evaluateAll(bs=>bs.map(b=>Number(b.style.flexGrow))),[15,5]);
     assert.deepEqual(await p.locator('.baseCell').first().evaluate(b=>[b.offsetWidth,b.offsetHeight]),[40,80]);
+    assert.deepEqual(await p.locator('.rankBoard').first().evaluate(board=>{
+      const [a,b,,,,c]=Array.from(board.querySelectorAll('.baseCell'),el=>el.getBoundingClientRect());
+      return [getComputedStyle(board).backgroundSize,b.left-a.left,c.top-a.top];
+    }),['40px 40px',40,80]);
     await snap('segments');
     const source=linkedUnits[0],destination=linkedUnits[1];
     const rider=source.models.find(m=>m.steps.some(s=>s.part==='Fur'&&s.done&&s.finish));
