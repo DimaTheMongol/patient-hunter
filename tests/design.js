@@ -158,13 +158,16 @@ async function run(phone){
             const toggle=p.locator('.formationCard[data-unit="'+card+'"]>.rosterRow').first();
             const arrow=()=>toggle.locator(':scope > svg').evaluate(el=>{
               const style=getComputedStyle(el);
-              return {fill:style.backgroundColor,stroke:style.stroke};
+              return {fill:style.backgroundColor,stroke:style.color,shadow:style.boxShadow,width:style.strokeWidth};
             });
             const opened=await arrow();
-            assert.equal(opened.fill,accent,theme+' expanded '+card);
-            assert.notEqual(opened.stroke,accent,theme+' contrasting chevron');
+            assert.equal(opened.stroke,({halo:'rgb(138, 81, 0)',night:'rgb(255, 204, 108)'})[theme]||accent,theme+' expanded '+card);
+            assert.equal(opened.fill,'rgba(0, 0, 0, 0)');
+            assert.equal(opened.shadow,'none');
             await toggle.click();
-            assert.equal((await arrow()).fill,'rgba(0, 0, 0, 0)',theme+' folded '+card);
+            const folded=await arrow();
+            assert.notEqual(folded.stroke,opened.stroke);
+            assert.equal(folded.width,opened.width);
             await toggle.click();
             assert.deepEqual(await arrow(),opened,theme+' reopened '+card);
             const corners=await p.locator('.rosterMap').first().evaluate(el=>getComputedStyle(el,'::after').backgroundImage);

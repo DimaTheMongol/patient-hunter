@@ -48,7 +48,7 @@ b,strong{font-weight:600}
  --accent:#036b9e;--on:#fff;--warm:#155a7c;--glow:#32b6fc33;--glass:#fcffff75;
  --banner:#e9f7ff;--aura:#a2dafa;--map:#2783b2;--chart:#106e9b;--grid:#4688bb22;
  --good:#067566;--danger:#ac3528;--shadow:#487ba015;--pattern:#2d85af09;
- --gold:#8a5100;--army-edge:#87c3db;--map-edge:#abd4e0;
+ --gold:#8a5100;--open-arrow:var(--gold);--army-edge:#87c3db;--map-edge:#abd4e0;
  --page-bg:radial-gradient(ellipse at 48% 10%,#fff,transparent 72%),var(--prism),linear-gradient(135deg,#cdebf5,#ebf3ff) fixed;
  --hero-bg:radial-gradient(ellipse 45% 120% at 76% 48%,var(--aura),transparent 79%),linear-gradient(115deg,#f9fdffe6,#dff4ffc9);
  --army-bg:var(--prism),linear-gradient(104deg,#d1f1ff,#f6ffff 54%,#b9e4f6);
@@ -65,7 +65,7 @@ b,strong{font-weight:600}
  --accent:#63eaff;--on:#001925;--warm:#78e4ff;--glow:#20e8ff38;--glass:#000a11a6;
  --banner:#031421;--aura:#074356;--map:#5de5ff;--chart:#86f3ff;--grid:#42ddff24;
  --good:#82e9d6;--danger:#ffb082;--shadow:#0006;--pattern:#42cfff09;
- --gold:#ffcc6c;--army-edge:#227887;--map-edge:#1a5969;
+ --gold:#ffcc6c;--open-arrow:var(--gold);--army-edge:#227887;--map-edge:#1a5969;
  --hero-bg:repeating-linear-gradient(0deg,#3bc2ff08 0 1px,transparent 1px 4px),radial-gradient(ellipse 42% 100% at 76% 50%,var(--aura),var(--banner));
  --army-bg:linear-gradient(110deg,#08343e,#04181e);
  --map-bg:radial-gradient(ellipse,#06343e,#03151d);
@@ -961,7 +961,7 @@ h1,.rosterGame>summary{text-shadow:var(--title-shadow,none)}
 .rosterRow:hover,.rosterRow:focus-visible{background:var(--strong)}
 .rosterRow:focus-visible{outline-offset:-3px}
 .rosterRow>svg{color:var(--icon)}
-.formationCard[open]>.rosterRow>svg{color:var(--on);stroke-width:2.6;background:var(--accent);box-shadow:0 0 0 2px var(--accent);border-radius:var(--radius-small)}
+.formationCard[open]>.rosterRow>svg{color:var(--open-arrow,var(--accent))}
 .rosterMap{position:relative;background:var(--map-bg);box-shadow:inset -1px 0 var(--map-edge);height:98px;overflow:hidden}
 .rosterMap:after{
  content:"";position:absolute;pointer-events:none;inset:5px;
