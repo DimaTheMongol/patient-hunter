@@ -1,0 +1,10 @@
+.foundSessions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
+.foundSession{display:grid;gap:12px;padding:var(--panel-inset);border:1px solid var(--edge);border-radius:var(--radius-card);background:var(--card);overflow-wrap:anywhere;min-width:0;grid-template-columns:minmax(0,1fr)}
+.foundSession h2{font-size:var(--type-heading)}
+.foundSession img{max-width:100%;max-height:280px;justify-self:center;border-radius:var(--radius-control)}
+.foundSession .tip{margin:0}
+.foundPart{border-top:1px solid var(--edge);padding-top:12px;display:grid;gap:8px;min-width:0;font-size:var(--type-label)}
+.foundPart .paints:empty{display:none}
+.foundPart summary{padding-block:8px;color:var(--cyan);cursor:pointer;font-weight:600}
+.foundPart details{color:var(--sub)}
+.foundSessions+button{margin-top:16px}

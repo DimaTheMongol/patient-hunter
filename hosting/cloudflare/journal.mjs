@@ -70,6 +70,7 @@ export class Journal extends DurableObject {
       CREATE TABLE IF NOT EXISTS photos (hash TEXT PRIMARY KEY, body BLOB, published INTEGER DEFAULT 0, created INTEGER);
       CREATE TABLE IF NOT EXISTS journal_parts (version INTEGER, part INTEGER, body TEXT, PRIMARY KEY(version,part));
       CREATE TABLE IF NOT EXISTS active_photos (hash TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS unmatched_scans (code TEXT PRIMARY KEY, condition TEXT NOT NULL);
     `);
     this.sql.exec('INSERT OR IGNORE INTO current VALUES(1,0,?,NULL)',JSON.stringify(Desk.fresh()));
   }
@@ -124,6 +125,24 @@ export class Journal extends DurableObject {
       return new Response(row.body,{headers:{...defaults,'Content-Type':'image/jpeg'}});
     }
     if(!edit)return fail('Unlock editing first.',403);
+    // Private inbox, independent of journal revisions, backups and public reads.
+    if(p==='/api/unmatched'&&['GET','PUT','DELETE'].includes(method)){
+      if(method!=='GET'){
+        if(Number(req.headers.get('content-length'))>256)return fail('Enter one barcode.');
+        const input=await req.json().catch(()=>null);
+        const code=typeof input?.code==='string'?Desk.barcode(input.code):'';
+        if(!code)return fail('Enter a valid barcode.');
+        if(method==='DELETE')this.sql.exec('DELETE FROM unmatched_scans WHERE code=?',code);
+        else{
+          if(!Desk.modes.includes(input.condition))return fail('Choose a pot condition.');
+          const row=this.first('SELECT rev,data FROM current WHERE id=1');
+          if(input.rev!==row.rev)return fail('Another device saved a change. Reload before scanning.',409);
+          if(!this.readJournal(row.data).paintCodes?.[code])
+            this.sql.exec('INSERT OR IGNORE INTO unmatched_scans VALUES (?,?)',code,input.condition);
+        }
+      }
+      return reply(this.sql.exec('SELECT code,condition FROM unmatched_scans ORDER BY rowid DESC').toArray());
+    }
     if(method==='POST' && p==='/api/photo'){
       if(Number(req.headers.get('content-length'))>maxPhoto)return fail('Photo is too large.',413);
       const raw=await req.arrayBuffer();
@@ -178,6 +197,11 @@ export class Journal extends DurableObject {
     if(draft&&!Library.validDraft(JSON.parse(draft),db,Desk))return fail('Finish or discard the draft first.',409);
     this.ctx.storage.transactionSync(()=>{
       this.snapshot(row);
+      // Learning a code and recording its pot are one commit. A failed write
+      // leaves the code queued. Replaying the same revision cannot add a spare.
+      for(const code of Object.keys(db.paintCodes||{})){
+        if(!prev.paintCodes?.[code])this.sql.exec('DELETE FROM unmatched_scans WHERE code=?',code);
+      }
       const data=this.storeJournal(text,size,rev,db.photos);
       for(const hash of publish)this.sql.exec('UPDATE photos SET published=1 WHERE hash=?',hash);
       this.sql.exec('UPDATE current SET rev=?, data=?, draft=? WHERE id=1',rev,data,draft);

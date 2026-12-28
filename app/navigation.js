@@ -8,7 +8,8 @@ const Navigation=(()=>{
   function link(key){
     const q=new URLSearchParams();
     const set=(key,value)=>{if(value)q.set(key,value)};
-    if(key==='bench'&&unit()){
+    if(key==='home')JournalSearch.write(q);
+    else if(key==='bench'&&unit()){
       set('unit',db.unit);
       if(db.selection.length!==unit().models.length)set('models',db.selection.join(','));
       set('stage',phase.toLowerCase());
@@ -28,12 +29,16 @@ const Navigation=(()=>{
   }
   function read(key,q){
     const text=k=>q.get(k)||'';
-    if(key==='units'){
+    if(key==='home')JournalSearch.read(q);
+    else if(key==='units'){
       Formation.switchTo(text('view'));
       Formation.restore(q);
       collectionQuery=text('q');
       facets={};
-      for(const k of groupFields)if(text(k)&&groupOptions(k).includes(text(k)))facets[k]=text(k);
+      for(const k of groupFields)if(text(k)){
+        const match=groupOptions(k).find(name=>k==='tag'?name.toLowerCase()===text(k).toLowerCase():name===text(k));
+        if(match)facets[k]=match;
+      }
     }else if(key==='rack'){
       search=text('q');
       rackSort=Object.hasOwn(C.rackOrders,text('sort'))?text('sort'):'colour';

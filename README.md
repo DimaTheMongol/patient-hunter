@@ -16,11 +16,21 @@ Bookmark [Workbench](https://patient-hunter.space/workbench), [Collection](https
 
 Use Back and Forward to revisit sections, model selections and stages. Changing a filter updates the current link in place. Refresh returns to the same view. Temporary dialogs such as the scanner close on refresh. An unfinished private step keeps its original models when you resume it.
 
+## Find and repeat work
+
+- **Home → Search history** searches published sessions across units by paint, component, scheme, title and notes. Open **Where used** from a pot to filter by that exact paint. Search terms appear in the address. Archived logs remain readable.
+- **Workbench → Project supplies** checks remaining work. **Another pack** includes completed coats too. Check uncertain stock separately from the shopping list. This checks whether a paint is available, not the volume required.
+- **Workbench → Recipe versions** lets you insert a one-off or named variation before returning to shared instructions. Choose **New revision** to keep the original. Pin a unit to pause shared updates, then review before resuming.
+- **Collection → Import units** accepts CSV or pasted spreadsheet data. Download the template, check suggested groups, bases, recipe links and duplicates, and select the rows to save together. Up to 500 rows, 50 models per row and 1 MB per file, subject to journal capacity.
+- **Edit unit → Archive** requires the displayed confirmation phrase. Archived units stay readable under **Collection → Archived units**. They leave active totals and stop sharing recipe changes. Only eligible mistakes without history can be removed from there, with a second typed confirmation.
+- **Paint rack → Correct pot** lets you review a duplicate or wrong identification, then remove or reassign just that pot. Changing a future barcode match is optional. Historical recipes stay intact.
+- **Import backup** checks model milestones and photo availability before showing the replacement preview. Resolve any reported unit or model errors before proceeding.
+
 ## First session
 
 1. Open **Sign in** and paste your private owner code. Do this once in each browser. The cookie lasts up to 180 days unless you sign out, clear browser data or rotate the code. Anyone with the code can edit. Store it in a password manager and keep it out of screenshots, notes and issues.
 2. Choose **New unit → Scan box barcode** or type a few letters in **Unit name** and tap a suggestion. Check the count, which defaults to one. Picking an army fills in game and faction. Choose a tribe, clan or sept if applicable. Tap tags to add or remove them, or use **All tags**. Each model inherits unit details. Use the pencil in **Collection → Model list** for individual overrides. Filter or search by name, game, notes, stage or #tag.
-3. Select the models you are working on. In **Priming**, choose **Log step**. Enter paints, method, coverage and a photo. Check the suggested supplies and leave a reminder. Choose **Save & next** to publish the entry.
+3. Select the models you are working on. In **Priming**, choose **Log step**. Enter paints, method, coverage and a photo. Check the suggested supplies and leave a reminder. Choose **Save** to finish or **Save & next** to continue on the same models with the next applicable coat or a fresh entry for this part. Photos do not carry over.
 4. Switch freely between priming, basecoats, washes, highlights, varnish and basing. **Log step** creates a new entry in the current stage and keeps pending instructions open. **Plan steps** lists work for later. Tap **Log** beside a specific instruction to complete it. **Log together** covers multiple parts. **History** shows the most recent work first.
 5. To pause, wait for **Private draft saved**. Choose **Resume draft** to continue on either device. Finish or discard this draft before switching models. Open idle pages check for changes every 30 seconds and on return.
 6. Choose **Paint rack → Check a list** to paste or import paint names and quantities. Only the missing quantities are proposed. Confirm physical condition while logging a step using **Add my pot** or an existing pot. **Log only / borrowed** leaves stock unchanged.
@@ -134,7 +144,7 @@ The same controls work for tribes, septs, chapters and other army groups. You ca
 
 For a bag of paints, choose **Paint rack → Bulk scan**. Pick a condition once or leave **Needs checking** for a quick count. Tap **Live camera**, hold up one barcode at a time and wait for the result before moving on. Each recognised paint new to the rack saves immediately. Tap **+1 pot** for another physical pot of a colour already recorded. **Undo last** removes the last addition in this batch.
 
-Before tapping **Done**, open **Match unknown barcodes**. Choose the digits from a label, search for a product name or code, verify the result and save it. The journal remembers the link. Unmatched codes stay in the scanner only for this session. Each save requires a connection.
+Unknown codes and their original pot condition stay in a private queue across devices. Rescan and tap **Match this pot** or open **Match unknown barcodes**. Correct the suggestion, save to learn a match, or dismiss the code. No photos are uploaded by the scanner. This queue is separate from journal exports. Each save needs a connection.
 
 For one item, choose **Paint rack → Scan one** or use **Scan** in a step. Choose **Live camera**, **Take or choose photo** or enter the digits. Keep the vertical bars facing you with a little blank space on both ends. For a curved pot, hold it at the camera’s focusing distance in soft light.
 
@@ -161,9 +171,11 @@ Choose **Report an issue**. Anyone can read published issues in the public GitHu
 
 ## Development
 
+See [automated checks](docs/ci.md), [kit reference sources](reference/PRODUCTS.md) and [40K credits](docs/KITS40K.md).
+
 Follow the [interface guide](docs/design.md) for typography, controls and layout. Run `node tests/design.js` to check all three themes in mobile WebKit and desktop Chrome.
 
-Use Node.js 22.13 or later with node:sqlite. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 21 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
+Use Node.js 22.13 or later with node:sqlite. Install the pinned packages with `npm ci --ignore-scripts`. Run `node tools/package.js` followed by `node --test tests/*.test.js`. The package step builds the ZXing scanner and packages 30 files to `output/patient-hunter.space`. The old standalone file links to the hosted journal.
 
 Run this fixture locally with Wrangler 4, Playwright, WebKit and Chrome. The example code below works only in the isolated local test instance. Never use it as a production credential.
 

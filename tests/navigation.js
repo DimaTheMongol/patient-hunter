@@ -146,6 +146,23 @@ async function check(mobile){
     assert.equal(await p.locator('.rosterRow').count(),1);
     await nav('units');await p.click('[data-v=list]');
     assert.equal(await p.locator('.modelrow').count(),1);
+    await p.click('[data-act=resetFilters]');
+    await p.fill('#collectionQuery','Warhammer 40,000');
+    await p.selectOption('[data-facet=army]','Orks');
+    await p.selectOption('[data-facet=tag]','Warlord');
+    assert.deepEqual(await p.locator('.modelrow [data-act=single]').evaluateAll(xs=>xs.map(x=>x.dataset.v)),[boss.models[0].id]);
+    const roleUrl=p.url();
+    await p.reload();await p.waitForSelector('.modelrow');
+    assert.equal(p.url(),roleUrl);
+    await p.click('[data-v=formations]');
+    assert.deepEqual(await p.locator('.baseCell:enabled').evaluateAll(xs=>xs.map(x=>x.dataset.model)),[boss.models[0].id]);
+    await p.goBack();await p.waitForSelector('.modelrow');
+    assert.equal(p.url(),roleUrl);
+    assert.equal(await p.inputValue('[data-facet=tag]'),'Warlord');
+    await p.click('[data-act=resetFilters]');
+    assert.equal(await p.locator('.modelrow').count(),31);
+    await p.selectOption('[data-facet=tag]','Musician');
+    assert.equal(await p.locator('.modelrow [data-act=single]').getAttribute('data-v'),riders.models[1].id);
     // A role filter narrows a unit. An individual army override splits that
     // same unit into distinct rows even without an active filter.
     const peer=D.unit(riders.name,2,army);

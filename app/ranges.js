@@ -79,6 +79,41 @@ const Ranges=(()=>{
     return all.find(a=>a.game===game)||all[0];
   }
   function fromKit([name,army,tags]){return {name,...armyInfo(army),tags:[...tags]}}
+  // Suggestions only. Never turn a roster entry into an invented retail code.
+  const node=typeof module!=='undefined'&&module.exports;
+  const oldWorld=node?require('./kits-old-world'):OldWorldKits;
+  const references=oldWorld.map(([name,army,character])=>({
+    name,...armyInfo(army,'The Old World'),tags:character?['Character']:[]
+  }));
+  const forty=node?require('./kits40k'):Kits40K;
+  const fortyBases=new Map();
+  for(const item of forty){
+    references.push({...armyInfo(item.army,'40K'),...item});
+    if(item.base)fortyBases.set(item.army+'|'+key(item.name),item.base);
+  }
+  const baseSizes=new Map([
+    ['goblinwolfchariots','50×100 mm rectangle'],['goblinwolfchariot','50×100 mm rectangle'],
+    ['goblinwolfriders','25×50 mm rectangle'],['goblinwolfridermob','25×50 mm rectangle']
+  ]);
+  function suggestedBase(u){
+    if(u.game==='40K')return fortyBases.get(u.army+'|'+key(u.name))||'';
+    if(u.game==='The Old World'&&u.army==='Orc & Goblin Tribes')return baseSizes.get(key(u.name))||'';
+    return '';
+  }
+  const indexes=new WeakMap();
+  function index(products){
+    if(!indexes.has(products)){
+      const pool=[...Object.values(products.kits).map(fromKit),...references];
+      indexes.set(products,pool.map(item=>({item,k:key(item.name),full:key(item.army+item.name)})));
+    }
+    return indexes.get(products);
+  }
+  function exactKit(products,name,game,army){
+    const q=key(name);
+    const found=index(products).filter(({k,item})=>k===q&&(!game||item.game===game)&&(!army||item.army===army));
+    if(new Set(found.map(({item})=>item.game+'|'+item.army)).size!==1)return null;
+    return found[0].item;
+  }
   function unitCode(db,code,products){
     const old=db.units.findLast(u=>u.barcode===code);
     if(old)return {name:old.name,game:old.game||'',army:old.army||'',faction:old.faction||'',tribe:old.tribe||'',tags:[...(old.tags||[])]};
@@ -88,16 +123,18 @@ const Ranges=(()=>{
     const q=key(name);
     if(q.length<2)return [];
     const known=[...db.units].reverse().map(({name,game,army,faction,tribe,tags})=>({name,game,army,faction,tribe,tags}));
-    const pool=known.concat(Object.values(products.kits).map(fromKit));
+    const pool=known.map(item=>({item,k:key(item.name),full:key(item.army+item.name)})).concat(index(products));
     const variants={nob:'Nobz',orknob:'Nobz',orknobz:'Nobz',orkboyz:'Boyz',wolfriders:'Goblin Wolf Riders',firewarrior:'Fire Warriors',taucommander:'T’au Commander'};
     const seen=new Set();
-    return pool.filter(x=>{
-      const k=key(x.name),id=k+'|'+key(x.game)+'|'+key(x.army)+'|'+key(x.tribe);
+    return pool.filter(({item:x,k,full})=>{
+      if(!(k.includes(q)||full.includes(q)||x.name===variants[q]||Math.abs(k.length-q.length)<=2&&near(k,q)))return false;
+      const id=k+'|'+key(x.game)+'|'+key(x.army)+'|'+key(x.tribe);
       if(seen.has(id))return false;
       seen.add(id);
-      return k.includes(q)||key(x.army+x.name).includes(q)||x.name===variants[q]||near(x.name,name);
-    }).sort((a,b)=>Number(key(b.name)===q)-Number(key(a.name)===q)).slice(0,4);
+      return true;
+    }).sort((a,b)=>score(b)-score(a)).slice(0,6).map(({item})=>item);
+    function score({k,item}){return k===q?5:item.name===variants[q]?4:k.startsWith(q)?3:k.includes(q)?2:1}
   }
-  return {games,armies,tribes,tags,key,unique,match,near,armyInfo,suggest,unitCode,savedFor,rememberChoice};
+  return {games,armies,tribes,tags,key,unique,match,near,armyInfo,suggest,exactKit,suggestedBase,unitCode,savedFor,rememberChoice};
 })();
 if(typeof module!=='undefined')module.exports=Ranges;

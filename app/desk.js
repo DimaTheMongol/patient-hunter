@@ -15,6 +15,7 @@ let db, tab='home', undo, draft=null, progress=false, search='', filter='', pend
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const day=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const paths={
+  archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
   formation:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   airbrush:'M2 10h15l3 2-3 2H2m4-4L4 4h7l-2 6m2 4 2 6h3l-1-6m5-6 2-1m-1 5h2m-3 4 2 1',
   spraycan:'M8 8h9l1 3v10H7V11l1-3Zm2-1V4h5v3M7 12h11M3 5H1m3-2L2 2m2 5L2 8',
@@ -57,7 +58,9 @@ const paths={
 };
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 const editOnly=new Set(['manageParts','editComponent','deleteComponent','renameComponent','removeComponent','scheme','saveScheme','markScheme','reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
-for(const action of ['fixScheme','moveLog','clearLog','confirmLogChange','followStep','editScope','saveScope','renameStep','saveStepTitle'])editOnly.add(action);
+for(const action of ['fixScheme','moveLog','clearLog','confirmLogChange','followStep','editScope','saveScope','renameStep','saveStepTitle','complete','saveNext'])editOnly.add(action);
+for(const action of ['reviewArchive','confirmArchive'])editOnly.add(action);
+for(const action of Object.keys(RecipeVersions.actions))editOnly.add(action);
 // One glyph per action, including buttons rendered with different labels.
 const actionIcons=Object.freeze({
   addPot:'plus',newUnit:'plus',findPaint:'plus',finishes:'plus',followStep:'plus',insert:'plus',log:'plus',logRow:'plus',create:'plus',
@@ -96,7 +99,7 @@ const navs=[['home','Home','book'],['bench','Workbench','dial'],['units','Collec
 
 function toast(msg){
   const t=$('#toast');t.textContent=msg;t.className='on';clearTimeout(timer);
-  if(undo&&['Unit resized','Models moved','Saved to journal','Step deleted','Part deleted','Scheme deleted','Part renamed','Scheme renamed'].includes(msg))t.insertAdjacentHTML('beforeend',btn('undo','Undo',''));
+  if(undo&&['Unit archived','Unit restored','Archived unit removed','Unit resized','Models moved','Saved to journal','Step deleted','Part deleted','Scheme deleted','Part renamed','Scheme renamed','Pot corrected','Pot removed'].includes(msg))t.insertAdjacentHTML('beforeend',btn('undo','Undo',''));
   timer=setTimeout(()=>t.className='',3300);
 }
 function error(e){
@@ -386,15 +389,17 @@ function continueProject(id){
   if(step){step.open=true;step.scrollIntoView({block:'start'})}
 }
 function journalHome(){
+  if(JournalSearch.active())return JournalSearch.page();
+  const findLogs=btn('searchHistory','Search history','search','secondary');
   const logs=C.recentLogs(db);
-  if(!db.units.length)return empty();
+  if(!db.units.length)return empty()+(db.archivedUnits?.length?findLogs:'');
   const photos=logs.filter(x=>x.step.done.photo).slice(0,4);
   const gallery=photos.length?'<section class="journalGallery"><h2>Recent photos</h2><div>'+photos.map(x=>
     '<button data-act="journalEntry" data-v="'+x.step.done.id+'"><img src="'+db.photos[x.step.done.photo]+'" alt="'+esc(journalTitle(x))+'"><span>'+esc(x.unit.loreName||x.unit.name)+'</span></button>').join('')+'</div></section>':'';
   const recent=logs.length?'<div class="recentLogs">'+journalCard(logs[0],true)+
     (logs.length>1?'<div class="earlierLogs">'+logs.slice(1,4).map(x=>journalCard(x)).join('')+'</div>':'')+'</div>':
     sub('Saved painting steps and photos will appear here.');
-  return `<div class="journalHome"><div class="pageTitle"><h1>Painting journal</h1></div>${gallery}
+  return `<div class="journalHome"><div class="pageTitle"><h1>Painting journal</h1>${findLogs}</div>${gallery}
     <section><h2>Recent entries</h2>${recent}</section>
     ${projectCards(logs)}
     ${editor?'<section class="journalLinks"><div class="actions">'+btn('newUnit','New unit','','secondary')+btn('scan','Bulk scan','','secondary','bulk')+'</div></section>':''}</div>`;
@@ -405,9 +410,9 @@ function journalEntry(id){
   show(journalTitle(item),sub(unitLabel(item.unit)+' · '+s.pass+' · '+modelCount(item.models.size))+
     entryHTML({...s,sessionSteps:item.unit.models.flatMap(m=>m.steps.filter(step=>step.done?.id===id))}),btn('openRecipe','Open recipe','dial','primary',id));
 }
-function openRecipe(id){
+function openRecipe(id,matchedItem){
   if(draft)return draftBlock();
-  const item=C.recentLogs(db).find(x=>x.step.done.id===id);
+  const item=matchedItem||C.recentLogs(db).find(x=>x.step.done.id===id);
   close();
   C.focus(db,item.unit,[...item.models]);
   phase=item.step.pass;tab='bench';render(true,true);
@@ -462,7 +467,7 @@ function bench(){
   ${recent?.next?`<div class="reminder"><b>Next time</b> ${esc(recent.next)}</div>`:''}
    ${rows.length?'<div class="orderHeading"><small>'+countSteps(rows.length)+'</small><div class="links">'+btn('toggleSteps','Expand all','down')+(rows.length>1?btn('sortSteps','Reorder','layers'):'')+'</div></div>':''}
   <div class="timeline">${stepList(rows,chosen)||sub(editor?(phase==='Priming'?'Log the primer, application method and coverage, or plan the steps first.':'Log a step now or add instructions to plan this stage.'):'No entries in this stage yet.')}</div>
-  <div class="rowActions">${btn('history','View history','circle')}</div>
+  <div class="rowActions">${btn('history','View history','circle')}${btn('versions',u.recipePin?'Pinned recipe':'Recipe versions','branch')}</div>
   </div>
   <aside>
   ${g.length===1&&m.notes?`<section class="paper"><h2>${esc(modelLabel(m))}</h2>${sub(m.notes)}</section>`:''}
@@ -555,7 +560,7 @@ function stepRow(row,i,chosen){
   const part=parts.length===1&&genericPart(row.part,row.pass)?'Whole model':parts.join(' / ');
   const progress=schemeProgress(row),resolved=count-row.waiting.length;
   const brief=resolved+' / '+count+(groups.some(g=>g.skipped)?' resolved':' complete');
-  const caption=[modelCount(count),names.length>1?names.length+' schemes':names[0],paints.join(' · ')].filter(Boolean).join(' · ');
+  const caption=[row.variationName,modelCount(count),names.length>1?names.length+' schemes':names[0],paints.join(' · ')].filter(Boolean).join(' · ');
   return `<details class="step variantStep ${state}" data-step="${row.id}">
     <summary title="${esc(title)}"><span class="node">${String(i+1).padStart(2,'0')}</span>
     <span class="steptext"><span class="stepMeta"><b>${esc(part)}</b><small>${brief}</small></span>
@@ -613,7 +618,8 @@ const sub=t=>`<p class="tip">${esc(t)}</p>`;
 const groupFields=['game','faction','army','tribe','tag'];
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 function groupOptions(k){
-  return C.unique(db.units.flatMap(u=>[u,...u.models].flatMap(item=>k==='tag'?item.tags||[]:item[k]||[]))).sort((a,b)=>a.localeCompare(b));
+  if(k==='tag')return C.collectionTags(db.units);
+  return C.unique(db.units.flatMap(u=>[u,...u.models].flatMap(item=>item[k]||[]))).sort((a,b)=>a.localeCompare(b));
 }
 const organisation=Choices.form,readGroup=Choices.read;
 function chips(g){
@@ -624,8 +630,9 @@ function chips(g){
 }
 function unitsPage(){
   const filters=groupFields.map(k=>`<select data-facet="${k}" aria-label="Filter by ${k}"><option value="">All ${k==='army'?'armies':k+'s'}</option>${opts(groupOptions(k),facets[k],k==='tag'?Choices.tagLabel:esc)}</select>`).join('');
-  return `<div class="pageTitle"><h1>Collection</h1>${btn('newUnit','New unit','','primary')}</div>
-    ${db.units.length?`<div class="collectionFilters"><input type="search" id="collectionQuery" placeholder="Find models, units or tags…" aria-label="Search collection" value="${esc(collectionQuery)}">${filters}${btn('resetFilters','Clear')}</div>`:''}
+  return `<div class="pageTitle"><h1>Collection</h1><div class="links">${db.archivedUnits?.length?btn('archives','Archived units · '+db.archivedUnits.length,'archive'):''}${editor?btn('importUnits','Import units','file','secondary'):''}${btn('newUnit','New unit','','primary')}</div></div>
+    ${db.units.length?`<div class="collectionFilters"><input type="search" id="collectionQuery" placeholder="Find units, games or #roles…" aria-label="Search collection" aria-describedby="collectionHelp" value="${esc(collectionQuery)}">${filters}${btn('resetFilters','Clear')}</div>
+      <p class="tip" id="collectionHelp">Search matches partial words. Filters match exactly. Tags include character types and special roles.</p>`:''}
     ${db.units.length?Formation.tabs():''}<div id="collectionResults">${collectionResults()}</div>`
 }
 function collectionResults(){
@@ -638,7 +645,7 @@ function collectionResults(){
   });
 }
 let rackFilters={},closedGroups=new Set(),rackSort='colour';
-const rackNames=()=>C.unique(db.pots.map(x=>x.name).concat(db.units.flatMap(u=>C.supplies(u.models))));
+const rackNames=()=>C.rackNames(db);
 function rackPage(){
   const choices=rackNames().map(n=>C.paintGroup(palette.get(n)));
   const {count,content}=rackList();
@@ -655,7 +662,7 @@ function rackPage(){
 function rackTile(name){
   const p=palette.get(name),{state,pots,counts,restock,warnings}=C.stock(db,name);
   const levels=C.modes.filter(k=>counts[k]).map(k=>counts[k]+' × '+C.potLabels[k]);
-  const detail=esc([name,productInfo(p),...levels,...warnings].join(' · '));
+  const detail=esc([name,productInfo(p),...(pots.length?levels:['No pot recorded']),...warnings].join(' · '));
   const maker=[p?.brand||'Personal',p?.code].filter(Boolean).join(' · ');
   const status=!pots.length?'No pot':restock?(state==='Low'?'Restock soon':counts.Empty?'Empty · replace':'Replace'):
     state==='Ready'&&warnings.length?'Spare available':
@@ -778,7 +785,8 @@ function editUnit(id){
     field('Models','<input id="unitSize" inputmode="numeric" type="number" min="1" max="50" value="'+u.models.length+'">')+'</div>'+
     '<div id="unitSuggestions"></div>'+loreField(u)+'<div id="resizeOptions"></div>'+characterField(u,true)+Formation.baseField(u)+
     sub('Units share recipes when product, game, faction, army, tribe and tags match. A lore name or base change keeps the link.')+organisation(u)+
-    '</div><div id="resizeReview" hidden></div>',primary('updateUnit','Save unit',id));
+    '<details><summary>Archive options</summary>'+sub('Archive the entire saved unit, including all models. Save any edits first. You can restore it later or remove a mistaken entry from the archive.')+
+    btn('reviewArchive','Review archive','archive','secondary','archive|'+id)+'</details></div><div id="resizeReview" hidden></div>',primary('updateUnit','Save unit',id));
   $('#unitSize').oninput=()=>resizeOptions(u);
 }
 function modelSummary(u,m){
@@ -1000,6 +1008,7 @@ function supplyPanel(g){
   const {used,planned}=C.stageSupplies(g,phase,recipeModels());
   const section=(label,names)=>names.length?'<p class="supplyLabel">'+label+'</p>'+names.map(n=>paintRow(n)).join(''):'';
   return '<section class="paper stageSupplies"><div class="sectionhead"><h2>'+icon('pots',19)+'Supplies · '+esc(phase)+'</h2></div>'+
+    btn('projectSupplies','Project supplies','layers','plain wide')+
     (section('Used',used)+section('Planned',planned)||sub('Paints from logged or planned steps will appear here.'))+'</section>';
 }
 const defaultPart=(pass=phase)=>({Priming:'Primer',Varnish:'Varnish',Basing:'Base'})[pass]||'General';
@@ -1134,6 +1143,7 @@ function savePlan(i){
   return change(d=>{
     for(const m of C.planTargets(d,row)){
       const s=m.steps.find(x=>x.id===row.id&&!x.done);
+      if(s.title!==title||s.part!==part)delete s.pinnedRecipe;
       if(s.title!==title)s.paints=paints;
       if(s.part!==part){
         delete s.finish;
@@ -1289,6 +1299,7 @@ async function resolvePending(local){
 }
 function noteState(msg){if($('#draftStatus'))$('#draftStatus').textContent=msg}
 function keep(){
+  $('#continuationNotice')?.remove();
   draft=structuredClone(editing);
   dirtyDraft=true;
   rememberPending();
@@ -1316,16 +1327,18 @@ function draftBlock(){
   show('A step is in progress',sub('Finish your draft or discard it before changing models or their recipes.'),primary('draft','Resume draft')+btn('discard','Discard draft'));
 }
 function use(name){
-  const pots=C.stock(db,name).pots.filter(p=>C.inUse(p.status));
+  // Every new use, including scans and reused plans, follows the same rule.
+  // Never resolve an ambiguous choice by preferring an open pot over a spare.
+  const pots=C.stock(db,name).pots.filter(p=>C.onRack(p.status));
   return {name,pot:pots.length===1?pots[0].id:'',status:''};
 }
-function startLog(chosen=[]){
+function startLog(chosen=[],continuation=null){
   if(draftFailure)return reviewPending();
   if(draft)editing=structuredClone(draft);
   else {
-    const s=chosen[0],ids=s?C.unique(chosen.flatMap(r=>r.waiting)):db.selection;
+    const s=chosen[0],ids=s?C.unique(chosen.flatMap(r=>r.waiting)):continuation?.ids||db.selection;
     const title=chosen.length>1?phase+' · '+chosen.length+' parts':s?.title||(phase==='Priming'?'Prime the model':'');
-    const part=s?C.unique(chosen.map(r=>r.part)).join(', '):defaultPart();
+    const part=s?C.unique(chosen.map(r=>r.part)).join(', '):continuation?.part||defaultPart();
     const recipe=chosen.length===1?s.recipe:null;
     editing={unit:unit().id,ids,pass:phase,keys:C.unique(chosen.map(r=>r.id)),step:s?.id||'',title,part,
       selection:[...db.selection],scheme:s&&chosen.length===1?s.finish||'':'',
@@ -1333,7 +1346,19 @@ function startLog(chosen=[]){
       uses:C.plannedUses(chosen,use),
       removed:[],note:recipe?.note||'',next:'',photo:'',reuse:!!recipe};
   }
-  logForm();
+  logForm(!!continuation);
+}
+// Follow only the models just painted, even when the Workbench shows the whole unit.
+// Rebuild the plan after sync so exclusions, shared recipes and earlier skips apply.
+function continueLog(previous,eventId){
+  // A draft can be resumed after viewing a different stage.
+  if(phase!==previous.pass){phase=previous.pass;render(false,true)}
+  const ids=previous.variantIds||previous.ids;
+  const plan=C.planned(models().filter(m=>ids.includes(m.id)),recipeModels()).filter(s=>C.pass(s)===phase);
+  const last=plan.findLastIndex(row=>row.events.some(event=>event.id===eventId));
+  const parts=plan.filter(row=>row.events.some(event=>event.id===eventId)).map(row=>row.part);
+  const next=plan.slice(last+1).flatMap(row=>row.variants).find(v=>v.waiting.length&&parts.includes(v.part));
+  startLog(next?[next]:[],{ids,part:parts[0]||defaultPart()});
 }
 function logSchemes(e){
   const groups=new Map();
@@ -1353,11 +1378,12 @@ function variantPicker(e){
     '<option value="all" '+(e.allSchemes?'selected':'')+'>All schemes · same recipe</option></select>')+
     sub('Choosing one scheme leaves the others pending under this same step.');
 }
-function logForm(){
+function logForm(continuing=false){
   const e=editing;
   const action=e.event?'Updating '+esc(e.pass)+(e.split?' · '+esc(e.split.finish||'Unassigned')+' only':''):e.step?esc([e.title,e.scheme].filter(Boolean).join(' · ')):esc(e.pass)+' · New entry';
   const who=e.ids.length<=3?e.ids.map(i=>esc(modelLabel(modelBy(i)))).join(', '):e.ids.length+' models';
   show(e.event?'Edit log':e.pass==='Priming'?'Log priming':'Log step',`<div class="context"><strong>${action}</strong><p>${who} · ${esc(unit().name)}</p></div>
+  ${continuing===true?'<div id="continuationNotice" class="rowActions"><small role="status">Saved · '+(e.step?'Next planned step':'New entry for this part')+'</small>'+btn('undo','Undo')+'</div>':''}
   ${e.reuse?sub("Shared recipe loaded. Saving records progress only for the pending models shown above."):""}
   ${e.event?sub('Changes apply to the original '+e.ids.length+' model'+(e.ids.length===1?'':'s')+'. Stock and the log date stay unchanged.'+(e.keys.length>1?' This shared log covers '+e.keys.length+' parts. Each part keeps its own instruction.':'')):''}
   ${!e.step?(e.keys?.length>1?'':partPicker('logPart',e.part,e.pass))+field('Title',input('logTitle',e.title,'Painting note')):sub((genericPart(e.part,e.pass)?'':e.part+' · ')+(e.pass||phase)+'. Remove any paints you did not use.')}
@@ -1370,7 +1396,7 @@ function logForm(){
   <datalist id="brushSizes">${opts(['Small','Medium','Large','XL','10/0','5/0','3/0','000','00','0','1','2','3','4','5','6','8','10','12'])}</datalist><div id="uses">${usesHTML()}</div>
   ${field('Next time (optional)',input('logNext',e.next,'What should you do next?',500))}
   <div class="rowActions">${btn('discard','Discard draft')}<small role="status" id="draftStatus"></small></div><div id="draftReview"></div>`,
-  primary('complete',e.event?'Save changes':'Save & next'));
+  e.event?primary('complete','Save changes'):btn('complete','Save','','secondary')+primary('saveNext','Save & next'));
   draftStatus();
 }
 function photoHTML(){
@@ -1400,9 +1426,14 @@ function setTool(i,method){
 }
 function useWarning(u){
   const {pots}=C.stock(db,u.name);
-  const items=pots.map(p=>p.id===u.pot?{...p,status:u.status||C.afterUse(p.status)}:p);
-  if(u.pot==='new')items.push({name:u.name,status:u.status||'Open'});
-  return potWarning(C.stock({pots:items},u.name));
+  const i=pots.findIndex(p=>p.id===u.pot);
+  const status=u.status||C.afterUse(pots[i]?.status);
+  const items=pots.map((p,j)=>j===i?{...p,status}:p);
+  if(u.pot==='new')items.push({name:u.name,status});
+  const label=i>=0?potLabel(pots[i],i):u.pot==='new'?'New pot':'';
+  const preview=label?'After saving · '+label+' → '+C.potLabels[status]:
+    pots.length>1?'Choose a pot to update it. Log only leaves stock unchanged.':'Log only · Stock stays unchanged.';
+  return sub(preview)+potWarning(C.stock({pots:items},u.name));
 }
 function paintParts(u,i,steps){
   if(!steps.length)return '';
@@ -1437,7 +1468,7 @@ function usesHTML(){
     <option value="">Log only / borrowed</option>
     ${pots.map((p,j)=>`<option value="${p.id}" ${p.id===u.pot?'selected':''}>${esc(potLabel(p,j))} · ${esc(C.potLabels[p.status])}</option>`).join('')}
     <option value="new" ${u.pot==='new'?'selected':''}>Add my pot</option></select>
-    ${u.pot?`<select aria-label="Condition of ${esc(u.name)}" data-condition="${i}">${conditionOptions(u.status||C.afterUse(found?.status),['Fresh','Half','Low','Empty','Dry','Expired','Open'])}</select>`:''}</div><div class="useAdvice" aria-live="polite">${useWarning(u)}</div>${!u.pot&&pots.length>1?sub('Choose the pot you used to update its level. Log only leaves stock unchanged.'):''}`}</div>`
+    ${u.pot?`<select aria-label="Condition of ${esc(u.name)}" data-condition="${i}">${conditionOptions(u.status||C.afterUse(found?.status),['Fresh','Half','Low','Empty','Dry','Expired','Open'])}</select>`:''}</div><div class="useAdvice" aria-live="polite">${useWarning(u)}</div>`}</div>`
   }).join('')||sub('No paint selected. Add a name to the note or pick a paint.');
 }
 function productInfo(p,withHex=false){
@@ -1445,38 +1476,45 @@ function productInfo(p,withHex=false){
   return p?[p.brand,p.range,withHex&&p.hex,p.source==='Estimate'&&'Estimated'].filter(Boolean).join(' · '):'Personal';
 }
 const resultLimits={rack:24,catalogue:24};
-function paintSearch(log=true){
+for(const action of ['correctPot','removePot','replacePot','confirmPotCorrection'])editOnly.add(action);
+function paintSearch(log=true,correction=null){
   const controls='<div class="paintFilters"><select id="brand" aria-label="Paint brand"><option value="">All brands</option>'+opts(['Citadel','Warhammer','Vallejo','AK','AMMO by MIG','Personal'])+'</select>'+
     '<select id="category" aria-label="Product type"><option value="">All products</option>'+opts(['Primers','Pigments','Washes','Paints'])+'</select></div>';
-  show(log?'Choose a paint':'Add paint',(log?'':btn('scan','Scan a barcode','','secondary','rack'))+
-    field('Paint or material',input('paintQuery','','Name, brand, code or hex'))+controls+'<div id="matches"></div>',log?btn('returnLog','Back to step','back'):'');
+  const intro=correction?PotCorrections.description(correction)+sub('Choose the correct paint below, or remove a duplicate pot.')+
+    '<div class="links">'+btn('removePot','Remove pot','trash','plain deleteLink')+'</div>':log?'':btn('scan','Scan a barcode','','secondary','rack');
+  const back=correction?btn('pot','Back to pots','back','plain',correction.name):log?btn('returnLog','Back to step','back'):'';
+  show(correction?'Correct pot':log?'Choose a paint':'Add paint',intro+
+    field('Paint or material',input('paintQuery','','Name, brand, code or hex'))+controls+'<div id="matches"></div>',back);
+  if(correction)$('#matches').dataset.correction=correction.id;
   matches();
-  if(!log)$('#paintQuery').focus();
+  if(!log&&!correction)$('#paintQuery').focus();
 }
-function paintMatch(p,log){
+function paintMatch(p,log,correction){
   const stock=log?C.stock(db,p.name):null;
   const selected=log&&editing.uses.some(u=>u.name===p.name);
   const status=selected?'In step':stock?.pots.length?({Check:'Needs checking',Low:'Running low',Ready:'Ready',Missing:'Unavailable'}[stock.state]):'';
   const detail=status?'<small class="status '+(selected?'ready':stock.state.toLowerCase())+'">'+status+'</small>':'';
-  return '<button class="potrow" data-act="choosePaint" data-v="'+esc(p.name)+'" '+(selected?'disabled':'')+'>'+dot(p.name,true)+
-    '<span class="grow"><strong>'+esc(p.name)+'</strong><small>'+esc(productInfo(p,true))+'</small>'+detail+'</span>'+icon(selected?'check':'plus',16)+'</button>';
+  return '<button class="potrow" data-act="'+(correction?'replacePot':'choosePaint')+'" data-v="'+esc(p.name)+'" '+(selected?'disabled':'')+'>'+dot(p.name,true)+
+    '<span class="grow"><strong>'+esc(p.name)+'</strong><small>'+esc(productInfo(p,true))+'</small>'+detail+'</span>'+icon(correction?'next':selected?'check':'plus')+'</button>';
 }
 function matches(more){
   if(more)resultLimits[more]+=40;
   else resultLimits.rack=resultLimits.catalogue=24;
   const q=$('#paintQuery').value.trim();
   const log=!!sheet.querySelector('[data-act=returnLog]');
-  const list=C.searchPaints(listPaints(),q,$('#brand').value,$('#category').value);
+  const id=$('#matches').dataset.correction,correction=id&&db.pots.find(p=>p.id===id);
+  const choices=correction?listPaints().filter(p=>p.name!==correction.name):listPaints();
+  const list=C.searchPaints(choices,q,$('#brand').value,$('#category').value);
   const rack=log?C.rackPaints(db,list):[],owned=new Set(rack);
   const other=rack.length?list.filter(p=>!owned.has(p)):list;
   const exact=q&&(list.some(p=>C.normal(p.name)===C.normal(q)||p.productId&&C.lookup(p.title)===C.lookup(q))||list[0]?.codes?.includes(C.lookup(q)));
-  const custom=q&&!exact?btn('choosePaint','Add custom “'+esc(q)+'”','plus','plain',q):'';
+  const custom=q&&!exact&&!correction?btn('choosePaint','Add custom “'+esc(q)+'”','plus','plain',q):'';
   function section(key,title,items){
     if(!items.length)return '';
     const limit=resultLimits[key];
     return '<section data-results="'+key+'">'+
       (log?'<h3>'+title+' <span>'+items.length+'</span></h3>':'')+
-      items.slice(0,limit).map(p=>paintMatch(p,log)).join('')+
+      items.slice(0,limit).map(p=>paintMatch(p,log,correction)).join('')+
       (items.length>limit?btn('morePaints','Show more','down','wide secondary',key):'')+'</section>';
   }
   const count=list.length+(list.length===1?' match':' matches');
@@ -1507,7 +1545,7 @@ async function photo(file){
     }
   }finally{if(t===readToken)photoReading=false}
 }
-async function complete(){
+async function complete(continuePainting=false){
   if(photoReading)throw Error('Your photo is still loading.');
   if($('#logPartChoice'))editing.part=requireText(readPart('logPart',editing.pass));
   if($('#logScheme')&&!val('logScheme'))throw Error('Choose a scheme or apply the same recipe to all.');
@@ -1518,20 +1556,25 @@ async function complete(){
   }
   if(editing.step&&!editing.uses.length&&!editing.note.trim()&&!editing.photo)throw Error('Add a note or confirm the paint used.');
   if(!editing.step&&!editing.note.trim()&&!editing.photo&&!editing.uses.length&&(!editing.title.trim()||editing.title==='Prime the model'))throw Error('Add a paint, a photo, a title or a note.');
-  return change(d=>C.finishLog(d,editing),'Saved to journal',{clear:true,top:true});
+  const previous=editing;
+  let event;
+  await change(d=>{event=C.finishLog(d,previous)},'Saved to journal',{clear:true,top:!continuePainting,keepForm:continuePainting});
+  if(continuePainting&&event)continueLog(previous,event.id);
 }
 function showPot(name){
+  const usage=btn('searchHistory','Where used','search','plain',name);
   if(!editor){
     const p=palette.get(name);
     const pots=C.stock(db,name).pots;
-    return show(name,swatch(name)+sub(productInfo(p,true))+potWarning(C.stock(db,name))+
+    return show(name,swatch(name)+sub(productInfo(p,true))+usage+potWarning(C.stock(db,name))+
       (pots.map((v,i)=>sub(potLabel(v,i)+' · '+C.potLabels[v.status]+' · checked '+day(v.checked)+(v.used?' · used '+day(v.used):''))).join('')||sub('No pot recorded.')));
   }
   const p=palette.get(name);
   const {pots}=C.stock(db,name);
   show(name,`<div class="sectionhead"><strong>${swatch(name)}</strong><small>${esc(productInfo(p,true))}</small></div>
+  ${usage}
   ${pots.length?'':sub('No pot recorded. Add one if you have it at home.')}
-  ${pots.map((v,i)=>`<section class="potDetail"><strong>Pot ${i+1}</strong><small>Checked ${day(v.checked)}${v.used?' · Used '+day(v.used):''}</small>
+  ${pots.map((v,i)=>`<section class="potDetail"><strong>Pot ${i+1}</strong><small>Checked ${day(v.checked)}${v.used?' · Used '+day(v.used):''} ${btn('correctPot','Correct pot','edit','plain',v.id,'Correct pot '+(i+1))}</small>
     <select aria-label="Pot ${i+1} condition" data-potid="${v.id}">${conditionOptions(v.status)}</select>
     <input aria-label="Pot ${i+1} label" data-potlabel="${v.id}" maxlength="50" value="${esc(v.label||'')}" placeholder="Optional label, e.g. Desk or spare"></section>`).join('')}
   <div class="potAdd">${field(pots.length?'Add more':'Quantity','<input id="potQuantity" type="number" inputmode="numeric" min="0" max="100" value="'+(pots.length?0:1)+'">')}
@@ -1568,23 +1611,36 @@ function settings(){
     ${btn('snapshots','Restore an earlier version','circle','wide secondary')}
     <div class="links">${btn('backup','Export backup','save','primary')+btn('restore','Import backup','file','secondary')}</div>`:''}
     <h3>About Patient Hunter</h3>${sub('An independent painting journal inspired by Sa’cea. Colour swatches are approximate. This project is unaffiliated with Games Workshop.')}
-    <p class="tip">Barcode scanning uses <a href="/zxing-licenses.txt" target="_blank" rel="noopener">ZXing JS</a>. Photos are decoded on this device. Product matches are suggestions.</p><details><summary>Paint catalogue & credits</summary><p>Miniature Painter Pro · Citadel, Vallejo, AK Interactive, Real Colors and AMMO by MIG. Paintdex supplies approximate Warhammer Tone Pro swatches. Supplementary pigment swatches use Railwaymates references or estimates marked “est.”</p><pre>${esc(paintLicence)}</pre></details>`);
+    <p class="tip">Barcode scanning uses <a href="/zxing-licenses.txt" target="_blank" rel="noopener">ZXing JS</a>. Photos are decoded on this device. Product matches are suggestions.</p><details><summary>Catalogue & credits</summary><p>Old World names adapted from <a href="https://github.com/nthiebes/old-world-builder">Old World Builder</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). 40K names and base suggestions adapted from <a href="https://github.com/wn-mitch/40kdc-data">40kdc core data</a>, © 2026 Alpaca Software and community contributors (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Check suggested bases against your kit.</p><p>Miniature Painter Pro · Citadel, Vallejo, AK Interactive, Real Colors and AMMO by MIG. Paintdex supplies approximate Warhammer Tone Pro swatches. Supplementary pigment swatches use Railwaymates references or estimates marked “est.”</p><pre>${esc(paintLicence)}</pre></details>`);
 }
 async function snapshots(){
   if(draft)return draftBlock();
   const rows=await Library.api('backups');
   show('Earlier versions',rows.map(r=>btn('snapshot','Version '+r.rev+' · '+new Date(r.at).toLocaleString('en-GB'),'circle','wide secondary',r.rev)).join('')||sub('Restore points will appear after your first save.'));
 }
-function reviewBackup(copy,label){
-  pending=Library.validate(copy,C,true);
-  const count=(n,word)=>n+' '+word+(n===1?'':'s');
-  show('Restore this version?',sub(label+' contains '+count(copy.units.length,'unit')+', '+count(copy.pots.length,'pot')+' and '+count(Object.keys(copy.photos).length,'photo')+'. This replaces the shared journal on every device. The current version will be backed up.'),primary('replace','Restore for everyone')+btn('close','Cancel'));
+async function reviewBackup(source,label){
+  show('Checking backup',sub('Checking all model milestones, records and photos before restoring…'),btn('close','Cancel'));
+  const review=sheet.querySelector('.inside');
+  try{
+    const {copy,counts}=await Library.preflightRestore(await source,db,C);
+    if(!review.isConnected||!sheet.open)return;
+    pending=copy;
+    const rows=counts.map(({label,total,added,removed})=>
+      '<p><strong>'+label+' · '+total+'</strong><br>'+added+' added · '+removed+' removed</p>').join('');
+    show('Restore this version?',sub(label)+rows+
+      sub('Totals include archived units. Existing records with the same ID will also revert to their saved contents.')+
+      sub('This replaces the shared journal on every device. The current version will be backed up.'),
+      primary('replace','Restore for everyone')+btn('close','Cancel'));
+  }catch(e){
+    if(review.isConnected&&sheet.open)show('Cannot restore backup',sub(e.message),btn('close','Close'));
+  }
 }
 async function replaceJournal(){
   const confirm=$('[data-act=replace]');
   confirm.textContent='Restoring…';confirm.disabled=true;
   try{
-    await change(async d=>Object.assign(d,{paintCodes:{},savedChoices:[]},await Library.restoreMedia(structuredClone(pending))),'Journal restored',{tab:'bench',top:true});
+    const source=pending;
+    await change(async d=>Object.assign(d,{paintCodes:{},savedChoices:[],archivedUnits:[]},await Library.restoreMedia({...source,photos:{...source.photos}})),'Journal restored',{tab:'bench',top:true});
   }finally{
     confirm.textContent='Restore for everyone';confirm.disabled=false;
   }
@@ -1603,13 +1659,20 @@ async function backup(){
 }
 async function restore(file){
   if(!file)return;
-  const data=JSON.parse(await file.text());
-  if(data.format!=='patient-hunter-2')throw Error('Choose a backup from the shared journal.');
-  reviewBackup(data.db,'Backup from '+day(data.date));
+  const field=$('#restore');
+  let data;
+  try{data=JSON.parse(await file.text())}
+  catch{throw Error('This file could not be read. Choose a JSON backup from Patient Hunter.')}
+  if(!field?.isConnected||field.files[0]!==file)return;
+  if(data?.format!=='patient-hunter-2')throw Error('Choose a backup from the shared journal.');
+  await reviewBackup(data.db,'Backup from '+day(data.date));
 }
 const val=id=>$('#'+id).value.trim();
 function requireText(s){ if(!s)throw Error('Enter a name.');return s }
 const actions={
+  ...RecipeVersions.actions,
+  archives:UnitArchive.list,archivedDetails:UnitArchive.details,reviewArchive:UnitArchive.review,confirmArchive:UnitArchive.confirm,
+  projectSupplies:()=>ProjectSupplies.open(),
   recoverDraft:reviewPending,usePending:()=>resolvePending(true),useWebsite:()=>resolvePending(false),
   copyDraft:async b=>{
     const box=b.previousElementSibling;
@@ -1618,6 +1681,8 @@ const actions={
     catch{b.textContent='Copy the selected text'}
   },
   journalEntry,openRecipe,continueProject,
+  searchHistory:JournalSearch.open,exitHistory:JournalSearch.exit,foundRecipe:JournalSearch.view,
+  moreHistory:JournalSearch.more,allHistory:JournalSearch.allPaints,
   fixScheme:i=>reviewLogChange(i,'sync'),moveLog:i=>reviewLogChange(i,'move'),clearLog:i=>reviewLogChange(i,'clear'),confirmLogChange,
   reviewDelete,confirmDelete:id=>draft?draftBlock():change(d=>C.deleteStep(d,id),'Step deleted'),
   editLog,editPlan,savePlan,sortSteps,saveOrder,toggleSteps,renameStep,saveStepTitle,
@@ -1629,18 +1694,19 @@ const actions={
   close,
   clearRack:()=>{filter='';search='';rackFilters={};closedGroups.clear();render()},
   tab:Navigation.visit,
-  access:unlock, logout, snapshots, snapshot:async v=>reviewBackup(await Library.api('backups/'+v),'Version '+v),
+  access:unlock, logout, snapshots, snapshot:v=>reviewBackup(Library.api('backups/'+v),'Version '+v),
   resetFilters:()=>{collectionQuery='';facets={};render()},
   settings,backup,
   issues:()=>IssueReport.open(navs.find(n=>n[0]===tab)[1]),
   restore:()=>draft?draftBlock():show('Restore a backup','<input type="file" id="restore" accept=".json,application/json">'),
   replace:replaceJournal,
-  undo:()=>draft?draftBlock():change(d=>Object.assign(d,{paintCodes:{},savedChoices:[]},undo),'Undone',{noUndo:true}),
+  undo:()=>draft?draftBlock():change(d=>Object.assign(d,{paintCodes:{},savedChoices:[],archivedUnits:[]},undo),'Undone',{noUndo:true}),
   pickUnit:()=>show('Choose a unit',db.units.map(u=>btn('pick',esc(unitLabel(u)+' · '+modelCount(u.models.length)),'layers','secondary wide',u.id)).join('')+btn('newUnit','New unit','','wide')),
   pick:v=>openUnit(v,false),single:v=>openUnit(v,true),
   select:selection,
   all:()=>document.querySelectorAll('.choose').forEach(el=>el.checked=true),
   setSelection:()=>focusModels(unit(),Array.from(document.querySelectorAll('.choose:checked'),el=>el.value)),
+  importUnits:()=>!editor?unlock():draft?draftBlock():UnitImport.open(),
   newUnit,create:()=>{
     const count=Number(val('count'));
     if(!Number.isInteger(count)||count<1||count>50)throw Error('Choose between 1 and 50 models.');
@@ -1716,14 +1782,7 @@ const actions={
   method:v=>setTool(...v.split('|')),morePaints:matches,
   choosePaint:n=>{
     editing.removed=editing.removed.filter(x=>x!==n);
-    if(!editing.uses.some(u=>u.name===n)){
-      const chosen=use(n);
-      if(!editing.event&&!chosen.pot){
-        const pots=C.stock(db,n).pots.filter(p=>C.onRack(p.status));
-        if(pots.length===1)chosen.pot=pots[0].id;
-      }
-      editing.uses.push(chosen);
-    }
+    if(!editing.uses.some(u=>u.name===n))editing.uses.push(use(n));
     keep();logForm()
   },
   removeUse:i=>{editing.removed.push(editing.uses.splice(Number(i),1)[0].name);keep();$('#uses').innerHTML=usesHTML()},
@@ -1736,7 +1795,9 @@ const actions={
     catch(e){if(e.status===409&&draft)draftFailed(e);throw e}
     db.rev=result.rev;draft=null;editing=null;close();render();
   },
-  complete,
+  complete:()=>complete(),saveNext:()=>complete(true),
+  correctPot:PotCorrections.start,removePot:()=>PotCorrections.review(null),
+  replacePot:PotCorrections.review,confirmPotCorrection:PotCorrections.confirm,
   pot:showPot,savePots:n=>change(d=>{
     for(const el of document.querySelectorAll('[data-potid]')) {
       const p=d.pots.find(p=>p.id===el.dataset.potid);
@@ -1789,6 +1850,7 @@ document.addEventListener('input',e=>{
   if(el.id==='name'&&$('#unitSuggestions'))Choices.suggest();
   if(el.id==='collectionQuery'){collectionQuery=el.value;$('#collectionResults').innerHTML=collectionResults();Navigation.sync()}
   if(el.id==='rackSearch'){search=el.value;refreshRack()}
+  if(el.id==='journalQuery')JournalSearch.update(el.value);
   if(el.id==='paintQuery')matches();
   if(el.hasAttribute('data-setting')){
     const u=editing.uses[el.dataset.tool],key=el.dataset.setting;

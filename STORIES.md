@@ -84,7 +84,7 @@
 - I can browse by paint type and combine colour family, maker, type, stock and text filters.
 - I can sort each type by colour wheel, lightness, paint name or hex code and bookmark the result.
 - I can see stock warnings for logged and planned paints in each stage.
-- I can keep scanning new colours hands-free, add spares with a tap, undo additions and match unknown codes before leaving the batch.
+- I can keep scanning new colours hands-free, add spares with a tap, undo additions and match unresolved codes later from another device.
 - I can scan a barcode with the camera, choose a photo or type the digits to identify a paint.
 - I can teach the journal a missing barcode, update an existing pot or explicitly add another.
 - I can scan a paint during a painting step and review stock before saving it.
@@ -94,10 +94,19 @@
 - I can switch between Sa’cea, Hologram and Night watch per browser.
 - I can prepare a GitHub bug report or suggestion on the site and submit it on GitHub.
 
+### Repeat projects and maintain inventory
+
+- I can find a published recipe by paint or note and return to its models.
+- I can preview and correct a bulk unit import, including duplicate units.
+- I can review a shopping list for remaining work or another pack.
+- I can save named variations, pin a version and resume shared updates after review.
+- I can archive units, restore them or remove an unpainted mistake with typed confirmation.
+- I can correct stock and future barcode links without editing paint history.
+- I can save and continue the next coat for the same selection.
+- I can preview a validated restore before replacing the journal.
+
 ## Approved backlog
 
 | Priority | User story | First acceptance check |
 | --- | --- | --- |
-| P2 | I can import a miniature collection from a spreadsheet or pasted list. | Preview model counts, grouping and possible duplicates before confirming. |
-| P2 | I can reuse a versioned recipe and name a variant for a character. | Insert extra steps, return to the common recipe and keep completed history unchanged. |
-| P3 | Recognise printed names on damaged or missing labels. | Evaluate on-device text recognition after the barcode workflow has been tried with real pots. |
+| P3 | [Recognise printed names on damaged or missing labels](docs/label-reading.md). | Evaluate on-device text recognition after the barcode workflow has been tried with real pots. |

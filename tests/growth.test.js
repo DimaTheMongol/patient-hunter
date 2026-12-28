@@ -1,31 +1,12 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const {DatabaseSync}=require('node:sqlite');
 const Desk=require('../app/core');
 const Library=require('../app/storage');
 
-// Exercise the real Durable Object implementation against an isolated, in-memory
-// SQLite database. Only the Worker binding and HTTP transport are stand-ins.
+const workerFixture=require('./worker-fixture');
 function fixture(t){
-  const src=fs.readFileSync(require.resolve('../hosting/cloudflare/journal.mjs'),'utf8');
-  const sqlite=new DatabaseSync(':memory:');
-  t.after(()=>sqlite.close());
-  const sql={exec(query,...params){
-    if(query.includes('CREATE TABLE'))return sqlite.exec(query);
-    const rows=sqlite.prepare(query).all(...params);
-    return {toArray:()=>rows};
-  }};
-  const ctx={storage:{sql,transactionSync(fn){
-    sqlite.exec('BEGIN');
-    try{fn();sqlite.exec('COMMIT')}catch(e){sqlite.exec('ROLLBACK');throw e}
-  }}};
-  const DurableObject=class{constructor(ctx){this.ctx=ctx}};
-  const Journal=new Function('Desk','Library','DurableObject',
-    src.slice(src.indexOf('const defaults')).replace('export default {','const handler={')
-      .replace('export class Journal','class Journal')+'\nreturn Journal;')(Desk,Library,DurableObject);
-  const worker=new Journal(ctx,{});
+  const {worker,sqlite}=workerFixture(t);
   const requests=[];
   t.mock.method(global,'fetch',async (path,init)=>{
     if(init.body)requests.push(init.body);
@@ -47,6 +28,38 @@ function largeJournal(){
   }
   return db;
 }
+
+test('Private scan inbox survives interruptions, deduplicates codes and commits with the matching pot',async t=>{
+  const {worker}=fixture(t),api=Library.api;
+  const code='12345670',other='96385074',scan={code,condition:'Half',rev:0};
+  for(const method of ['GET','PUT','DELETE']){
+    const response=await worker.fetch(new Request('https://local.test/api/unmatched',{method}));
+    assert.equal(response.status,403);
+  }
+  await assert.rejects(api('unmatched','PUT',{...scan,code:'12345671'}),{status:400});
+  await assert.rejects(api('unmatched','PUT',{...scan,condition:'invalid'}),{status:400});
+  await api('unmatched','PUT',scan);
+  await api('unmatched','PUT',{...scan,condition:'Fresh'});
+  const first=[{code,condition:'Half'}];
+  assert.deepEqual(await api('unmatched'),first);
+  const publicState=await worker.fetch(new Request('https://local.test/api/journal'));
+  assert.ok(!(await publicState.text()).includes(code));
+  assert.deepEqual(await api('backups'),[]);
+  assert.equal((await api('unmatched','PUT',{...scan,code:other}))[0].code,other);
+  assert.deepEqual(await api('unmatched','DELETE',{code:other}),first);
+  const {db}=await api('journal');
+  assert.equal(db.rev,0);
+  assert.equal(db.pots.length,0);
+  Desk.rememberPaint(db,code,'Khorne Red');
+  db.pots.push(Desk.paint('Khorne Red','Half'));
+  await assert.rejects(api('journal','PUT',{rev:1,db}),{status:409});
+  assert.deepEqual(await api('unmatched'),first);
+  await api('journal','PUT',{rev:0,db});
+  await assert.rejects(api('journal','PUT',{rev:0,db}),{status:409});
+  await assert.rejects(api('unmatched','PUT',scan),{status:409});
+  assert.deepEqual(await api('unmatched','PUT',{...scan,rev:1}),[]);
+  assert.equal((await api('journal')).db.pots.length,1);
+});
 
 test('Grow an inline journal, edit a unit and pot incrementally, preserve history and roll back',async t=>{
   const {worker,requests,sqlite}=fixture(t);

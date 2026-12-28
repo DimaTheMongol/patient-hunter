@@ -6,24 +6,49 @@ const Scanner=(()=>{
   const $s=s=>panel.querySelector(s);
   const button=(id,text,cls='secondary')=>'<button type="button" class="'+cls+'" data-scan="'+id+'">'+text+'</button>';
   const title=()=>context==='bulk'?'Bulk scan':context==='kit'?'Scan a kit':'Scan a paint';
-  let last='',added=[],unknown=new Set(),batchCondition;
+  let last='',added=[],unknown=new Map(),batchCondition,queueRequest=0;
   const known=digits=>db.paintCodes?.[digits]||Products.paints[digits];
+  async function inbox(method='GET',digits){
+    const id=++queueRequest;
+    const payload=digits?{code:digits,condition:$s('#batchCondition')?.value,rev:db.rev}:undefined;
+    const rows=await Library.api('unmatched',method,payload);
+    if(id!==queueRequest)return;
+    unknown=new Map(rows.map(row=>[row.code,row.condition]));
+    renderQueue();
+  }
+  function renderQueue(){
+    const box=$s('#unmatchedList');
+    if(!box)return;
+    const expanded=box.querySelector('details')?.open;
+    box.innerHTML=unknown.size?'<details class="unmatched" '+(expanded?'open':'')+'><summary>Match unknown barcodes ('+unknown.size+')</summary>'+
+      sub('Private · newest first. Scan a pot again to bring up its match button, or choose a code below.')+
+      [...unknown.keys()].map(s=>button('match'+s,s.slice(0,-4)+' <strong>'+s.slice(-4)+'</strong>')).join('')+'</details>':'';
+  }
   function bulkResult(name,message){
     $s('#batchResult').innerHTML='<strong>'+added.length+' saved</strong> · '+esc(message)+
       (name?'<div class="scanMatch">'+swatch(name)+button('extra',icon('plus')+'Add 1 pot')+'</div>':'')+
       (added.length?button('undoPot',icon('undo')+'Undo last · '+esc(added.at(-1).name),'plain'):'')+
-      (unknown.size?'<details class="unmatched"><summary>Match unknown barcodes ('+unknown.size+')</summary>'+
-        sub('Choose a code to identify it before closing this batch.')+[...unknown].map(s=>button('match'+s,s)).join('')+'</details>':'');
+      (unknown.has(last)?button('matchLast',icon('search')+'Match this pot','wide secondary'):'');
   }
   async function bulkSave(digits,extra=false){
     if(busy||progress||!digits||!extra&&digits===last)return;
     last=digits;
     const name=known(digits);
     if(!name){
-      unknown.add(digits);bulkResult('','Unknown · '+digits+'. Set aside to match later in this batch.');tell('Ready for the next barcode.');return;
+      busy=true;
+      try{
+        $s('.scanError').textContent='';
+        bulkResult('','Unknown · saving barcode…');
+        await inbox('PUT',digits);
+        bulkResult('','Unknown · '+digits+'. Saved for later.');
+        tell('Ready for the next barcode.');
+      }catch(e){
+        last='';bulkResult('','Barcode not confirmed.');pause('Scan again to retry.');fail(e);
+      }finally{busy=false}
+      return;
     }
     const count=C.stock(db,name).pots.length;
-    if(count&&!extra){bulkResult(name,count+' already on rack. Tap +1 for a spare.');tell('Ready for the next barcode.');return}
+    if(count&&!extra){bulkResult(name,count+' already on rack. Tap Add 1 pot for a spare.');tell('Ready for the next barcode.');return}
     const pot=C.paint(name,$s('#batchCondition').value);
     busy=true;
     try{
@@ -50,6 +75,7 @@ const Scanner=(()=>{
     if(video)video.srcObject=null;
   }
   function hide(){
+    queueRequest++;unknown.clear();
     stop();panel.close();panel.innerHTML='';
   }
   function layout(body,footer=''){
@@ -67,8 +93,8 @@ const Scanner=(()=>{
     if(!editor)return;
     stop();context=type;code='';paintName='';liveMatch=false;
     const bulk=type==='bulk';
-    if(!resume){last='';added=[];unknown=new Set();batchCondition='Check'}
-    layout((bulk?sub('New colours save automatically. Tap +1 for spares.')+
+    if(!resume){last='';added=[];unknown.clear();batchCondition='Check'}
+    layout((bulk?sub('New colours save automatically. Add 1 pot for spares. Unknown codes wait here across devices.')+
       field('Condition for this batch','<select id="batchCondition">'+conditionOptions(batchCondition)+'</select>'):'')+
       '<div class="viewfinder">'+icon('barcode',65)+'<video muted playsinline autoplay></video><i></i></div>'+
       '<p id="scanStatus" role="status">'+(bulk?'Show one upright barcode at a time.':'Centre the barcode with the bars upright. The image stays on this device.')+'</p>'+
@@ -76,10 +102,14 @@ const Scanner=(()=>{
       '<div class="scanButtons">'+button('camera',icon('camera')+' Live camera','primary')+
       '<label class="secondary fileLabel">'+icon('file')+' Take or choose photo<input id="barcodeFile" type="file" accept="image/*"></label></div>'+
       '<div class="manualCode"><input id="barcodeNumber" inputmode="numeric" autocomplete="off" maxlength="22" aria-label="Barcode digits" placeholder="Or enter the digits">'+button('check','Look up')+'</div>'+
-      '<small class="privacy">EAN-13, EAN-8 and UPC-A · Decoded locally by ZXing</small>');
+      '<small class="privacy">EAN-13, EAN-8 and UPC-A · Decoded locally by ZXing</small>'+
+      (bulk?'<div id="unmatchedList"></div>':''));
     if(bulk){
       $s('.dialoghead button').outerHTML=button('close','Done','primary');
       if(resume)bulkResult(known(last),'Tap Live camera to resume scanning.');
+      renderQueue();
+      const current=queueRequest+1;
+      inbox().catch(e=>{if(current===queueRequest)fail(e)});
     }
     if(!panel.open)panel.showModal();
     $s('#barcodeFile').onchange=e=>decodePhoto(e.target.files[0]);
@@ -146,7 +176,7 @@ const Scanner=(()=>{
     if(!code)throw Error('Check the digits. A valid barcode has 8, 12 or 13 digits and a matching check digit.');
     if(context==='bulk'){
       $s('#barcodeNumber').value='';
-      if(code===last){tell(known(code)?'Already read. Use +1 for another pot.':'Already in the unmatched list.');return}
+      if(code===last){tell(known(code)?'Already read. Use Add 1 pot for a spare.':'Already in the unmatched list.');return}
       return bulkSave(code);
     }
     liveMatch=!!stream;
@@ -163,6 +193,7 @@ const Scanner=(()=>{
   const mark=()=>'<div class="scanMark">'+icon('barcode')+code+button('retry',context==='bulk'?icon('back')+'Back to batch':icon('barcode')+'Scan again','plain')+'</div>';
   function identify(){
     layout(mark()+sub('Choose a paint once. The journal remembers it when you save.')+
+      (context==='bulk'?button('dismiss',icon('close')+'Dismiss this barcode','plain'):'')+
       field('Paint or material',input('identify','','Search for a paint…'))+'<div id="identifyList"></div>');
     const query=$s('#identify');
     query.oninput=()=>{
@@ -186,7 +217,7 @@ const Scanner=(()=>{
       sub(pots.length?pots.length+(pots.length===1?' pot already recorded.':' pots already recorded.'):'No pots recorded yet.')+
       (log?sub('Review stock and condition in the painting step before saving.'):
         field('Inventory action','<select id="whichPot">'+which+'</select>')+
-        field('Condition','<select id="scanCondition">'+conditionOptions(context==='bulk'?batchCondition:'Open')+'</select>')+
+        field('Condition','<select id="scanCondition">'+conditionOptions(context==='bulk'?unknown.get(code)||batchCondition:'Open')+'</select>')+
         '<div id="scanAdvice" aria-live="polite"></div>'),
       button('confirm',icon('check')+(log?'Use in step':'Save pot'),'primary')+(log||context==='bulk'?'':button('again',icon('check')+'Save & scan next')));
     if(!log){
@@ -197,7 +228,7 @@ const Scanner=(()=>{
         $s('#scanAdvice').innerHTML=potWarning(C.stock({pots:items},name));
       };
       $s('#whichPot').onchange=e=>{
-        $s('#scanCondition').value=pots.find(p=>p.id===e.target.value)?.status||(context==='bulk'?batchCondition:pots.length?'Sealed':'Open');
+        $s('#scanCondition').value=pots.find(p=>p.id===e.target.value)?.status||(context==='bulk'?unknown.get(code)||batchCondition:pots.length?'Sealed':'Open');
         advice();
       };
       $s('#scanCondition').onchange=advice;advice();
@@ -242,15 +273,22 @@ const Scanner=(()=>{
     try{
       if(action==='close'){
         if(context==='bulk'&&!$s('#batchCondition'))return open('bulk',true);
-        if(context==='bulk'&&unknown.size&&!window.confirm('Leave '+unknown.size+' unmatched barcode(s) behind? Saved pots will stay on the rack.'))return;
         hide();
       }
       if(action==='camera'){if(stream)pause('Camera stopped.');else await camera()}
       if(action==='check')await found($s('#barcodeNumber').value);
       if(action==='extra')await bulkSave(last,true);
       if(action==='undoPot')await undoPot();
-      if(action.startsWith('match')&&unknown.has(action.slice(5))){
-        stop();batchCondition=$s('#batchCondition').value;code=action.slice(5);identify();
+      if(action.startsWith('match')){
+        const selected=action==='matchLast'?last:action.slice(5);
+        if(!unknown.has(selected))return;
+        stop();batchCondition=$s('#batchCondition').value;code=selected;identify();
+      }
+      if(action==='dismiss'){
+        busy=true;
+        await inbox('DELETE',code);
+        if(code===last)last='';
+        return open('bulk',true);
       }
       if(action==='retry')open(context,context==='bulk');
       if(action==='change')identify();

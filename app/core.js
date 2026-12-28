@@ -166,24 +166,42 @@ const Desk = (() => {
     if(role.length>36)throw Error('Use up to 36 characters for the role.');
     m.specialRole=specialRoles(db).find(r=>r.toLowerCase()===role.toLowerCase())||role;
   }
+  // Search-only tags must never change the stored recipe identity.
+  function roleTags(u,m){
+    const derived=[];
+    if(u.character||m.character)derived.push('Character');
+    if(u.characterType)derived.push(u.characterType);
+    if(m.characterType)derived.push(m.characterType);
+    if(m.specialRole){
+      derived.push('Special',m.specialRole);
+      if(m.specialRole==='Banner bearer')derived.push('Standard bearer');
+    }
+    return derived;
+  }
+  function collectionTags(units){
+    const options=new Map();
+    for(const u of units)for(const m of u.models){
+      for(const name of [...groupsOf(u,m).tags,...roleTags(u,m)]){
+        if(!options.has(name.toLowerCase()))options.set(name.toLowerCase(),name);
+      }
+    }
+    return [...options.values()].sort((a,b)=>a.localeCompare(b));
+  }
+  const collectionGame=game=>game==='40K'?'Warhammer 40,000':game||'Unassigned game';
   function matchModel(u,m,term='',filter={}){
     const g=groupsOf(u,m);
-    if(u.character||m.character)g.tags.push('Character');
-    if(u.characterType)g.tags.push(u.characterType);
-    if(m.characterType)g.tags.push(m.characterType);
-    if(m.specialRole){
-      g.tags.push('Special',m.specialRole);
-      if(m.specialRole==='Banner bearer')g.tags.push('Standard bearer');
-    }
+    g.tags.push(...roleTags(u,m));
     if(Object.entries(filter).some(([k,t])=>t&&(k==='tag'?!g.tags.some(v=>v.toLowerCase()===t.toLowerCase()):g[k]!==t)))return false;
-    const fold=s=>s.toLowerCase().normalize('NFKD').replace(/['’\u0300-\u036f]/g,'');
-    const text=fold([u.name,u.loreName,m.name,m.notes,m.stage,milestone(m),g.game,g.faction,g.army,g.tribe,...g.tags].join(' '));
+    const fold=s=>s.toLowerCase().normalize('NFKD').replace(/['’\u0300-\u036f]/g,'')
+      .replace(/\b(warhammer[\s.,:–—-]*)?40[\s,.-]*(?:k|000)\b/g,(_,brand)=>brand?'warhammer 40k':'40k');
+    const text=fold([u.name,u.loreName,m.name,m.notes,m.stage,milestone(m),collectionGame(g.game),g.faction,g.army,g.tribe,...g.tags].join(' '));
     return fold(term).trim().split(/\s+/).every(t=>t.startsWith('#')
       ?g.tags.some(tag=>fold(tag).includes(t.slice(1))):text.includes(t));
   }
   const identityText=s=>(s||'').trim().replace(/\s+/g,' ').toLowerCase();
-  const unitKey=u=>JSON.stringify([...[u.name,u.game,u.faction,u.army,u.tribe].map(identityText),
+  const recipeFamily=u=>JSON.stringify([...[u.name,u.game,u.faction,u.army,u.tribe].map(identityText),
     unique((u.tags||[]).map(identityText)).sort()]);
+  const unitKey=u=>u.recipePin?u.id:recipeFamily(u);
   const peers=(db,u)=>db.units.filter(v=>unitKey(v)===unitKey(u));
   function matchingBase(db,u){
     const known=unique(db.units.filter(v=>v.id!==u.id&&identityText(v.name)===identityText(u.name)&&
@@ -191,22 +209,25 @@ const Desk = (() => {
     return known.length===1?known[0]:'';
   }
   function sharedSteps(u){
-    return u.models[0].steps.filter(s=>u.models.every(m=>m.steps.some(x=>x.id===s.id&&x.part===s.part&&x.pass===s.pass)));
+    return u.models[0].steps.filter(s=>!s.variationId&&u.models.every(m=>m.steps.some(x=>!x.variationId&&x.id===s.id&&x.part===s.part&&x.pass===s.pass)));
   }
   function instruction(s){
     return {id:s.id,part:s.part,pass:s.pass,title:s.title,detail:s.detail,
       ...(s.exceptSchemes?{exceptSchemes:[...s.exceptSchemes]}:{}),
       paints:!s.extra&&(s.finish||s.id===s.done?.id)?[]:[...s.paints]};
   }
-  // Carry only full-unit instructions across a match. Model records and events stay local.
-  function syncUnits(db){
+  function recipeGroups(db){
     const groups=new Map();
     for(const u of db.units){
       const key=unitKey(u);
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(u);
     }
-    for(const units of groups.values()){
+    return groups.values();
+  }
+  // Carry only full-unit instructions across a match. Model records and events stay local.
+  function syncUnits(db){
+    for(const units of recipeGroups(db)){
       if(units.length<2)continue;
       const library=new Map(),plan=new Map();
       for(const u of units){
@@ -306,10 +327,11 @@ const Desk = (() => {
   function recipeIndex(models){
     const index=new Map();
     for(const m of models)for(const s of m.steps){
-      if(!s.done||s.done.skipped)continue;
+      const source=s.done||(s.pinnedRecipe?.finish===(s.finish||'')?s.pinnedRecipe:null);
+      if(!source||source.skipped)continue;
       const key=recipeKey(s),previous=index.get(key);
       // A repeat session records progress. It must not replace the original instructions.
-      if(!previous||s.done.date<previous.date)index.set(key,s.done);
+      if(!previous||source.date<previous.date)index.set(key,source);
     }
     return index;
   }
@@ -346,7 +368,22 @@ const Desk = (() => {
       if(!step.done)row.waiting.push(m.id);
       else if(!row.events.some(e=>e.id===step.done.id))row.events.push(step.done);
     }
-    return [...map.values()].filter(Boolean).map(r=>{
+    // Model-only variations may first appear on a later model. Keep them at
+    // their actual insertion point when viewing the entire unit.
+    const ordered=[...map.values()].filter(Boolean);
+    for(const m of group){
+      let before=null;
+      for(let i=m.steps.length-1;i>=0;i--){
+        const step=m.steps[i],row=map.get(step.id);
+        if(!row)continue;
+        if(step.variationId&&before&&ordered.indexOf(row)>ordered.indexOf(before)){
+          ordered.splice(ordered.indexOf(row),1);
+          ordered.splice(ordered.indexOf(before),0,row);
+        }
+        before=row;
+      }
+    }
+    return ordered.map(r=>{
       const groups=new Map();
       r.variants.forEach((v,index)=>{
         const key=v.finish?recipeKey(v):v.variantKey;
@@ -382,7 +419,7 @@ const Desk = (() => {
       for(const pass of passes)rows.filter(row=>row.pass===pass).forEach((row,i)=>{
         for(const g of row.groups){
           const v=g.entries[0].v;
-          if(v.part!==part||shared&&(!v.finish||!g.recipe||seen.has(recipeKey(v))))continue;
+          if(v.part!==part||shared&&(v.variationId||!v.finish||!g.recipe||seen.has(recipeKey(v))))continue;
           seen.add(recipeKey(v));
           const name=v.finish||'';
           if(!schemes.has(name))schemes.set(name,[]);
@@ -438,7 +475,9 @@ const Desk = (() => {
     let target=db.units.find(v=>v.id===destination&&v!==u);
     if(destination==='new'){
       if(!loreName?.trim())throw Error('Name the new unit.');
-      const {models,formation,character,characterType,...metadata}=u;
+      // Named variations remain available through the recipe family without
+      // duplicating version IDs when splitting a unit.
+      const {models,formation,character,characterType,variations,...metadata}=u;
       const widths=rankWidths(moved.length,{wide:layout(u).widths[0]});
       target={...structuredClone(metadata),id:id(),models:[],loreName:loreName.trim(),
         formation:{widths,...(formation?.base?{base:formation.base}:{})}};
@@ -630,21 +669,37 @@ const Desk = (() => {
     if(!barcode(code)||!name)throw Error('Check the paint and barcode.');
     (db.paintCodes??={})[barcode(code)]=name;
   }
-  function supplies(models) {
-    return unique(models.flatMap(m=>m.steps.filter(s=>!s.done&&applies(s)).flatMap(s=>s.paints)));
+  // Look up instructions across matching units, but count only the selected models.
+  // Keep rows with unknown materials so a supply check can flag incomplete plans.
+  function requirements(models,unitModels=models,includeCompleted=false,phase=''){
+    const recipes=recipeIndex(unitModels);
+    const rows=[];
+    for(const m of models)for(const s of m.steps){
+      if((phase&&s.pass!==phase)||!applies(s)||s.done?.skipped||(!includeCompleted&&s.done))continue;
+      const source=s.done||recipes.get(recipeKey(s));
+      rows.push({modelId:m.id,id:s.id,part:s.part,title:s.title,pass:s.pass,finish:s.finish||'',
+        completed:!!s.done,paints:[...(source?.applied??source?.paints??s.paints)]});
+    }
+    return rows;
+  }
+  function supplies(models,unitModels=models){
+    return unique(requirements(models,unitModels).flatMap(s=>s.paints));
+  }
+  function rackNames(db){
+    const names=new Set(db.pots.map(p=>p.name));
+    for(const units of recipeGroups(db)){
+      for(const name of supplies(units.flatMap(u=>u.models)))names.add(name);
+    }
+    return [...names];
   }
   function stageSupplies(models,phase,unitModels=models){
-    const recipes=recipeIndex(unitModels);
-    const steps=models.flatMap(m=>m.steps.filter(s=>s.pass===phase&&applies(s)&&!s.done?.skipped));
-    const used=unique(steps.flatMap(s=>s.done?.applied??s.done?.paints??[]));
-    const planned=unique(steps.flatMap(s=>{
-      const recipe=recipes.get(recipeKey(s));
-      return s.done?[]:recipe?.applied??recipe?.paints??s.paints;
-    })).filter(name=>!used.includes(name));
+    const rows=requirements(models,unitModels,true,phase);
+    const used=unique(rows.filter(s=>s.completed).flatMap(s=>s.paints));
+    const planned=unique(rows.filter(s=>!s.completed).flatMap(s=>s.paints)).filter(name=>!used.includes(name));
     return {used,planned};
   }
   function releasePhoto(db,id){
-    if(id&&!db.units.some(u=>u.models.some(m=>m.steps.some(s=>s.done?.photo===id))))delete db.photos[id];
+    if(id&&![...db.units,...(db.archivedUnits||[])].some(u=>u.models.some(m=>m.steps.some(s=>s.done?.photo===id))))delete db.photos[id];
   }
   const currentFinish=(m,s)=>Object.hasOwn(m.choices,s.part)?m.choices[s.part]:'';
   function logOptions(db,row){
@@ -981,8 +1036,9 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {plannedUses,continuingProjects,componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {collectionGame,collectionTags,plannedUses,continuingProjects,componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
+          recipeFamily,sharedSteps,instruction,recipeIndex,recipeKey,
           recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
-          changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
+          changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,requirements,rackNames,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

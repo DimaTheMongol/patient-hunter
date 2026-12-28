@@ -4,6 +4,11 @@ const Choices=(()=>{
   const modal=document.createElement('dialog');
   modal.id='chooser';document.body.append(modal);
   let fields,parent,items,options,kind,recent;
+  // Track only defaults we supplied in this form. A removed and re-added tag is intentional.
+  const automatic=new Set(),removed=new Set();
+  let manualTribe,linkedKit,suggested=[],selectedKit='';
+  const kitKey=(name,group)=>[name,group.game,group.army].map(R.key).join('|');
+  const changedKit=()=>fields.barcode&&linkedKit&&kitKey($('#name').value,fields)!==linkedKit;
   const labels={game:'Game',army:'Army',faction:'Faction',tribe:'Tribe',tags:'Tags'};
   const tagLabel=t=>'#'+esc(t.trim().replace(/^#+/,''));
   const inheritedTag=t=>parent.tags?.some(n=>R.key(n)===R.key(t));
@@ -24,6 +29,13 @@ const Choices=(()=>{
       seen.add(key);return true;
     }).slice(0,3);
     fields={game:data.game||'',army:data.army||'',faction:data.faction||'',tribe:data.tribe||'',tags:[...(data.tags||[])],barcode:data.barcode||''};
+    automatic.clear();removed.clear();manualTribe=!!fields.tribe;suggested=[];selectedKit='';
+    linkedKit=fields.barcode?kitKey(data.name,fields):'';
+    // Saved units predate form tracking. Only infer defaults for an exact catalogue match.
+    if(data.name&&!parent.id){
+      const original=R.suggest({units:[]},data.name,Products).find(x=>kitKey(x.name,x)===kitKey(data.name,fields));
+      for(const t of original?.tags||[])if(fields.tags.some(n=>R.key(n)===R.key(t)))automatic.add(R.key(t));
+    }
     return '<div id="organisation">'+contents()+'</div>';
   }
   function contents(){
@@ -55,22 +67,29 @@ const Choices=(()=>{
       (chiplist?'<div class="tagGroup"><small>Suggested</small><div class="chips">'+chiplist+'</div></div>':'');
   }
   function draw(){
+    if(changedKit())fields.barcode='';
+    baseHint();
     $('#organisation').innerHTML=contents();
     refreshCharacterTypes(value('game'));
   }
   function read(){
     const copy=structuredClone(fields);
-    if(!copy.barcode)delete copy.barcode;
+    if(!copy.barcode||changedKit())delete copy.barcode;
     return copy;
   }
   function reuse(i){
+    manualTribe=true;
     for(const k of ['game','faction','army','tribe'])fields[k]=recent[i][k]||'';
     draw();
   }
   function tag(t){
+    automatic.delete(R.key(t));removed.delete(R.key(t));
     fields.tags=R.unique([...fields.tags,t]);draw();
   }
-  function drop(i){fields.tags.splice(i,1);draw()}
+  function drop(i){
+    const [t]=fields.tags.splice(i,1);
+    removed.add(R.key(t));automatic.delete(R.key(t));draw();
+  }
   function apply(k,name,info){
     if(k==='tags'){
       const at=fields.tags.findIndex(t=>R.key(t)===R.key(name));
@@ -78,6 +97,8 @@ const Choices=(()=>{
       return;
     }
     const before=value(k);
+    if(k==='tribe')manualTribe=true;
+    if(['game','army','faction'].includes(k)&&before!==name)manualTribe=false;
     fields[k]=name;
     if(k==='army'){
       if(value(k)!==before)fields.tribe='';
@@ -208,19 +229,46 @@ const Choices=(()=>{
     if(b.hasAttribute('data-clear')){apply(kind,'');modal.close();return}
     if(b.hasAttribute('data-index'))select(items[Number(b.dataset.index)]);
   };
-  let suggested=[];
+  function baseHint(){
+    const select=$('#unitBase');
+    if(!select||!$('#name'))return;
+    const item={...fields,name:$('#name').value};
+    const hint=C.matchingBase(db,item)||R.suggestedBase(item);
+    select.options[0].textContent='Auto · '+(hint||'match product or game');
+  }
   function suggest(){
+    baseHint();
+    if(changedKit())draw();
     suggested=Ranges.suggest(db,$('#name').value,Products);
     $('#unitSuggestions').innerHTML=suggested.map((item,i)=>btn('unitPick',
-      '<span><strong>'+esc(item.name)+'</strong><small>'+esc([item.army,item.game,item.tribe].filter(Boolean).join(' · '))+'</small></span>'+icon('next'),'','pickOption',i)).join('');
+      '<span><strong>'+esc(item.name)+'</strong><small>'+esc([item.army,item.game,item.tribe,R.suggestedBase(item)].filter(Boolean).join(' · '))+'</small></span>'+icon('next'),'','pickOption',i)).join('');
   }
   function useUnit(item,code=''){
-    if(code)fields.barcode=code;
+    if(code&&!item&&selectedKit){
+      // A second box with an unknown code must not silently acquire the previous kit's details.
+      if(R.key($('#name').value)===R.key(selectedKit))$('#name').value='';
+      fields.tags=fields.tags.filter(t=>!automatic.has(R.key(t)));
+      automatic.clear();
+      fields.army=fields.game=fields.faction=fields.tribe='';
+      selectedKit='';manualTribe=false;
+    }
+    if(code){
+      fields.barcode=code;
+      linkedKit=item?kitKey(item.name,item):'';
+    }
     if(item){
-      $('#name').value=item.name;
-      if(item.army&&value('army')!==item.army)fields.tribe='';
-      for(const k of ['army','game','faction','tribe'])if(item[k])fields[k]=item[k];
-      fields.tags=Ranges.unique([...fields.tags,...(item.tags||[])]);
+      selectedKit=$('#name').value=item.name;
+      const sameArmy=['game','army'].every(k=>R.key(item[k])===R.key(fields[k]));
+      if(!sameArmy)manualTribe=false;
+      if(!manualTribe)fields.tribe=item.tribe||'';
+      for(const k of ['army','game','faction'])fields[k]=item[k]||'';
+      const manual=fields.tags.filter(t=>!automatic.has(R.key(t)));
+      const additions=R.unique(item.tags||[]).filter(t=>!removed.has(R.key(t))&&!manual.some(n=>R.key(n)===R.key(t)));
+      automatic.clear();
+      for(const t of additions)automatic.add(R.key(t));
+      fields.tags=[...manual,...additions];
+      // A previously unknown barcode can be matched once to the chosen kit.
+      if(fields.barcode&&!linkedKit)linkedKit=kitKey(item.name,item);
     }
     $('#unitSuggestions').innerHTML='';draw();
   }

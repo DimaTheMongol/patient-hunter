@@ -23,6 +23,23 @@ const Library=(()=>{
       Array.isArray(d.uses)&&d.uses.every(p=>validMethod(p,core,true)&&string(p.pot)&&
         (p.stepIds===undefined||d.keys.length>1&&strings(p.stepIds)&&p.stepIds.every(key=>d.keys.includes(key))));
   }
+  // Previously shipped milestones are still supported. Recognise only
+  // unambiguous alternate spellings when importing a copy of a journal.
+  const stageAliases=new Map([
+    ['Game ready','Game-ready'],['Ready for game','Game-ready'],
+    ['Showcase ready','Showcase-ready'],['Ready for showcase','Showcase-ready'],
+    ['Built','Assembled'],['Base coats','Basecoats'],['Basecoat','Basecoats']
+  ]);
+  function restoreStage(unit,model,core){
+    const stage=string(model.stage)?model.stage.trim():'';
+    const canonical=stageAliases.get(stage)||stage;
+    if(!core.stages.includes(canonical)){
+      const name=unit.loreName||unit.name;
+      throw Error('Unknown milestone “'+(stage||'missing')+'” in '+name+' · model '+(unit.models.indexOf(model)+1)+
+        (model.name?' ('+model.name+')':'')+'. Correct the backup before restoring. No changes made.');
+    }
+    model.stage=canonical;
+  }
   function validate(db,core=Desk,archive=false){
     const group=g=>(g.character===undefined||typeof g.character==='boolean')&&
       (g.characterType===undefined||g.character&&string(g.characterType)&&g.characterType.trim()&&g.characterType.length<=36)&&
@@ -37,10 +54,17 @@ const Library=(()=>{
       id(key)&&(media(value)||(archive&&string(value)&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(value)))));
     const ids=new Set();
     const register=k=>{check(id(k)&&!ids.has(k));ids.add(k)};
-    for(const u of db.units){
+    if(db.archivedUnits!==undefined)check(Array.isArray(db.archivedUnits));
+    for(const u of [...db.units,...(db.archivedUnits||[])]){
       register(u.id);
       if(u.loreName!==undefined)check(string(u.loreName));
       if(u.omittedSteps!==undefined)check(Array.isArray(u.omittedSteps)&&u.omittedSteps.every(id));
+      if(u.recipePin!==undefined)check(u.recipePin&&string(u.recipePin.name)&&string(u.recipePin.date)&&
+        Array.isArray(u.recipePin.baseline)&&u.recipePin.baseline.every(id));
+      if(u.variations!==undefined)check(Array.isArray(u.variations)&&u.variations.every(v=>v&&id(v.id)&&
+        string(v.name)&&v.name.trim()&&Number.isSafeInteger(v.revision)&&v.revision>0&&string(v.date)&&
+        (v.after===''||id(v.after))&&core.passes.includes(v.pass)&&string(v.part)&&v.part.trim()&&strings(v.exceptSchemes)&&
+        Array.isArray(v.steps)&&v.steps.length&&v.steps.every(item=>item&&string(item.title)&&item.title.trim()&&strings(item.paints))));
       for(const names of [u.parts,u.hiddenParts])if(names!==undefined)check(strings(names)&&names.every(s=>s.trim()));
       if(u.schemes!==undefined)check(Array.isArray(u.schemes)&&u.schemes.every(s=>s&&
         [s.part,s.name].every(value=>string(value)&&value.trim())));
@@ -55,11 +79,22 @@ const Library=(()=>{
       }
       for(const m of u.models){
         register(m.id);
+        // Restrict restores without preventing the owner opening and repairing
+        // an existing online journal containing an unexpected stage.
+        if(archive)restoreStage(u,m,core);
         if(m.specialRole!==undefined)check(string(m.specialRole)&&m.specialRole.trim()&&m.specialRole.length<=36);
         check(group(m)&&[m.name,m.notes,m.stage].every(string)&&m.choices&&typeof m.choices==='object'&&
           !Array.isArray(m.choices)&&Object.values(m.choices).every(string)&&Array.isArray(m.steps));
         for(const s of m.steps){
+          if(archive&&s.done?.photo&&!Object.hasOwn(db.photos,s.done.photo))
+            throw Error('Missing photo for '+u.name+' · '+m.name+' · '+s.title+'. Choose a complete backup. No changes made.');
           if(s.exceptSchemes!==undefined)check(strings(s.exceptSchemes)&&s.exceptSchemes.every(n=>n.trim()));
+          if(s.variationId!==undefined)check(id(s.variationId)&&string(s.variationName));
+          if(s.pinnedRecipe!==undefined){
+            const r=s.pinnedRecipe;
+            check(r&&[r.finish,r.note,r.date].every(string)&&strings(r.paints)&&Array.isArray(r.applications)&&
+              r.applications.every(a=>validMethod(a,core)));
+          }
           check([s.title,s.part,s.detail].every(string)&&id(s.id)&&strings(s.paints)&&core.passes.includes(s.pass));
           if(s.done)check(id(s.done.id)&&[s.done.note,s.done.date,s.done.next].every(string)&&strings(s.done.paints)&&
             (s.done.applications===undefined||Array.isArray(s.done.applications)&&s.done.applications.every(a=>validMethod(a,core)&&a.method&&s.done.paints.includes(a.name)))&&
@@ -86,8 +121,9 @@ const Library=(()=>{
   let baseline;
   function journalIndex(db){
     const index={bytes:0};
-    for(const field of ['units','pots']){
+    for(const field of ['units','pots','archivedUnits']){
       index[field]=new Map();
+      if(field==='archivedUnits'&&db[field]===undefined)continue;
       for(const row of db[field]){
         const text=JSON.stringify(row);
         index[field].set(row.id,text);
@@ -95,7 +131,7 @@ const Library=(()=>{
       }
       index.bytes+=Math.max(0,db[field].length-1);
     }
-    index.bytes+=sizeOf(JSON.stringify({...db,units:[],pots:[]}));
+    index.bytes+=sizeOf(JSON.stringify({...db,units:[],pots:[],archivedUnits:db.archivedUnits&&[]}));
     return index;
   }
   function trackJournal(db){baseline=journalIndex(db)}
@@ -110,7 +146,8 @@ const Library=(()=>{
     if(index.bytes>journalLimit)throw Object.assign(Error(limitMessage),{status:413});
     if(!baseline||index.bytes<256_000)return {index,body:{db,rev,clear}};
     const delta={...db};
-    for(const field of ['units','pots']){
+    for(const field of ['units','pots','archivedUnits']){
+      if(field==='archivedUnits'&&db[field]===undefined)continue;
       delta[field]=db[field].map(row=>baseline[field].get(row.id)===index[field].get(row.id)?row.id:row);
     }
     return {index,body:{delta,rev,clear}};
@@ -123,8 +160,9 @@ const Library=(()=>{
   }
   function applyDelta(before,delta){
     const result={...delta};
-    for(const field of ['units','pots']){
-      const refs=new Map(before[field].map(row=>[row.id,row]));
+    for(const field of ['units','pots','archivedUnits']){
+      if(field==='archivedUnits'&&delta[field]===undefined)continue;
+      const refs=new Map((before[field]||[]).map(row=>[row.id,row]));
       result[field]=delta[field].map(row=>string(row)?refs.get(row):row);
     }
     return result;
@@ -186,6 +224,51 @@ const Library=(()=>{
     }
     return copy;
   }
+  function restoreCounts(current,copy){
+    const compare=(label,before,after)=>{
+      const from=new Set(before),to=new Set(after);
+      const added=after.filter(x=>!from.has(x)).length;
+      return {label,total:to.size,added,removed:before.filter(x=>!to.has(x)).length};
+    };
+    const units=db=>db.units.concat(db.archivedUnits||[]);
+    const ids=rows=>rows.map(row=>row.id);
+    return [
+      compare('Units',ids(units(current)),ids(units(copy))),
+      compare('Models',ids(units(current).flatMap(u=>u.models)),ids(units(copy).flatMap(u=>u.models))),
+      compare('Pots',ids(current.pots),ids(copy.pots)),
+      compare('Photos',Object.keys(current.photos),Object.keys(copy.photos))
+    ];
+  }
+  async function checkPhoto(url){
+    const res=await fetch(url,{credentials:'same-origin',signal:AbortSignal.timeout(30000)});
+    if(!res.ok)throw Error('Photo not available.');
+    const blob=await res.blob();
+    if(blob.size>1_200_000||blob.size<4)throw Error('Invalid photo size.');
+    const header=new Uint8Array(await blob.slice(0,3).arrayBuffer());
+    if(header[0]!==255||header[1]!==216||header[2]!==255)throw Error('Invalid JPEG.');
+    if(typeof Image!=='undefined'){
+      const image=new Image(),source=URL.createObjectURL(blob);
+      try{image.src=source;await image.decode()}
+      finally{URL.revokeObjectURL(source)}
+    }
+  }
+  // Preflight never writes. Check every image before even the first upload.
+  async function preflightRestore(source,current,core=Desk){
+    const copy=validate(structuredClone(source),core,true);
+    core.syncUnits(copy);
+    const photos=Object.entries(copy.photos);
+    const addresses=Object.fromEntries(photos.map(([key])=>[key,'/api/photo/'+'0'.repeat(64)]));
+    if(journalIndex({...copy,photos:addresses}).bytes>journalLimit)
+      throw Error('Backup exceeds journal capacity. No changes made. Choose a smaller version or increase capacity first.');
+    const seen=new Set();
+    for(const [i,[,url]] of photos.entries()){
+      if(seen.has(url))continue;
+      try{await checkPhoto(url)}
+      catch{throw Error('Could not open photo '+(i+1)+' of '+photos.length+'. Check your connection or choose a complete backup. No changes made.')}
+      seen.add(url);
+    }
+    return {copy,counts:restoreCounts(current,copy)};
+  }
   async function restoreMedia(copy){
     for(const [k,url] of Object.entries(copy.photos)){
       if(media(url))continue;
@@ -194,7 +277,7 @@ const Library=(()=>{
     }
     return copy;
   }
-  return {api,validate,media,validDraft,archive,restoreMedia,photo,
+  return {api,validate,media,validDraft,archive,preflightRestore,restoreMedia,photo,
     trackJournal,saveJournal,capacityWarning,applyDelta,journalLimit,limitMessage};
 })();
 if(typeof module!=='undefined')module.exports=Library;

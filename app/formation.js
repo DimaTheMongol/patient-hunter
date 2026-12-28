@@ -5,11 +5,11 @@ const Formation=(()=>{
   const percent=s=>s.done+' / '+s.all+' · '+s.percent+'%';
   function baseField(u){
     const current=u?.formation?.base||'';
-    const hint=u?C.matchingBase(db,u)||C.layout({...u,formation:undefined}).base:'match product or game';
+    const hint=u?C.matchingBase(db,u)||Ranges.suggestedBase(u)||C.layout({...u,formation:undefined}).base:'match product or game';
     return field('Base size & shape','<select id="unitBase"><option value="">Auto · '+esc(hint)+'</option>'+opts(C.bases,current)+'</select>');
   }
   function baseFor(u){
-    return val('unitBase')||C.matchingBase(db,u);
+    return val('unitBase')||C.matchingBase(db,u)||Ranges.suggestedBase(u);
   }
   const countField=(id,n,count)=>'<input type="number" min="1" max="'+count+'" inputmode="numeric" id="'+id+'" value="'+n+'">';
   const widthFields=(widths,count)=>widths.map((n,i)=>field('Rank '+(i+1),countField('rowWidth'+i,n,count))).join('');
@@ -135,7 +135,6 @@ const Formation=(()=>{
     Navigation.sync();
   },true);
   const tally=(units,n)=>units+' '+(units===1?'unit':'units')+' · '+modelCount(n);
-  const gameLabel=g=>g==='40K'?'Warhammer 40,000':g||'Unassigned game';
   const section=key=>'data-section="'+esc(key)+'"'+(closed.has(key)?'':' open');
   function armySection(group,renderCard){
     const {army,faction,key,units}=group,entries=[...units.values()];
@@ -171,7 +170,7 @@ const Formation=(()=>{
       const key=JSON.stringify([game]);
       const armies=[...g.armies.values()].sort((a,b)=>a.faction.localeCompare(b.faction)||a.army.localeCompare(b.army));
       if(!closed.has(key)&&armies.some(a=>!closed.has(a.key)))anyOpen=true;
-      return '<details class="rosterGame" '+section(key)+'><summary>'+esc(gameLabel(game))+
+      return '<details class="rosterGame" '+section(key)+'><summary>'+esc(C.collectionGame(game))+
         '<small>'+tally(g.units.size,g.count)+'</small></summary>'+armies.map(a=>armySection(a,renderCard)).join('')+'</details>';
     }).join('');
     return '<div class="rosterTotal"><span>'+tally(units.size,all.length)+' · '+C.totals(all).percent+'% complete</span>'+

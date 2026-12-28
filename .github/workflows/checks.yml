@@ -1,0 +1,77 @@
+name: Journal checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: journal-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build website
+        run: npm run build
+      - name: Run Node regression tests
+        run: npm test
+      - name: Prepare WebKit and verify runner Chrome
+        run: |
+          google-chrome --version
+          node_modules/.bin/playwright install --with-deps webkit
+      - name: Check draft conflicts and retries
+        run: node tests/draft-recovery.js
+      - name: Check pot selection
+        run: node tests/pot-selection.js
+      - name: Check history, supplies, imports, inventory, scan queue, continuation and layout
+        run: |
+          for suite in history-browser supplies imports archive-browser pots unmatched continue design; do
+            echo "Running tests/$suite.js"
+            node "tests/$suite.js"
+          done
+      - name: Start disposable local Worker
+        id: worker
+        run: |
+          echo "PH_QA=$RUNNER_TEMP/journal-qa" >> "$GITHUB_ENV"
+          node_modules/.bin/wrangler dev --local --local-protocol https \
+            --ip 127.0.0.1 --port 8794 --config hosting/cloudflare/wrangler.jsonc \
+            --var OWNER_CODE:local-fixture-only-1234567 \
+            --persist-to "$RUNNER_TEMP/worker-state" >"$RUNNER_TEMP/worker.log" 2>&1 &
+          pid=$!
+          echo "pid=$pid" >> "$GITHUB_OUTPUT"
+          for attempt in {1..60}; do
+            kill -0 "$pid" || break
+            if curl -kfs --max-time 2 -o /dev/null https://127.0.0.1:8794/api/journal; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Local Worker failed to start on port 8794"
+          exit 1
+      - name: Check linked recipes, editing, scanner and backup restore
+        run: node tests/flow.js
+      - name: Check navigation and responsive layouts
+        run: node tests/navigation.js
+      - name: Stop disposable Worker
+        if: always() && steps.worker.outputs.pid != ''
+        env:
+          WORKER_PID: ${{ steps.worker.outputs.pid }}
+        run: kill "$WORKER_PID" 2>/dev/null || true

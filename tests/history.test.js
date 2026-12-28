@@ -1,0 +1,34 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const search=require('../app/history'),fixture=require('./history-fixture');
+test('History groups multi-model sessions, retains older entries and searches actual paints per part',()=>{
+  const db=fixture(),before=structuredClone(db);
+  const sessions=search.index(db);
+  assert.equal(sessions.length,6);
+  const oldest=sessions.at(-1);
+  assert.equal(oldest.unit,db.units[0]);
+  assert.equal(oldest.parts.length,2);
+  const find=q=>search.match(sessions,q);
+  assert.equal(find('Proposed').length,0);
+  assert.equal(find('boots Dawnstone').length,0);
+  assert.equal(find('airbrush boots').length,0);
+  assert.equal(find('fur black').length,0);
+  const [hit]=find('FUR dark-grey lower coat Dawnstone moon thin airbrush');
+  assert.equal(hit.parts.length,1);
+  assert.deepEqual([...hit.models],db.units[0].models.slice(0,2).map(m=>m.id));
+  assert.equal(hit.step.title,'Lower coat');
+  assert.equal(find('Dawnstone').length,6);
+  assert.equal(search.match(sessions,'','Dawnstone').length,1);
+  assert.equal(find('Warboss overnight').length,0);
+  assert.deepEqual(db,before);
+});
+test('History skips drafts and skipped work while archived units stay searchable',()=>{
+  const db=fixture();
+  db.archivedUnits=[db.units.shift()];
+  db.draft={note:'secret'};
+  db.units[0].models[0].steps[0].done.skipped=true;
+  const sessions=search.index(db);
+  assert.equal(sessions.length,5);
+  assert.equal(search.match(sessions,'secret').length,0);
+  assert.equal(search.match(sessions,'overnight')[0].archived,true);
+});
