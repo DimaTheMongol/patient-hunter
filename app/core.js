@@ -346,6 +346,34 @@ const Desk = (() => {
       return {...r,groups:[...groups.values()],done:r.waiting.length?null:r.events[0]};
     });
   }
+  function componentRecipes(db,part){
+    const u=active(db),selected=group(db),linked=peers(db,u).filter(v=>v!==u);
+    const library=[...u.models,...linked.flatMap(v=>v.models)];
+    const local=planned(selected,library),includeShared=selected.length===u.models.length&&linked.length;
+    const all=includeShared?planned(library):local;
+    const schemes=new Map(),seen=new Set();
+    // Keep local numbering from the workbench. Use the combined plan only to
+    // place a linked unit's extra instructions between the right steps.
+    const order=new Map(all.map((row,i)=>[row.id,i]));
+    function collect(rows,shared){
+      for(const pass of passes)rows.filter(row=>row.pass===pass).forEach((row,i)=>{
+        for(const g of row.groups){
+          const v=g.entries[0].v;
+          if(v.part!==part||shared&&(!v.finish||!g.recipe||seen.has(recipeKey(v))))continue;
+          seen.add(recipeKey(v));
+          const name=v.finish||'';
+          if(!schemes.has(name))schemes.set(name,[]);
+          schemes.get(name).push({v,group:g,shared,position:i+1});
+        }
+      });
+    }
+    collect(local,false);
+    if(includeShared)collect(all,true);
+    return [...schemes].map(([name,steps])=>{
+      if(includeShared)steps.sort((a,b)=>passes.indexOf(a.v.pass)-passes.indexOf(b.v.pass)||order.get(a.v.id)-order.get(b.v.id));
+      return {name,steps};
+    });
+  }
   function blankModel(number){
     return {id:id(),name:'Model '+number,stage:'Unpainted',notes:'',tags:[],choices:{},steps:[]};
   }
@@ -907,7 +935,7 @@ const Desk = (() => {
     return result;
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
-  return {characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
+  return {componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
           recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();

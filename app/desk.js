@@ -521,23 +521,17 @@ function toggleSteps(){
   stepToggleLabel();
 }
 function partRecipes(part){
-  const rows=C.planned(models(),recipeModels());
-  const content=C.passes.map(pass=>rows.filter(x=>x.pass===pass).map((row,i)=>
-    row.groups.filter(g=>g.entries[0].v.part===part).map(g=>{
-      const v=g.entries[0].v;
-      return '<section class="history"><strong class="historyPosition">'+esc(pass)+' · Step '+(i+1)+'</strong>'+
-        '<h3>'+esc(v.finish||'Unassigned')+'</h3>'+sub(schemeProgress(g))+'<strong>'+esc(v.title)+'</strong>'+
-        (g.recipe?recipeBody(v,g.recipe):entryHTML(v))+'</section>';
-    }).join('')).join('')).join('');
-  const shared=models().length===unit().models.length&&C.peers(db,unit()).length>1?
-    C.planned(recipeModels()).flatMap(r=>r.groups.filter(g=>{
-      const v=g.entries[0].v;
-      return v.part===part&&v.finish&&g.recipe&&!rows.some(x=>x.id===r.id&&x.variants.some(local=>local.finish===v.finish));
-    }).map(g=>{
-      const v=g.entries[0].v;
-      return '<section class="history"><small>'+esc(v.pass)+' · Shared recipe</small><h3>'+esc(v.finish)+'</h3><strong>'+esc(v.title)+'</strong>'+recipeBody(v,g.recipe)+'</section>';
-    })).join(''):'';
-  show(part+' recipes',(content+shared)||sub('No steps for this part yet. Choose this part when logging or planning a step.'));
+  const content=C.componentRecipes(db,part).map(({name,steps})=>{
+    const entries=steps.map(({v,group,position,shared})=>{
+      const heading=esc(v.pass)+' · '+(shared?'Shared recipe':'Step '+position);
+      return '<section class="history"><small class="historyPosition">'+heading+'</small>'+
+        '<strong>'+esc(v.title)+'</strong>'+(shared?'':sub(schemeProgress(group)))+
+        (v.detail?sub(v.detail):'')+recipeBody(v,group.recipe)+'</section>';
+    }).join('');
+    return '<details class="componentRecipe" open><summary><strong>'+esc(name||'Unassigned')+'</strong>'+
+      '<small>'+countSteps(steps.length)+'</small>'+icon('down',16)+'</summary>'+entries+'</details>';
+  }).join('');
+  show(part+' recipes',content||sub('No steps for this part yet. Choose this part when logging or planning a step.'));
 }
 function batchForm(){
   if(draft)return draftBlock();

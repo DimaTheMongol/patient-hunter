@@ -88,7 +88,7 @@ Use **Component schemes → Add** to save a named option for a part in this unit
 
 Expand a numbered step to log each scheme separately. Each has its own paints, tool settings, notes, photo and progress. For a new **Log step**, choose **Specific part** and select the scheme you painted. Other schemes stay pending under the same number. Choose **All schemes · same recipe** for a shared coat. To change just one scheme later, open its **View → Edit log**. Editing a shared event from **View history** updates the original group.
 
-Open **Component schemes → Fur → View recipes** to compare the selected riders across stages. Select one model on the workbench to see its own recipe.
+Open **Component schemes → Fur → View recipes** to read each fur colour’s steps together in painting order. Expand or collapse individual schemes. Step numbers match the workbench, so an excluded step can leave a gap. A linked unit’s extra recipes are labelled **Shared recipe**. Select one model on the workbench to see only its own schemes.
 
 For two fur basecoats with a single-coat exception, expand **Bottom Coat → Add Fur step**, enter **Top Coat**, uncheck **White** and save. Each included scheme can log its own paint. White needs no skip. **Edit schemes** changes the rule across matching units while retaining completed logs. New schemes are included by default. For a restricted step, unassigned models wait for a scheme. If no selected models need the step, its rule is accessible under **Plan steps**.
 

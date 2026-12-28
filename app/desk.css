@@ -822,6 +822,16 @@ footer,footer div{flex-wrap:wrap}
 .orderItem button svg{transform:rotate(90deg)}
 .orderItem button:disabled{opacity:.3}
 .historyPosition{display:block;color:var(--cyan);margin-bottom:5px}
+.inside .componentRecipe{margin:0 0 14px;border:1px solid var(--edge);border-radius:8px;overflow:hidden;color:var(--ink)}
+.componentRecipe>summary{display:flex;align-items:center;gap:9px;padding:12px;background:var(--strong);list-style:none}
+.componentRecipe>summary::-webkit-details-marker{display:none}
+.componentRecipe>summary strong{font:600 19px var(--title);overflow-wrap:anywhere}
+.componentRecipe>summary small{margin-left:auto;white-space:nowrap}
+.componentRecipe>summary svg{flex:none}
+.componentRecipe[open]>summary svg{transform:rotate(180deg)}
+.componentRecipe .history{padding:13px 14px;overflow-wrap:anywhere}
+.componentRecipe .history>strong{font-size:16px}
+.componentRecipe .historyPosition{color:var(--cyan);letter-spacing:.7px}
 .orderHeading .expanded svg{transform:rotate(180deg)}
 .inside .partPicker{margin:14px 0}
 .partPicker summary{font-size:14px}

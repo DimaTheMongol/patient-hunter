@@ -330,6 +330,31 @@ t('A single model can change its pending scheme and explicitly relabel an indivi
   assert.deepEqual(D.modelSchemes(u,a).find(r=>r.part==='Fur').names,['White','Grey']);
   L.validate(db);
 });
+t('Component recipes keep each scheme together across stages, including shared instructions and exclusions',()=>{
+  const db=D.fresh(),u=D.unit('Riders',3),peer=D.unit('Riders',2);
+  db.units.push(u,peer);D.focus(db,u);
+  for(const [i,m] of [...u.models,...peer.models].entries())
+    D.changeFinish(m,'Fur',['Brown','White','Dark Grey','White','Light Grey'][i]);
+  for(const [pass,titles] of [['Basecoats',['Bottom Coat','Top Coat','Drybrush']],['Washes',['Shade']]]){
+    D.insert(u.models,titles.map(title=>({pass,part:'Fur',title,paints:[],detail:'',
+      ...(title==='Top Coat'?{exceptSchemes:['White']}:{})})),pass);
+  }
+  D.syncUnits(db);
+  D.focus(db,peer);
+  for(const m of peer.models)for(const s of m.steps.filter(s=>D.applies(s)))
+    D.finishLog(db,{ids:[m.id],keys:[s.id],note:s.title,uses:[{name:'Test paint'}],next:''});
+  D.focus(db,u);
+  const groups=D.componentRecipes(db,'Fur');
+  assert.deepEqual(groups.map(g=>g.name),['Brown','White','Dark Grey','Light Grey']);
+  assert.deepEqual(groups.map(g=>g.steps.length),[4,3,4,4]);
+  assert.deepEqual(groups[1].steps.map(s=>s.v.title),['Bottom Coat','Drybrush','Shade']);
+  assert.deepEqual(groups[1].steps.map(s=>s.position),[1,3,1]);
+  assert.ok(groups[1].steps.every(s=>!s.shared&&s.group.waiting.length===1&&s.group.recipe));
+  assert.ok(groups[3].steps.every(s=>s.shared));
+  D.focus(db,u,[u.models[1].id]);
+  assert.deepEqual(D.componentRecipes(db,'Fur').map(g=>g.name),['White']);
+  assert.deepEqual(D.componentRecipes(db,'Boots'),[]);
+});
 t('A shared fur recipe can be revised for Brown without altering the 14 Dark Grey riders',()=>{
   const db=dbWithRiders(15),models=D.active(db).models;
   models.forEach((m,i)=>D.changeFinish(m,'Fur',i?'Dark Grey':'Brown'));
