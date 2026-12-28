@@ -664,9 +664,9 @@ function rackTile(name){
   const levels=C.modes.filter(k=>counts[k]).map(k=>counts[k]+' × '+C.potLabels[k]);
   const detail=esc([name,productInfo(p),...(pots.length?levels:['No pot recorded']),...warnings].join(' · '));
   const maker=[p?.brand||'Personal',p?.code].filter(Boolean).join(' · ');
-  const status=!pots.length?'No pot':restock?(state==='Low'?'Restock soon':counts.Empty?'Empty · replace':'Replace'):
-    state==='Ready'&&warnings.length?'Spare available':
-    pots.length===1?({Open:'In use',Check:'Check level'}[pots[0].status]||C.potLabels[pots[0].status]):state;
+  const status=!pots.length?'No pot':restock?(state==='Low'?'Restock':counts.Empty?'Empty':'Replace'):
+    state==='Ready'&&warnings.length?'Spare ready':
+    pots.length===1?({Open:'In use',Check:'Check level',Away:'Away'}[pots[0].status]||C.potLabels[pots[0].status]):state;
   return `<button class="potrow" data-act="pot" data-v="${esc(name)}" title="${detail}" aria-label="${detail}">
     <span class="tileSwatch" style="--paint:${p?.hex||'transparent'}">
       ${counts.Dry?'<span>Dried out</span>':''}<span>${icon('pots',13)}${pots.length}</span>

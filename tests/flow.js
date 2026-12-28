@@ -704,14 +704,14 @@ async function run(){
     await p.locator('[data-potid]').last().selectOption('Empty');
     await snap('multi-pot');await act('savePots');await noModal();
     await p.reload();await act('tab','rack');
-    assert.match(await p.innerText('#potlist'),/Spare available/);
+    assert.ok(await p.locator('#potlist .status').filter({hasText:/^Spare ready$/}).count());
     assert.match(await p.innerText('#potlist'),/Dried out/);
     await snap('spare');
     await p.selectOption('#stockFilter','Restock');assert.doesNotMatch(await p.innerText('#potlist'),/Khorne Red/);
     await p.selectOption('#stockFilter','Dry');await act('pot','Khorne Red');
     assert.equal(await p.locator('[data-potlabel]').nth(1).inputValue(),'Desk');
     await p.locator('[data-potid]').nth(1).selectOption('Low');await act('savePots');await noModal();
-    await p.selectOption('#stockFilter','Restock');assert.match(await p.innerText('#potlist'),/Restock soon/);
+    await p.selectOption('#stockFilter','Restock');assert.ok(await p.locator('#potlist .status').filter({hasText:/^Restock$/}).count());
     await snap('restock');
     await p.selectOption('[data-rack=colour]','Red');await p.selectOption('[data-rack=maker]','Games Workshop');
     await p.selectOption('[data-rack=type]','Base');

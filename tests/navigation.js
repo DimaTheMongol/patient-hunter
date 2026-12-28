@@ -37,7 +37,7 @@ async function check(mobile){
     await p.waitForSelector('.rackgrid .potrow');
     await p.evaluate(()=>document.fonts.ready);
     await p.screenshot({path:path.join(root,(mobile?'phone':'desktop')+'-tiles.png')});
-    for(const width of mobile?[320,360,375,390,412,425,430]:[700,768,1024,1330]){
+    for(const width of mobile?[320,353,360,375,390,412,425,430]:[700,768,1024,1330]){
       await p.setViewportSize({width,height:800});
       const sizes=await p.locator('.rackgrid .potrow').evaluateAll(rows=>({
         dimensions:[...new Set(rows.map(r=>r.offsetWidth+'x'+r.offsetHeight))],
