@@ -141,7 +141,7 @@ const Formation=(()=>{
     const total=C.totals(entries.flatMap(x=>x.models));
     const segments=entries.map(({u,models})=>{
       const {parts,fill}=distribution(models);
-      const title=unitLabel(u)+' · '+parts.map(([s,n])=>n+' '+s).join(', ');
+      const title=cardLabel(u)+' · '+parts.map(([s,n])=>n+' '+s).join(', ');
       return '<button data-jump="'+u.id+'" title="'+esc(title)+'" aria-label="'+esc(title)+'" style="flex:'+models.length+' 1 0;background:'+fill+'"></button>';
     }).join('');
     const cards=entries.map(({u,models})=>renderCard(u,models,key)).join('');
@@ -195,16 +195,22 @@ const Formation=(()=>{
       '<g transform="translate('+((vw-width)/2)+' '+((vh-height)/2)+')">'+
       '<rect x="'+(-vw)+'" y="'+(-vh)+'" width="'+3*vw+'" height="'+3*vh+'" fill="url(#'+pattern+')"/>'+cells+'</g></svg></span>';
   }
+  const cardLabel=u=>[u.name,u.loreName].filter(Boolean).join(' · ');
+  function cardTitle(u,compact=false){
+    const role=compact&&u.character?'<b>★ '+esc(u.characterType||'Character')+'</b>':'';
+    return '<strong'+(compact?'':' class="cardTitle"')+'>'+esc(u.name)+'</strong>'+
+      (u.loreName||role?'<small>'+esc(u.loreName||'')+role+'</small>':'');
+  }
   // Both Collection views open the models represented by this row. A single
   // unit may span multiple army headings even with no active filters.
   function unitHeader(u,matches){
     const partial=matches.length!==u.models.length;
     const target=partial?[u.id,...matches.map(m=>m.id)].join(','):u.id;
     const count=(partial?matches.length+' of ':'')+modelCount(u.models.length);
-    const caption=partial?'Workbench · '+count:view==='list'?count:[u.army,u.tribe].filter(Boolean).join(' · ')||'Unit';
+    const caption=partial?'Workbench · '+count:count;
     const whole=partial?'<div class="badgeRow">'+btn('pick','Open whole unit · '+modelCount(u.models.length),'layers','plain',u.id)+'</div>':'';
     return '<div class="cardHead"><button class="unitCard" data-act="pick" data-v="'+target+'"><span class="grow"><small>'+esc(caption)+'</small>'+
-      unitTitle(u)+(view==='list'?chips(u):'')+'</span></button>'+
+      cardTitle(u)+(view==='list'?chips({tribe:u.tribe,tags:u.tags}):'')+'</span></button>'+
       btn('editUnit','Edit unit','edit','plain',u.id)+unitBadge({...u,models:matches})+whole+'</div>';
   }
   function card(u,matches,key){
@@ -238,10 +244,8 @@ const Formation=(()=>{
     const row=u.id+':'+key;
     const rankLabel=ranks.length+(ranks.length===1?' rank':' ranks');
     const count=matches.length===u.models.length?matches.length:matches.length+' / '+u.models.length;
-    const product=u.loreName?u.name:[u.army,u.tribe].filter(Boolean)[0]||'Unit';
-    const summary='<summary class="rosterRow" title="'+esc(unitLabel(u))+'">'+preview(ranks,w,h,shape,visible,u)+
-      '<span class="rosterName"><small>'+esc(product)+(u.character?' <b>★ '+esc(u.characterType||'Character')+'</b>':'')+'</small>'+
-      '<strong>'+esc(u.loreName||u.name)+'</strong><span>'+icon('models',15)+count+(u.tribe?' <small>· '+esc(u.tribe)+'</small>':'')+'</span></span>'+
+    const summary='<summary class="rosterRow" title="'+esc(cardLabel(u))+'">'+preview(ranks,w,h,shape,visible,u)+
+      '<span class="rosterName">'+cardTitle(u,true)+'<span>'+icon('models',15)+count+(u.tribe?' <small>· '+esc(u.tribe)+'</small>':'')+'</span></span>'+
       '<span class="rosterSize">'+esc(dims)+' mm'+(shape==='round'||shape==='oval'?' '+shape:'')+'<br>'+rankLabel+'</span>'+
       '<span class="rosterStats"><span>'+stats.done+' / '+stats.all+' painted <b>'+stats.percent+'%</b></span>'+
       '<span class="unitMeter" style="background:'+fill+'"></span><span class="rankStages">'+stages+'</span></span>'+icon('next')+'</summary>';

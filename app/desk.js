@@ -146,7 +146,6 @@ function unitBadge(u){
   return badgeRow(u.character?characterBadge(u.characterType||'Character unit'):n?characterBadge(n+(n===1?' character':' characters')):'',
     special.length?specialBadge(special.length+(special.length===1?' special model':' special models')):'');
 }
-const unitTitle=u=>'<strong class="cardTitle">'+esc(u.loreName||u.name)+'</strong>'+(u.loreName?'<small>Product · '+esc(u.name)+'</small>':'');
 function characterOptions(game,selected){
   const types=C.characterTypes(db,game);
   // A transfer can put an existing character into another game. Keep its saved type on unrelated edits.
