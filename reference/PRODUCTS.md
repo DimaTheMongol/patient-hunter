@@ -1,5 +1,40 @@
 # Lookup references
 
+## Public paint library
+
+[Browse the catalogue and export JSON](https://patient-hunter.space/paint-rack?catalogue=1) or inspect [counts by manufacturer](paint-coverage.json). The export contains the full public reference even when filters are active. It excludes owner corrections, notes, photos and inventory. It includes the licence notices and preserves identifier strings with leading zeroes.
+
+| Measure | Count |
+| --- | ---: |
+| Journal products | 26,548 |
+| Brand labels | 60 |
+| Distinct valid retail barcodes | 12,128 |
+| Products with one or more barcodes | 10,758 |
+| Colour samples | 20,031 |
+| Marked colourless | 716 |
+| Missing swatch, excluding colourless | 5,801 |
+| Current in the source | 21,644 |
+| Discontinued | 2,151 |
+| Possibly discontinued | 975 |
+| Status unknown | 1,778 |
+
+### Reading a record
+
+Each product has a stable journal name, brand, range and category. Optional fields distinguish the manufacturer code, other trade references, retail barcodes, paint type, finish and source. The source field credits the original catalogue or colour reference. WarHub supplies additional status, identifiers and release data. Colour samples approximate appearance. A null hex means no usable sample. Clear products carry a separate flag.
+
+A product may span several package sizes or releases. Old and new releases can share one stock key, particularly Citadel and Warhammer. The most current source status wins for that key. Expand the product to see individual release records when available. Status is a snapshot, not a live availability check. A valid check digit does not guarantee a correct retailer listing. Missing codes remain missing. No values are extrapolated from neighbouring numbers.
+
+### Build and update
+
+The checked-in [browser data](../app/paint-library.js) is generated offline. Ordinary builds do not contact upstream services. The library reconciles all 54 [WarHub paint files](https://github.com/WarHub/warhub-catalog/tree/6a6a5b50e1d997e88209e8b1e63510a76274e62c/data/paints/brands) with the original journal keys, seven additional [Miniature Painter Pro](https://github.com/Arcturus5404/miniature-paints/tree/3dbce76eb67dc99f17b1970ceb386f8a2c816cb9/paints) ranges and [Paintdex](https://github.com/s10-steve/paintdex/tree/4fa7f165db4ed86e2c721e3d0951594df3546fe0/data/paints) supplements. Manufacturer codes and exact range/title matches take priority over colour resemblance. Distinct media sharing an identifier, such as Tamiya acrylic and enamel, remain separate. Out-of-scope colour standards such as RAL and Pantone are excluded.
+
+1. Use Python 3 with PyYAML 6.0.3 and an empty working directory outside the checkout for the source files. Run `python tools/fetch-paints.py <directory>`. Revisions are pinned in that script.
+2. Run `node tools/package.js --catalogue` to refresh the base. To update the original barcode crosswalk follow its separate instructions below before proceeding.
+3. Run `node tools/build-library.js <directory>`, then `npm run build` and `npm test`. Review the counts, source licences, SKU conflicts, new releases and any changed keys before publishing. Test real pots in addition to browser fixtures.
+4. Retain [WarHub](WARHUB-LICENSE.txt), [Miniature Painter Pro](PAINT-LICENSE.txt) and [Paintdex](PAINTDEX-LICENSE.txt) credits when redistributing.
+
+This is a broad reference for physical paints and hobby materials. There is no evidence that all regional releases, dedicated artist ranges or historical manufacturers are represented.
+
 Snapshot reviewed 27 December 2026. These are optional index entries for a personal journal. They do not establish ownership, legal army composition, unit sizes or current store availability.
 
 ## Collections
@@ -10,7 +45,7 @@ Snapshot reviewed 27 December 2026. These are optional index entries for a perso
 - [The Old World core factions](https://www.warhammer-community.com/en-gb/articles/jBFfWUGR/old-world-development-diary-the-main-factions-revealed/), [legacy armies](https://www.warhammer-community.com/en-gb/articles/eDwFGpw8/old-world-almanack-download-the-legacy-pdfs-here/) and [Grand Cathay](https://www.warhammer-community.com/en-gb/articles/rrielj4b/old-world-almanack-grand-cathay-on-the-tabletop/).
 - [Age of Sigmar alliances and armies](https://ageofsigmar.com/explore-the-mortal-realms/) and [Helsmiths of Hashut](https://www.warhammer-community.com/en-gb/articles/avlkg8zv/helsmiths-of-hashut-round-table-forging-the-rules-of-ruination/).
 
-## Barcode suggestions
+## Original barcode index before the wider library import
 
 Both 5011921185504 ([Militarum Green, Contrast 18 ml](https://valhallahobby.com/shop/product/citadel-contrast-paint-militarum-green-18ml-2024/)) and 5011921262069 identify the same paint.
 

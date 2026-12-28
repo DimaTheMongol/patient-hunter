@@ -10,14 +10,7 @@ for(const name of Object.values(Products.paints)){
     palette.set(name,p);catalogue.push(p);
   }
 }
-// Supplement the existing catalogue without renaming paints in saved recipes.
-for(const [name,ref] of Object.entries(Products.paintReferences||{})){
-  const p=palette.get(name);
-  if(!p)continue;
-  p.barcodes=C.unique([...(p.barcodes||[]),...ref.barcodes]);
-  p.codes=C.unique([...(p.codes||[]),...ref.codes.map(C.lookup),...p.barcodes]);
-  p.references=ref.codes;
-}
+C.extendCatalogue(catalogue,palette,Products,paintLibrary);
 let editor=false,refreshing=false,collectionQuery='',facets={},phase='Priming';
 let db, tab='home', undo, draft=null, progress=false, search='', filter='', pending, timer;
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -87,7 +80,7 @@ const conditionOptions=(value,keys=C.modes)=>keys.map(k=>'<option value="'+k+'" 
 const potLabel=(p,i)=>'Pot '+(i+1)+(p.label?' · '+p.label:'');
 const potWarning=stock=>stock.warnings.length?'<small class="potWarning">'+esc(stock.warnings.join(' · '))+'</small>':'';
 const badge=state=>`<span class="status ${state.toLowerCase()}">${esc(state)}</span>`;
-const dot=(name,large=false)=>`<i class="daub ${large?'big':''}" style="--paint:${palette.get(name)?.hex||'#a29d8c'}"></i>`;
+const dot=(name,large=false)=>`<i class="daub ${large?'big':''}" style="--paint:${palette.get(name)?.hex||'var(--unknown-paint)'}"></i>`;
 const methodIcon=m=>({'Airbrush':'airbrush','Paintbrush':'brush','Spray can':'spraycan','Sponge':'sponge','Other':'more'})[m];
 const swatch=name=>{
   const p=palette.get(name);
@@ -660,7 +653,7 @@ function rackPage(){
   const {count,content}=rackList();
   const facet=(key,label)=>'<select data-rack="'+key+'" aria-label="'+label+'"><option value="">All '+label+'</option>'+
     opts(C.unique([...choices.flatMap(x=>x[key]),rackFilters[key]].filter(Boolean)).sort(),rackFilters[key])+'</select>';
-  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','plain')+btn('addPot','Add paint','','secondary')}</div></div>
+  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('browsePaints','Catalogue','search','plain')+btn('import','Check a list','file','plain')+btn('addPot','Add paint','','secondary')}</div></div>
     <div class="rackTools">${btn('scan','Scan one','','secondary','rack')+btn('scan','Bulk scan','','primary','bulk')}</div>
     <div class="rackSearchBar">${input('rackSearch',search,'Search paints and supplies…')}${btn('clearRack','Clear')}</div>
     <div class="rackFilters">${facet('colour','colours')+facet('maker','makers')+facet('type','types')}<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Restock','Ready','Check','Missing'],filter,k=>k==='Check'?'Check level':k)}<optgroup label="Pot condition">${conditionOptions(filter,C.modes.filter(k=>k!=='Check'))}</optgroup></select></div>
@@ -677,7 +670,7 @@ function rackTile(name){
     state==='Ready'&&warnings.length?'Spare ready':
     pots.length===1?({Away:'Away'}[pots[0].status]||C.potLabels[pots[0].status]):state==='Check'?'Check level':state;
   return `<button class="potrow" data-act="pot" data-v="${esc(name)}" title="${detail}" aria-label="${detail}">
-    <span class="tileSwatch" style="--paint:${p?.hex||'transparent'}">
+    <span class="tileSwatch" style="--paint:${p?.hex||'var(--unknown-paint)'}">
       ${counts.Dry?'<span>Dried out</span>':''}<span>${icon('pots',13)}${pots.length}</span>
     </span>
     <small>${esc(maker)}</small><strong>${esc(p?.title||name)}</strong>
@@ -1483,18 +1476,45 @@ function usesHTML(){
 }
 function productInfo(p,withHex=false){
   if(p?.productId)return [p.code,withHex&&(p.range==='Tech Pro'?'Clear medium':'≈ '+p.hex),withHex&&'GW '+p.productId].filter(Boolean).join(' · ');
-  return p?[p.brand,p.range,withHex&&p.hex,p.source==='Estimate'&&'Estimated'].filter(Boolean).join(' · '):'Personal';
+  return p?[p.brand,p.range,withHex&&(p.clear?'Clear':p.hex||'No swatch'),p.source==='Estimate'&&'Estimated',
+    p.status==='discontinued'&&'Discontinued',p.status==='suspected-discontinued'&&'Possibly discontinued'].filter(Boolean).join(' · '):'Personal';
+}
+const releaseLabels={current:'Current',discontinued:'Discontinued','suspected-discontinued':'Possibly discontinued',unknown:'Status unknown'};
+const paintBrands=C.unique(catalogue.map(p=>p.brand)).sort();
+const paintCategories=C.unique(catalogue.map(p=>p.category)).sort();
+function exportCatalogue(){
+  // Only published product data. Never include the journal or learned mappings.
+  const products=catalogue.map(p=>({name:p.name,title:p.title||p.name,brand:p.brand,range:p.range,category:p.category,
+    type:p.type,finish:p.finish,hex:p.hex||null,clear:p.clear,status:p.status,source:p.source||'Barcode reference',
+    code:p.code||null,releases:p.releases,identifiers:p.references,barcodes:p.barcodes}));
+  const data={version:1,documentation:'https://github.com/DimaTheMongol/patient-hunter/blob/main/reference/PRODUCTS.md',licenses:paintLicence,products};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download='patient-hunter-paint-catalogue.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+function referenceRow(p){
+  const identifiers=C.unique([p.code,...p.references].filter(Boolean));
+  return '<details class="referenceRow"><summary>'+dot(p.name,true)+'<span><strong>'+esc(p.name)+'</strong><small>'+
+    esc([p.brand,p.range,releaseLabels[p.status]].join(' · '))+'</small></span></summary>'+
+    sub([p.clear?'Clear':p.hex?'Approx. '+p.hex:'No swatch',p.type,p.finish,p.source||'Barcode reference'].filter(Boolean).join(' · '))+
+    sub(identifiers.length?'Product codes · '+identifiers.join(', '):'No product code recorded')+
+    sub(p.barcodes.length?'Barcodes · '+p.barcodes.join(', '):'No confirmed barcode')+
+    (p.releases||[]).map(r=>sub([r.id.startsWith('citadel-colour/')?'Citadel':r.id.startsWith('warhammer-colour/')?'Warhammer':p.brand,r.title,r.code,releaseLabels[r.status],r.introduced,r.ean].filter(Boolean).join(' · '))).join('')+
+    (editor?btn('pot','Open in rack','pots','secondary',p.name):'')+'</details>';
 }
 const resultLimits={rack:24,catalogue:24};
 for(const action of ['correctPot','removePot','replacePot','confirmPotCorrection'])editOnly.add(action);
-function paintSearch(log=true,correction=null){
-  const controls='<div class="paintFilters"><select id="brand" aria-label="Paint brand"><option value="">All brands</option>'+opts(['Citadel','Warhammer','Vallejo','AK','AMMO by MIG','Personal'])+'</select>'+
-    '<select id="category" aria-label="Product type"><option value="">All products</option>'+opts(['Primers','Pigments','Washes','Paints'])+'</select></div>';
+function paintSearch(log=true,correction=null,browse=false){
+  const controls='<div class="paintFilters"><select id="brand" aria-label="Paint brand"><option value="">All brands</option>'+opts(browse?paintBrands:[...paintBrands,'Personal'])+'</select>'+
+    '<select id="category" aria-label="Product type"><option value="">All products</option>'+opts(paintCategories)+'</select></div>'+
+    (browse?'<div class="paintFilters"><select id="releaseState" aria-label="Release status"><option value="">All releases</option>'+opts(Object.keys(releaseLabels),'',k=>releaseLabels[k])+'</select>'+
+      '<select id="coverage" aria-label="Reference coverage"><option value="">All records</option><option value="coded">With barcode</option><option value="uncoded">Missing barcode</option><option value="unsampled">Missing swatch</option></select></div>':'');
   const intro=correction?PotCorrections.description(correction)+sub('Choose the correct paint below, or remove a duplicate pot.')+
     '<div class="links">'+btn('removePot','Remove pot','trash','plain deleteLink')+'</div>':log?'':btn('scan','Scan a barcode','','secondary','rack');
   const back=correction?btn('pot','Back to pots','back','plain',correction.name):log?btn('returnLog','Back to step','back'):'';
-  show(correction?'Correct pot':log?'Choose a paint':'Add paint',intro+
-    field('Paint or material',input('paintQuery','','Name, brand, code or hex'))+controls+'<div id="matches"></div>',back);
+  show(browse?'Paint catalogue':correction?'Correct pot':log?'Choose a paint':'Add paint',(browse?
+    '<div class="matchCount"><small>'+paintBrands.length+' brands · '+Object.keys(Products.paints).length.toLocaleString('en')+' barcodes</small>'+btn('exportCatalogue','Export JSON','file')+'</div>':intro)+
+    field('Paint or material',input('paintQuery','','Name, range, barcode, SKU or hex'))+controls+'<div id="matches"></div>',back);
   if(correction)$('#matches').dataset.correction=correction.id;
   matches();
   if(!log&&!correction)$('#paintQuery').focus();
@@ -1513,18 +1533,21 @@ function matches(more){
   const q=$('#paintQuery').value.trim();
   const log=!!sheet.querySelector('[data-act=returnLog]');
   const id=$('#matches').dataset.correction,correction=id&&db.pots.find(p=>p.id===id);
-  const choices=correction?listPaints().filter(p=>p.name!==correction.name):listPaints();
+  const browse=$('#releaseState'),coverage=$('#coverage')?.value;
+  const choices=browse?catalogue.filter(p=>(!browse.value||p.status===browse.value)&&
+    (!coverage||(coverage==='unsampled'?!p.hex&&!p.clear:coverage==='coded'?p.barcodes.length:!p.barcodes.length))):
+    correction?listPaints().filter(p=>p.name!==correction.name):listPaints();
   const list=C.searchPaints(choices,q,$('#brand').value,$('#category').value);
   const rack=log?C.rackPaints(db,list):[],owned=new Set(rack);
   const other=rack.length?list.filter(p=>!owned.has(p)):list;
   const exact=q&&(list.some(p=>C.normal(p.name)===C.normal(q)||p.productId&&C.lookup(p.title)===C.lookup(q))||list[0]?.codes?.includes(C.lookup(q)));
-  const custom=q&&!exact&&!correction?btn('choosePaint','Add custom “'+esc(q)+'”','plus','plain',q):'';
+  const custom=q&&!exact&&!correction&&!browse?btn('choosePaint','Add custom “'+esc(q)+'”','plus','plain',q):'';
   function section(key,title,items){
     if(!items.length)return '';
     const limit=resultLimits[key];
     return '<section data-results="'+key+'">'+
       (log?'<h3>'+title+' <span>'+items.length+'</span></h3>':'')+
-      items.slice(0,limit).map(p=>paintMatch(p,log,correction)).join('')+
+      items.slice(0,limit).map(p=>browse?referenceRow(p):paintMatch(p,log,correction)).join('')+
       (items.length>limit?btn('morePaints','Show more','down','wide secondary',key):'')+'</section>';
   }
   const count=list.length+(list.length===1?' match':' matches');
@@ -1621,7 +1644,7 @@ function settings(){
     ${btn('snapshots','Restore an earlier version','circle','wide secondary')}
     <div class="links">${btn('backup','Export backup','save','primary')+btn('restore','Import backup','file','secondary')}</div>`:''}
     <h3>About Patient Hunter</h3>${sub('An independent painting journal inspired by Sa’cea. Colour swatches are approximate. This project is unaffiliated with Games Workshop.')}
-    <p class="tip">Barcode scanning uses <a href="/zxing-licenses.txt" target="_blank" rel="noopener">ZXing JS</a>. Photos are decoded on this device. Product matches are suggestions.</p><details><summary>Catalogue & credits</summary><p>Old World names adapted from <a href="https://github.com/nthiebes/old-world-builder">Old World Builder</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). 40K names and base suggestions adapted from <a href="https://github.com/wn-mitch/40kdc-data">40kdc core data</a>, © 2026 Alpaca Software and community contributors (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Check suggested bases against your kit.</p><p>Miniature Painter Pro · Citadel, Vallejo, AK Interactive, Real Colors and AMMO by MIG. Paintdex supplies approximate Warhammer Tone Pro swatches. Supplementary pigment swatches use Railwaymates references or estimates marked “est.”</p><pre>${esc(paintLicence)}</pre></details>`);
+    <p class="tip">Barcode scanning uses <a href="/zxing-licenses.txt" target="_blank" rel="noopener">ZXing JS</a>. Photos are decoded on this device. Product matches are suggestions.</p><details><summary>Catalogue & credits</summary><p>Old World names adapted from <a href="https://github.com/nthiebes/old-world-builder">Old World Builder</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). 40K names and base suggestions adapted from <a href="https://github.com/wn-mitch/40kdc-data">40kdc core data</a>, © 2026 Alpaca Software and community contributors (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Check suggested bases against your kit.</p><p>Paint data from WarHub, Miniature Painter Pro and Paintdex. Swatches are approximate. <a href="https://github.com/DimaTheMongol/patient-hunter/blob/main/reference/PRODUCTS.md">Sources and coverage</a>. Supplementary pigment swatches use Railwaymates references or estimates marked “est.”</p><pre>${esc(paintLicence)}</pre></details>`);
 }
 async function snapshots(){
   if(draft)return draftBlock();
@@ -1819,6 +1842,7 @@ const actions={
     if(!count&&!C.stock(d,n).pots.length)throw Error('Add at least one pot.');
     C.addPots(d,n,val('plusPot'),count);
   },'Rack updated'),
+  browsePaints:()=>paintSearch(false,null,true),exportCatalogue,
   addPot:()=>paintSearch(false),
   import:importList,preview,
   importSave:()=>change(d=>{
@@ -1900,7 +1924,7 @@ document.addEventListener('change',async e=>{
       $('#customCharacter').hidden=!custom;
       if(custom)$('#characterName').focus();
     }
-    if(el.id==='brand'||el.id==='category')matches();
+    if(['brand','category','releaseState','coverage'].includes(el.id))matches();
     if(el.hasAttribute('data-method'))setTool(el.dataset.method,el.value);
     if(el.id==='photoInput')await photo(el.files[0]);
     if(el.id==='restore')await restore(el.files[0]);
@@ -1929,8 +1953,10 @@ window.addEventListener('beforeunload',event=>{
 });
 setInterval(refresh,30000);
 (async()=>{
+  const browse=location.pathname.replace(/\/$/,'')==='/paint-rack'&&new URLSearchParams(location.search).get('catalogue')==='1';
   const bulk=location.pathname.replace(/\/$/,'')==='/paint-rack'&&new URLSearchParams(location.search).get('scan')==='bulk';
   try{loadData(await Library.api('journal'))}
   catch(e){main.innerHTML='<div class="wrap empty"><h2>Journal unavailable</h2><p>Check your connection and reload the page. No data has been replaced.</p><a href="/">Try again</a></div>'}
+  if(browse&&db&&!$('dialog[open]'))paintSearch(false,null,true);
   if(bulk&&editor&&!$('dialog[open]'))Scanner.open('bulk');
 })();

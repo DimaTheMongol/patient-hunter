@@ -78,9 +78,10 @@ const LabelMatch=(()=>{
     const hits=[],fragments=[];
     for(const p of paints){
       const makerId=maker(clean(p.brand)),range=compact(p.range),name=clean(p.title||p.name),title=name.replaceAll(' ','');
-      if(brand&&makerId&&brand!==makerId)continue;
-      const byCode=[p.code,p.productId,...(p.codes||[]),...(p.barcodes||[])]
-        .some(value=>value&&ids.has(sku(compact(value))));
+      if(brand&&brand!==makerId)continue;
+      const namedBrand=phrases.has(compact(p.brand));
+      const byCode=ids.size&&[p.code,p.productId,...(p.codes||[])]
+        .some(value=>value&&(compact(value).length>=5||namedBrand||brand)&&ids.has(sku(compact(value))));
       const byRange=range&&(phrases.has(range)||(range==='surfaceprimer'&&brand==='vallejo'&&phrases.has('primer')));
       const byName=title&&!generic.has(title)&&(!common.has(title)||byRange)?nameScore(title):0;
       if(!byCode&&!byName){
@@ -88,7 +89,7 @@ const LabelMatch=(()=>{
         continue;
       }
       const score=byName+(byName?Math.min(25,title.length):0)+
-        (byRange?12:0)+(brand&&brand===makerId?5:0)-(/discontinued/i.test(p.range)?3:0);
+        (byRange?12:0)+(namedBrand?25:brand&&brand===makerId?5:0)-(/discontinued/i.test(p.range)?3:0);
       hits.push({p,score,byCode,title,exact:byName===70});
     }
     if(!hits.length)return fragments.length<=3?fragments:[];

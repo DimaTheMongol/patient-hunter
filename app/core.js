@@ -61,7 +61,7 @@ const Desk = (() => {
   };
   const colourHints=Object.entries(colourWords).map(([name,words])=>[name,new Set(words.split(' '))]);
   function colourFamilies(p){
-    if(p?.range==='Tech Pro')return ['Clear'];
+    if(p?.range==='Tech Pro'||p?.clear)return ['Clear'];
     const families=new Set([colourFamily(p?.hex)]);
     // "Tan" is also a common suffix in hyphenated fantasy place names.
     const words=normal((p?.title||p?.name||'').replace(/-tan\b/gi,'')).split(' ');
@@ -108,7 +108,7 @@ const Desk = (() => {
       p.range.startsWith('Real Colors')?'Real Colors':
       p.range.includes(' / ')?'General':
       /\bAir(?:brush)?\b/i.test(p.range)?'Air':p.range;
-    return {maker,type,colour:p.range==='Tech Pro'?'Clear':colourFamily(p.hex)};
+    return {maker,type,colour:p.range==='Tech Pro'||p.clear?'Clear':colourFamily(p.hex)};
   }
   const paint = (name, status='Check') => ({id:id(),name,status:condition(status),checked:now(),used:''});
   const passes=['Priming','Basecoats','Washes','Highlights','Varnish','Basing'];
@@ -994,18 +994,41 @@ const Desk = (() => {
       return product;
     }).sort((a,b)=>a.title.localeCompare(b.title)||a.name.localeCompare(b.name));
   }
+  function extendCatalogue(list,palette,products,rows){
+    for(const [name,title,brand,range,code,hex,category,source,status,barcodes,type,finish,clear,releases] of rows){
+      let p=palette.get(name);
+      if(title){
+        if(p)throw Error('Duplicate catalogue entry '+name);
+        p={name,title,brand,range,code,category,source,expanded:true};
+        list.push(p);palette.set(name,p);
+      }
+      const references=products.paintReferences?.[name]?.codes||[];
+      p.clear=!!clear;
+      p.hex=clear?'':hex;
+      p.status=status;p.barcodes=barcodes;p.type=type;p.finish=finish;
+      p.references=references;
+      p.releases=releases?.map(([id,title,code,status,ean,introduced])=>({id,title,code,status,ean,introduced}));
+      p.codes=unique([...(p.codes||[]),...(code?[lookup(code)]:[]),...references.map(lookup),...barcodes]);
+      p.search=lookup([p.search||name,p.brand,p.range,p.category,type,finish,hex,...references,...(p.releases||[]).map(r=>r.title)].join(' '));
+      for(const ean of barcodes)products.paints[ean]=name;
+    }
+  }
   function searchPaints(list,q,brand='',category=''){
     const search=lookup(q),tokens=search.split(' ').filter(Boolean);
+    const identifier=/^\d{2} \d{2,3}$|^\d{8}$|^\d{11,13}$/.test(search);
+    const model=search.match(/(?:^| )([a-z]{1,4} \d{1,5})$/)?.[1];
     const ranked=[];
     for(const p of list){
       if(brand&&p.brand!==brand||category&&p.category!==category)continue;
       const ref=p.search||lookup(p.name);
       // A short SKU such as 29-24 must match one identifier, never two
       // unrelated fragments from different packaging generations.
-      const byReference=p.references&&/^\d{2} \d{2,3}$|^\d{11,13}$/.test(search);
+      const byReference=p.references&&identifier;
       if(byReference?!p.codes.includes(search):!tokens.every(t=>ref.includes(t)))continue;
+      if(model&&p.expanded&&!(' '+ref+' ').includes(' '+model+' '))continue;
       const score=!search?0:p.codes?.includes(search)?-4:lookup(p.name)===search?-3:
-        lookup(p.title||p.name)===search?-2:lookup(p.title||p.name).startsWith(search)?-1:0;
+        lookup(p.title||p.name)===search?-2:lookup(p.title||p.name).startsWith(search)?-1:
+        p.expanded&&lookup(p.brand).includes(search)?-1:0;
       ranked.push({score,p});
     }
     return ranked.sort((a,b)=>a.score-b.score).map(x=>x.p);
@@ -1023,6 +1046,13 @@ const Desk = (() => {
     for(const p of list){
       put(p.name,p);
       if(!p.code)continue;
+      // Short numbers and generic colour words from other lines must not
+      // become paint uses when somebody dictates a pressure or model count.
+      if(p.expanded){
+        put(p.brand+' '+p.title,p);
+        put(p.brand+' '+p.code,p);
+        continue;
+      }
       if(p.productId){put(p.title,p);put(p.range+' '+p.title,p)}
       const brand=p.brand==='AMMO by MIG'?'MIG':p.brand;
       for(const code of p.codes)put(code,p);
@@ -1081,6 +1111,6 @@ const Desk = (() => {
   return {collectionGame,collectionTags,plannedUses,continuingProjects,componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,condition,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
           recipeFamily,sharedSteps,instruction,recipeIndex,recipeKey,
           recentLogs,paintGroup,colourFamily,colourFamilies,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
-          changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,requirements,rackNames,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
+          changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,requirements,rackNames,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,extendCatalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

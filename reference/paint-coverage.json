@@ -1,0 +1,431 @@
+{
+  "totals": {
+    "paints": 26548,
+    "barcodes": 12128,
+    "brands": 60,
+    "originalSize": 3729
+  },
+  "counts": {
+    "Citadel": {
+      "total": 516,
+      "barcode": 390,
+      "swatch": 488,
+      "current": 327,
+      "discontinued": 184
+    },
+    "AK": {
+      "total": 2162,
+      "barcode": 1201,
+      "swatch": 1759,
+      "current": 1396,
+      "discontinued": 408
+    },
+    "AMMO by MIG": {
+      "total": 1609,
+      "barcode": 1547,
+      "swatch": 791,
+      "current": 1606,
+      "discontinued": 0
+    },
+    "Vallejo": {
+      "total": 1837,
+      "barcode": 1666,
+      "swatch": 1629,
+      "current": 1460,
+      "discontinued": 13
+    },
+    "Warhammer": {
+      "total": 152,
+      "barcode": 152,
+      "swatch": 150,
+      "current": 152,
+      "discontinued": 0
+    },
+    "Alclad II": {
+      "total": 67,
+      "barcode": 0,
+      "swatch": 0,
+      "current": 58,
+      "discontinued": 0
+    },
+    "Amsterdam": {
+      "total": 56,
+      "barcode": 56,
+      "swatch": 55,
+      "current": 56,
+      "discontinued": 0
+    },
+    "Andrea Color": {
+      "total": 61,
+      "barcode": 0,
+      "swatch": 57,
+      "current": 61,
+      "discontinued": 0
+    },
+    "Army Painter": {
+      "total": 944,
+      "barcode": 729,
+      "swatch": 808,
+      "current": 792,
+      "discontinued": 122
+    },
+    "Badger": {
+      "total": 489,
+      "barcode": 464,
+      "swatch": 384,
+      "current": 489,
+      "discontinued": 0
+    },
+    "Bear Cavalry Paints": {
+      "total": 67,
+      "barcode": 59,
+      "swatch": 49,
+      "current": 67,
+      "discontinued": 0
+    },
+    "Coat D'Armes": {
+      "total": 169,
+      "barcode": 0,
+      "swatch": 164,
+      "current": 169,
+      "discontinued": 0
+    },
+    "The Colour Forge": {
+      "total": 44,
+      "barcode": 44,
+      "swatch": 37,
+      "current": 40,
+      "discontinued": 4
+    },
+    "Colourcoats": {
+      "total": 487,
+      "barcode": 0,
+      "swatch": 442,
+      "current": 377,
+      "discontinued": 110
+    },
+    "Createx Colors": {
+      "total": 402,
+      "barcode": 3,
+      "swatch": 312,
+      "current": 387,
+      "discontinued": 0
+    },
+    "Cuttlefish Colors": {
+      "total": 147,
+      "barcode": 0,
+      "swatch": 143,
+      "current": 147,
+      "discontinued": 0
+    },
+    "Daler-Rowney": {
+      "total": 67,
+      "barcode": 32,
+      "swatch": 67,
+      "current": 67,
+      "discontinued": 0
+    },
+    "Darkstar": {
+      "total": 40,
+      "barcode": 40,
+      "swatch": 39,
+      "current": 40,
+      "discontinued": 0
+    },
+    "Dirty Down": {
+      "total": 23,
+      "barcode": 0,
+      "swatch": 0,
+      "current": 23,
+      "discontinued": 0
+    },
+    "DSPIAE": {
+      "total": 270,
+      "barcode": 0,
+      "swatch": 27,
+      "current": 270,
+      "discontinued": 0
+    },
+    "Foundry": {
+      "total": 360,
+      "barcode": 0,
+      "swatch": 360,
+      "current": 360,
+      "discontinued": 0
+    },
+    "Gaianotes": {
+      "total": 517,
+      "barcode": 0,
+      "swatch": 158,
+      "current": 460,
+      "discontinued": 57
+    },
+    "Gravity Colors": {
+      "total": 1130,
+      "barcode": 0,
+      "swatch": 0,
+      "current": 1130,
+      "discontinued": 0
+    },
+    "Green Stuff World": {
+      "total": 744,
+      "barcode": 737,
+      "swatch": 594,
+      "current": 735,
+      "discontinued": 0
+    },
+    "Hataka Hobby": {
+      "total": 978,
+      "barcode": 0,
+      "swatch": 972,
+      "current": 978,
+      "discontinued": 0
+    },
+    "Huge Miniatures": {
+      "total": 151,
+      "barcode": 151,
+      "swatch": 135,
+      "current": 148,
+      "discontinued": 3
+    },
+    "Humbrol": {
+      "total": 604,
+      "barcode": 0,
+      "swatch": 547,
+      "current": 334,
+      "discontinued": 268
+    },
+    "INSTAR": {
+      "total": 171,
+      "barcode": 0,
+      "swatch": 26,
+      "current": 125,
+      "discontinued": 46
+    },
+    "Italeri": {
+      "total": 107,
+      "barcode": 0,
+      "swatch": 103,
+      "current": 107,
+      "discontinued": 0
+    },
+    "Kaleido ColorWorks": {
+      "total": 178,
+      "barcode": 0,
+      "swatch": 142,
+      "current": 178,
+      "discontinued": 0
+    },
+    "Kimera Kolors": {
+      "total": 121,
+      "barcode": 0,
+      "swatch": 117,
+      "current": 121,
+      "discontinued": 0
+    },
+    "Lifecolor": {
+      "total": 761,
+      "barcode": 0,
+      "swatch": 727,
+      "current": 622,
+      "discontinued": 139
+    },
+    "Mission Models": {
+      "total": 270,
+      "barcode": 269,
+      "swatch": 250,
+      "current": 270,
+      "discontinued": 0
+    },
+    "Monument (Pro Acryl)": {
+      "total": 238,
+      "barcode": 234,
+      "swatch": 218,
+      "current": 238,
+      "discontinued": 0
+    },
+    "Mr Hobby": {
+      "total": 1209,
+      "barcode": 640,
+      "swatch": 1039,
+      "current": 1209,
+      "discontinued": 0
+    },
+    "MR. Paint": {
+      "total": 719,
+      "barcode": 0,
+      "swatch": 708,
+      "current": 619,
+      "discontinued": 100
+    },
+    "P3 (Privateer Press)": {
+      "total": 206,
+      "barcode": 110,
+      "swatch": 205,
+      "current": 202,
+      "discontinued": 0
+    },
+    "Reaper": {
+      "total": 905,
+      "barcode": 551,
+      "swatch": 768,
+      "current": 505,
+      "discontinued": 396
+    },
+    "Revell": {
+      "total": 249,
+      "barcode": 220,
+      "swatch": 202,
+      "current": 249,
+      "discontinued": 0
+    },
+    "The Scale Modellers Supply": {
+      "total": 450,
+      "barcode": 0,
+      "swatch": 370,
+      "current": 450,
+      "discontinued": 0
+    },
+    "Scale75": {
+      "total": 673,
+      "barcode": 276,
+      "swatch": 581,
+      "current": 596,
+      "discontinued": 0
+    },
+    "Secret Weapon Miniatures": {
+      "total": 114,
+      "barcode": 91,
+      "swatch": 113,
+      "current": 96,
+      "discontinued": 18
+    },
+    "Splash Paints": {
+      "total": 675,
+      "barcode": 0,
+      "swatch": 0,
+      "current": 520,
+      "discontinued": 155
+    },
+    "Sunin7": {
+      "total": 158,
+      "barcode": 0,
+      "swatch": 61,
+      "current": 0,
+      "discontinued": 0
+    },
+    "Tamiya": {
+      "total": 677,
+      "barcode": 511,
+      "swatch": 581,
+      "current": 620,
+      "discontinued": 57
+    },
+    "Tru-Color Paint": {
+      "total": 1194,
+      "barcode": 0,
+      "swatch": 724,
+      "current": 1167,
+      "discontinued": 27
+    },
+    "TTCombat": {
+      "total": 214,
+      "barcode": 214,
+      "swatch": 206,
+      "current": 214,
+      "discontinued": 0
+    },
+    "Turbo Dork": {
+      "total": 114,
+      "barcode": 110,
+      "swatch": 100,
+      "current": 102,
+      "discontinued": 12
+    },
+    "Two Thin Coats": {
+      "total": 223,
+      "barcode": 180,
+      "swatch": 220,
+      "current": 210,
+      "discontinued": 0
+    },
+    "Ultracryl": {
+      "total": 81,
+      "barcode": 81,
+      "swatch": 75,
+      "current": 81,
+      "discontinued": 0
+    },
+    "Warcolours": {
+      "total": 708,
+      "barcode": 0,
+      "swatch": 626,
+      "current": 684,
+      "discontinued": 24
+    },
+    "Xtracolor": {
+      "total": 251,
+      "barcode": 0,
+      "swatch": 0,
+      "current": 243,
+      "discontinued": 8
+    },
+    "Xtracrylix": {
+      "total": 87,
+      "barcode": 0,
+      "swatch": 0,
+      "current": 87,
+      "discontinued": 0
+    },
+    "Acrilex": {
+      "total": 120,
+      "barcode": 0,
+      "swatch": 120,
+      "current": 0,
+      "discontinued": 0
+    },
+    "Apple Barrel": {
+      "total": 213,
+      "barcode": 0,
+      "swatch": 213,
+      "current": 0,
+      "discontinued": 0
+    },
+    "Arteza": {
+      "total": 88,
+      "barcode": 0,
+      "swatch": 88,
+      "current": 0,
+      "discontinued": 0
+    },
+    "Folk Art": {
+      "total": 435,
+      "barcode": 0,
+      "swatch": 435,
+      "current": 0,
+      "discontinued": 0
+    },
+    "Golden": {
+      "total": 475,
+      "barcode": 0,
+      "swatch": 475,
+      "current": 0,
+      "discontinued": 0
+    },
+    "Liquitex": {
+      "total": 105,
+      "barcode": 0,
+      "swatch": 105,
+      "current": 0,
+      "discontinued": 0
+    },
+    "Tom Color": {
+      "total": 266,
+      "barcode": 0,
+      "swatch": 266,
+      "current": 0,
+      "discontinued": 0
+    }
+  },
+  "issues": []
+}

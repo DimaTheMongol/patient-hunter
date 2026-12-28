@@ -48,8 +48,8 @@ for(const {name,code,productId,hex,barcodes} of supplement){
 }
 if(!rows.length || rows.some(r=>!r[0]||!r[1]||!/^#[a-f0-9]{6}$/i.test(r[2])))throw Error('Check paint import');
 const encoded=v=>JSON.stringify(v).replaceAll('<','\\u003c');
-write('paints.js','// Miniature Painter Pro, Paintdex and supplements. See reference/PRODUCTS.md.\nconst paintSource='+encoded(rows)+';\nconst paintLicence='+encoded(read('../reference/PAINT-LICENSE.txt')+'\n'+read('../reference/PAINTDEX-LICENSE.txt'))+';\n');
-console.log('Catalogue entries:', rows.length);
+write('paints.js','// Miniature Painter Pro, Paintdex and supplements. See reference/PRODUCTS.md.\nconst paintSource='+encoded(rows)+';\nconst paintLicence='+encoded(read('../reference/PAINT-LICENSE.txt')+'\n'+read('../reference/PAINTDEX-LICENSE.txt')+'\n'+read('../reference/WARHUB-LICENSE.txt'))+';\n');
+console.log('Base catalogue entries:', rows.length);
 if(process.argv.includes('--catalogue')) process.exit();
 require('esbuild').buildSync({entryPoints:[path.join(root,'tools/decoder.mjs')],outfile:path.join(app,'zxing.js'),
   format:'esm',bundle:true,minify:true,target:'es2021',legalComments:'inline',
@@ -75,7 +75,7 @@ fs.mkdirSync(path.join(root,'output'),{recursive:true});
 write('../output/Patient Hunter.html','<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Patient Hunter</title><p>Patient Hunter now saves on the website. <a href="https://patient-hunter.space/">Open the journal</a></p></html>');
 const dist=path.join(root,'output','patient-hunter.space');
 fs.mkdirSync(dist,{recursive:true});
-const approvedFiles=['index.html','mark.webp','mark-192.png','mark-512.png','manifest.webmanifest','desk.css','Oxanium.woff2','Oxanium-OFL.txt','paints.js','core.js','storage.js','issues.js','desk.js','products.js','ranges.js','choices.js','scan.js','formation.js','navigation.js','zxing.js','zxing-licenses.txt','history.js','history.css','supplies.js','pots.js','archive.js','imports.js','kits-old-world.js','versions.js','kits40k.js','labels.js','reader.js','ocr-engine.js','ocr-worker.js','ocr-core.js','eng.traineddata.gz','ocr-licenses.txt'];
+const approvedFiles=['index.html','mark.webp','mark-192.png','mark-512.png','manifest.webmanifest','desk.css','Oxanium.woff2','Oxanium-OFL.txt','paint-library.js','paints.js','core.js','storage.js','issues.js','desk.js','products.js','ranges.js','choices.js','scan.js','formation.js','navigation.js','zxing.js','zxing-licenses.txt','history.js','history.css','supplies.js','pots.js','archive.js','imports.js','kits-old-world.js','versions.js','kits40k.js','labels.js','reader.js','ocr-engine.js','ocr-worker.js','ocr-core.js','eng.traineddata.gz','ocr-licenses.txt'];
 for(const item of fs.readdirSync(dist,{withFileTypes:true})){
   if(!item.isFile()||!approvedFiles.includes(item.name))throw Error('Unexpected file in website folder: '+item.name);
 }

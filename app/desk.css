@@ -203,6 +203,7 @@ small{font-size:var(--type-label);line-height:1.5;color:var(--sub)}
 .variations{display:flex;align-items:center;position:relative;gap:8px;margin:12px 0 16px;overflow:auto;padding:1px 0;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
 .variation,.method{border-radius:var(--radius-control);border:1px solid var(--edge);color:var(--sub);white-space:nowrap;min-height:39px;flex:none;background:var(--card);font-size:var(--type-label);padding:0 12px;gap:8px}
 .variation.active{border-color:var(--cyan);color:var(--cyan);background:var(--focusbg)}
+:root{--unknown-paint:repeating-linear-gradient(135deg,var(--panel) 0 5px,var(--edge) 5px 7px)}
 .daub{display:inline-block;vertical-align:middle;flex:none;width:16px;height:16px;border-radius:50%;background:var(--paint);border:1px solid #fff5;box-shadow:0 0 0 1px var(--line)}
 .daub.big{width:31px;height:31px}
 .timeline{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:6px;--num:36px;--pad:16px;--row:100px}
@@ -839,6 +840,12 @@ footer,footer div{flex-wrap:wrap}
 .matchCount{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:var(--control-height);font-size:var(--type-label);color:var(--sub)}
 .matchCount button,.potrow strong,.pickOption strong,.use .sectionhead strong{overflow-wrap:anywhere;min-width:0}
 .paintFilters select,.rankConfig .field{min-width:0}
+.referenceRow{border-top:1px solid var(--edge);overflow-wrap:anywhere;padding:4px 0}
+.referenceRow summary{display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
+.referenceRow summary:after{content:'+';margin-left:auto;color:var(--cyan)}
+.referenceRow[open] summary:after{content:'−'}
+.referenceRow small{display:block;color:var(--sub);margin-top:4px}
+.referenceRow .tip{margin:0 0 10px}
 #matches h3{display:flex;justify-content:space-between;align-items:center;margin:12px 0 0;padding:8px;background:var(--strong);color:var(--cyan);font:600 var(--type-body) var(--ui);border-left:3px solid var(--edge)}
 #matches [data-results=rack] h3{border-color:var(--hot)}
 #matches h3 span{font:var(--type-label) var(--mono);color:var(--sub)}
