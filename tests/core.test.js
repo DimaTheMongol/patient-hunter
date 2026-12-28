@@ -680,6 +680,25 @@ t('Rack filters group ranges across brands without confusing primer, wash and ai
   assert.equal(D.colourFamily('#ffffff'),'White');
   assert.equal(D.colourFamily('#2244aa'),'Blue');
 });
+t('Rack families overlap across hue boundaries and label vocabulary without changing swatches',()=>{
+  const families=name=>D.colourFamilies(list.find(p=>p.name===name));
+  for(const name of ['Sigvald Burgundy','Barak-Nar Burgundy','Carroburg Crimson','Gal Vorbak Red']){
+    assert.ok(families(name).includes('Red')&&families(name).includes('Pink'),name);
+  }
+  for(const name of ['Militarum Green','Athonian Camoshade','Waaagh! Flesh','Death Korps Drab','Aeldari Emerald']){
+    assert.ok(families(name).includes('Green'),name);
+  }
+  assert.ok(!families('Biel-Tan Green').includes('Tan & cream'));
+  assert.ok(!families('Canoptek Alloy').includes('Red'));
+  assert.deepEqual(D.colourFamilies({hex:'#888888'}),['Grey']);
+  assert.deepEqual(D.colourFamilies({range:'Tech Pro',title:'Black',hex:'#000000'}),['Clear']);
+  assert.ok(D.colourFamilies({name:'Custom scarlet'}).includes('Red'));
+  for(const p of list){
+    const tags=D.colourFamilies(p);
+    assert.equal(tags[0],D.paintGroup(p).colour);
+    assert.equal(new Set(tags).size,tags.length);
+  }
+});
 t('Swatch order keeps reds together across zero hue, separates neutrals and puts missing samples last',()=>{
   const palette=new Map(Object.entries({blue:'#0000FF',pinkRed:'#ff0004',deepRed:'#760200',white:'#ffffff',black:'#000000',green:'#00ff00',grey:'#808080'}).map(([name,hex])=>[name,{hex}]));
   palette.set('clear',{hex:'#808080',range:'Tech Pro'});

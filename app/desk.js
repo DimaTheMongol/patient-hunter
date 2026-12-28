@@ -10,6 +10,14 @@ for(const name of Object.values(Products.paints)){
     palette.set(name,p);catalogue.push(p);
   }
 }
+// Supplement the existing catalogue without renaming paints in saved recipes.
+for(const [name,ref] of Object.entries(Products.paintReferences||{})){
+  const p=palette.get(name);
+  if(!p)continue;
+  p.barcodes=C.unique([...(p.barcodes||[]),...ref.barcodes]);
+  p.codes=C.unique([...(p.codes||[]),...ref.codes.map(C.lookup),...p.barcodes]);
+  p.references=ref.codes;
+}
 let editor=false,refreshing=false,collectionQuery='',facets={},phase='Priming';
 let db, tab='home', undo, draft=null, progress=false, search='', filter='', pending, timer;
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -646,11 +654,12 @@ function collectionResults(){
 }
 let rackFilters={},closedGroups=new Set(),rackSort='colour';
 const rackNames=()=>C.rackNames(db);
+const rackColours=name=>C.colourFamilies(palette.get(name)||{name});
 function rackPage(){
-  const choices=rackNames().map(n=>C.paintGroup(palette.get(n)));
+  const choices=rackNames().map(n=>({...C.paintGroup(palette.get(n)),colour:rackColours(n)}));
   const {count,content}=rackList();
   const facet=(key,label)=>'<select data-rack="'+key+'" aria-label="'+label+'"><option value="">All '+label+'</option>'+
-    opts(C.unique([...choices.map(x=>x[key]),rackFilters[key]].filter(Boolean)).sort(),rackFilters[key])+'</select>';
+    opts(C.unique([...choices.flatMap(x=>x[key]),rackFilters[key]].filter(Boolean)).sort(),rackFilters[key])+'</select>';
   return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">${btn('import','Check a list','file','plain')+btn('addPot','Add paint','','secondary')}</div></div>
     <div class="rackTools">${btn('scan','Scan one','','secondary','rack')+btn('scan','Bulk scan','','primary','bulk')}</div>
     <div class="rackSearchBar">${input('rackSearch',search,'Search paints and supplies…')}${btn('clearRack','Clear')}</div>
@@ -662,7 +671,7 @@ function rackPage(){
 function rackTile(name){
   const p=palette.get(name),{state,pots,counts,restock,warnings}=C.stock(db,name);
   const levels=C.modes.filter(k=>counts[k]).map(k=>counts[k]+' × '+C.potLabels[k]);
-  const detail=esc([name,productInfo(p),...(pots.length?levels:['No pot recorded']),...warnings].join(' · '));
+  const detail=esc([name,productInfo(p),rackColours(name).join(' / '),...(pots.length?levels:['No pot recorded']),...warnings].join(' · '));
   const maker=[p?.brand||'Personal',p?.code].filter(Boolean).join(' · ');
   const status=!pots.length?'No pot':restock?(state==='Low'?'Restock':counts.Empty?'Empty':'Replace'):
     state==='Ready'&&warnings.length?'Spare ready':
@@ -679,8 +688,9 @@ function rackList(){
   const names=rackNames()
    .filter(n=>{
      const group=C.paintGroup(palette.get(n));
-     if(Object.entries(rackFilters).some(([key,value])=>value&&group[key]!==value))return false;
-     if(search&&!C.searchPaints([palette.get(n)||{name:n}],search).length)return false;
+     const colours=rackColours(n);
+     if(Object.entries(rackFilters).some(([key,value])=>value&&(key==='colour'?!colours.includes(value):group[key]!==value)))return false;
+     if(search&&!colours.some(c=>C.lookup(c)===C.lookup(search))&&!C.searchPaints([palette.get(n)||{name:n}],search).length)return false;
      const stock=C.stock(db,n);
      return !filter||filter==='All stock'||(filter==='Restock'?stock.restock:stock.state===filter||stock.counts[filter]);
    });
@@ -1573,13 +1583,13 @@ function showPot(name){
   const {pots}=C.stock(db,name);
   show(name,`<div class="sectionhead"><strong>${swatch(name)}</strong><small>${esc(productInfo(p,true))}</small></div>
   ${usage}
-  ${pots.length?'':sub('No pot recorded. Add one if you have it at home.')}
+  <div class="potAdd">${PotQuantity.picker(pots.length)}
+  ${field('New pot condition',`<select id="plusPot">${conditionOptions('Check')}</select>`)}</div>
   ${pots.map((v,i)=>`<section class="potDetail"><strong>Pot ${i+1}</strong><small>Checked ${day(v.checked)}${v.used?' · Used '+day(v.used):''} ${btn('correctPot','Correct pot','edit','plain',v.id,'Correct pot '+(i+1))}</small>
     <select aria-label="Pot ${i+1} condition" data-potid="${v.id}">${conditionOptions(v.status)}</select>
     <input aria-label="Pot ${i+1} label" data-potlabel="${v.id}" maxlength="50" value="${esc(v.label||'')}" placeholder="Optional label, e.g. Desk or spare"></section>`).join('')}
-  <div class="potAdd">${field(pots.length?'Add more':'Quantity','<input id="potQuantity" type="number" inputmode="numeric" min="0" max="100" value="'+(pots.length?0:1)+'">')}
-  ${field('New pot condition',`<select id="plusPot">${conditionOptions('Check')}</select>`)}</div>
   <div id="stockAdvice" aria-live="polite"></div>${sub('Each pot has its own condition and usage dates.')}`,primary('savePots','Save pots',name))
+  PotQuantity.bind(pots.length);
   const advice=()=>{
     const items=[...sheet.querySelectorAll('[data-potid]')].map(el=>({name,status:el.value}));
     if(Number(val('potQuantity'))>0)items.push({name,status:val('plusPot')});

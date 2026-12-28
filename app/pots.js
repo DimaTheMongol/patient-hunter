@@ -1,5 +1,43 @@
 'use strict';
 
+// The select is the source of truth for saving and unsaved-edit checks.
+// A new colour needs at least one pot. Editing a colour must never add one by default.
+const PotQuantity=(()=>{
+  function picker(existing){
+    const min=existing?0:1;
+    const values=Array.from({length:101-min},(_,i)=>String(i+min));
+    return '<div class="field" role="group" aria-labelledby="potCountLabel">'+
+      '<span class="sectionhead"><label id="potCountLabel" for="potQuantity">Pots to add</label>'+
+      '<output id="potTotal" for="potQuantity" aria-live="polite"></output></span>'+
+      '<div class="potCounter">'+
+      '<button type="button" class="secondary" data-preset="1" aria-label="Set quantity to 1 pot">1</button>'+
+      '<button type="button" class="secondary" data-preset="2" aria-label="Set quantity to 2 pots">2</button>'+
+      '<button type="button" class="secondary" data-step="-1" aria-label="Decrease quantity">−</button>'+
+      '<select id="potQuantity">'+opts(values,String(min))+'</select>'+
+      '<button type="button" class="secondary" data-step="1" aria-label="Increase quantity">'+icon('plus')+'</button></div></div>';
+  }
+  function bind(existing){
+    const select=$('#potQuantity'),controls=select.parentElement;
+    const buttons=controls.querySelectorAll('button');
+    function sync(){
+      for(const button of buttons){
+        const {preset,step}=button.dataset;
+        if(preset)button.setAttribute('aria-pressed',String(select.value===preset));
+        else button.disabled=!select.options[select.selectedIndex+Number(step)];
+      }
+      $('#potTotal').textContent=existing+' on rack · '+(existing+Number(select.value))+' after saving';
+    }
+    for(const button of buttons)button.onclick=()=>{
+      if(button.dataset.preset)select.value=button.dataset.preset;
+      else select.selectedIndex+=Number(button.dataset.step);
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    select.addEventListener('change',sync);
+    sync();
+  }
+  return {picker,bind};
+})();
+
 // Learned codes apply to the paint, not a specific physical pot. Always ask
 // which ones to change, even if only one pot and one code exist.
 const PotCorrections=(()=>{

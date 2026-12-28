@@ -996,3 +996,12 @@ footer,footer div{flex-wrap:wrap}
  .paper .sectionhead h2{font-size:var(--type-subhead)}
 }
 @media(max-width:370px){.toolOptions .toolChoice{flex-basis:100%}}
+.inside .potAdd{grid-template-columns:minmax(0,1fr)}
+.potAdd .sectionhead{display:flex;justify-content:space-between;gap:4px 12px;min-height:0}
+.potCounter{display:grid;grid-template-columns:repeat(2,minmax(44px,1fr)) 52px minmax(84px,2fr) 44px;gap:8px}
+.potCounter button{padding:0;touch-action:manipulation}
+.potCounter [data-step="-1"]{margin-left:8px;font-size:var(--type-heading)}
+.potCounter [aria-pressed=true]{background:var(--strong);border-color:var(--cyan)}
+#potQuantity{text-align:center;font-weight:600}
+#potTotal{color:var(--sub);font-weight:400}
+@media(max-width:350px){.potCounter{gap:4px}}

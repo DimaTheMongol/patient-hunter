@@ -695,7 +695,7 @@ async function run(){
     await p.reload();await act('tab','rack');await act('scan','rack');await fill('barcodeNumber','4006381333931');
     await scan('check');assert.match(await p.innerText('.scanMatch'),/My custom ink/);await scan('close');
     assert.equal((await get()).db.pots.length,2);
-    await act('pot','Khorne Red');await fill('potQuantity','2');await act('savePots');await noModal();
+    await act('pot','Khorne Red');await p.selectOption('#potQuantity','2');await act('savePots');await noModal();
     await act('pot','Khorne Red');
     assert.equal(await p.locator('[data-potid]').count(),3);
     await p.locator('[data-potid]').first().selectOption('Dry');

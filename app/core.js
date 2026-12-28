@@ -45,6 +45,44 @@ const Desk = (() => {
     if(h<300)return 'Purple';
     return 'Pink';
   }
+  // Filters can overlap without changing primary families or swatch order.
+  const colourWords={
+    Red:'red burgundy crimson maroon scarlet carmine vermilion wine garnet',
+    Pink:'pink rose magenta fuchsia salmon coral',
+    Orange:'orange tangerine vermilion coral',
+    Yellow:'yellow ochre ocher lemon amber',
+    Green:'green olive emerald jade lime viridian chartreuse',
+    Teal:'teal turquoise aqua cyan aquamarine',
+    Blue:'blue azure navy cobalt indigo',
+    Purple:'purple violet lilac lavender mauve indigo',
+    Brown:'brown umber sienna sepia chestnut',
+    'Tan & cream':'tan cream khaki beige ivory',
+    Grey:'grey gray charcoal',White:'white',Black:'black'
+  };
+  const colourHints=Object.entries(colourWords).map(([name,words])=>[name,new Set(words.split(' '))]);
+  function colourFamilies(p){
+    if(p?.range==='Tech Pro')return ['Clear'];
+    const families=new Set([colourFamily(p?.hex)]);
+    // "Tan" is also a common suffix in hyphenated fantasy place names.
+    const words=normal((p?.title||p?.name||'').replace(/-tan\b/gi,'')).split(' ');
+    for(const [family,hints] of colourHints)if(words.some(w=>hints.has(w)))families.add(family);
+    const rgb=swatchValues(p?.hex);
+    if(!rgb)return [...families];
+    const {h,d,max,min}=rgb;
+    // Near-neutral swatches get no arbitrary hue from tiny RGB differences.
+    if(max>=.1&&min<=.88&&d>=.04&&d/max>=.16){
+      if(h<19||h>=334||(h>=315&&max<.65))families.add('Red');
+      if((h>=293&&h<350)||((h>=350||h<12)&&min>.45))families.add('Pink');
+      if(h>=12&&h<49&&max>=.68&&d/max>=.45)families.add('Orange');
+      if(h>=39&&h<74&&max>=.55)families.add('Yellow');
+      if(h>=60&&h<177)families.add('Green');
+      if(h>=153&&h<204)families.add('Teal');
+      if(h>=184&&h<265)families.add('Blue');
+      if(h>=246&&h<310)families.add('Purple');
+      if(h>=4&&h<48&&max<.65&&d/max<.75)families.add('Brown');
+    }
+    return [...families];
+  }
   const rackOrders={colour:'Colour wheel',light:'Light to dark',dark:'Dark to light',name:'Name A–Z',hex:'Hex code'};
   function sortSwatches(names,palette,order){
     const linear=v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4;
@@ -962,7 +1000,10 @@ const Desk = (() => {
     for(const p of list){
       if(brand&&p.brand!==brand||category&&p.category!==category)continue;
       const ref=p.search||lookup(p.name);
-      if(!tokens.every(t=>ref.includes(t)))continue;
+      // A short SKU such as 29-24 must match one identifier, never two
+      // unrelated fragments from different packaging generations.
+      const byReference=p.references&&/^\d{2} \d{2,3}$|^\d{11,13}$/.test(search);
+      if(byReference?!p.codes.includes(search):!tokens.every(t=>ref.includes(t)))continue;
       const score=!search?0:p.codes?.includes(search)?-4:lookup(p.name)===search?-3:
         lookup(p.title||p.name)===search?-2:lookup(p.title||p.name).startsWith(search)?-1:0;
       ranked.push({score,p});
@@ -1039,7 +1080,7 @@ const Desk = (() => {
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {collectionGame,collectionTags,plannedUses,continuingProjects,componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,condition,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
           recipeFamily,sharedSteps,instruction,recipeIndex,recipeKey,
-          recentLogs,paintGroup,colourFamily,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
+          recentLogs,paintGroup,colourFamily,colourFamilies,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,requirements,rackNames,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();
 if(typeof module!=='undefined')module.exports=Desk;
