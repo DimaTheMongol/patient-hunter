@@ -788,20 +788,67 @@ footer,footer div{flex-wrap:wrap}
 .collectionModes{display:flex;gap:3px;border:1px solid var(--edge);padding:4px;background:var(--glass);border-radius:10px;width:fit-content;margin:16px 0}
 .collectionModes button{color:var(--sub);padding:8px 16px;font-size:14px}
 .collectionModes .selected{color:var(--cyan);background:var(--strong);box-shadow:inset 0 0 0 1px var(--focus)}
-.overview{margin-bottom:18px}
-.overview .sectionhead b,.rankInfo b{color:var(--cyan);font-family:var(--title);font-size:16px;font-weight:600;white-space:nowrap}
-.breakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px 24px;padding:14px 18px}
-.armyProgress{display:grid;grid-template-columns:1fr auto;gap:7px 10px;font-size:14px;overflow-wrap:anywhere}
-.unitSegments,.segmentsKey{grid-column:1/-1;display:flex;gap:3px;min-width:0}
-.unitSegments{border-radius:5px;overflow:hidden}
-.unitSegments button{min-height:22px;border-radius:0;min-width:0}
-.unitSegments button:hover,.unitSegments button:focus-visible{box-shadow:inset 0 0 0 2px var(--ink)}
-.segmentsKey{flex-wrap:wrap;gap:0 12px}
-.segmentsKey button.plain{min-height:30px;padding:0;text-align:left;font-size:13px}
-.overview>.tip{font-size:13px;margin:0 18px 14px}
+.rankInfo b{color:var(--cyan);font:600 16px var(--title);white-space:nowrap}
+.rosterTotal,.rosterGame>summary,.rosterStats>span:first-child{display:flex;align-items:center;justify-content:space-between}
+.rosterTotal{color:var(--sub);font-size:14px;margin:0 0 6px}
+.rosterGame{border-top:1px solid var(--edge)}
+.rosterGame summary{cursor:pointer;list-style:none}
+.rosterGame summary::-webkit-details-marker{display:none}
+.rosterGame>summary{justify-content:flex-start;color:var(--cyan);padding:15px 0;font:600 23px var(--title);gap:10px;overflow-wrap:anywhere}
+.rosterGame>summary small{margin-left:auto;font:14px var(--ui);color:var(--sub);white-space:nowrap}
+.rosterGame>summary:before,.armyProgress:before{content:"";border:6px solid transparent;border-left:8px solid var(--cyan);transform-origin:4px center}
+.rosterGame[open]>summary:before,.rosterArmy[open]>summary:before,.formationCard[open]>.rosterRow>svg{transform:rotate(90deg)}
+.rosterArmy{margin-bottom:14px}
+.armyProgress{display:grid;grid-template-columns:12px minmax(0,1fr) 25% auto;gap:12px;align-items:center;padding:10px 16px;background:var(--strong);border-radius:7px;font:600 17px var(--title);overflow-wrap:anywhere}
+.armyProgress small{font:13px var(--ui);margin-left:12px;color:var(--sub)}
+.armyProgress strong{font-size:14px;white-space:nowrap;text-align:right;min-width:114px}
+.unitSegments{display:flex;gap:3px;min-width:0}
+.unitSegments button{min-height:28px;padding:0;border:0;border-radius:0;min-width:0;background-clip:content-box!important;padding-block:9px}
+.unitSegments button:hover,.unitSegments button:focus-visible{filter:brightness(1.25)}
+.rosterRows,.rosterArmy>.unitgrid{margin-top:9px}
+.rosterRows{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.rosterRow{display:grid;grid-template-columns:16% 32% 18% 1fr 32px;align-items:center;min-height:98px}
+.rosterRow:hover,.rosterRow:focus-visible{background:var(--strong)}
+.rosterRow:focus-visible{outline-offset:-3px}
+.rosterRow>svg{color:var(--cyan)}
+.rosterMap{background:var(--glass);height:98px;overflow:hidden}
+.rosterMap svg{display:block;width:100%;height:100%;overflow:visible}
+.rosterName,.rosterSize,.rosterStats{padding:0 16px;min-width:0}
+.rosterName small,.rosterName strong,.rosterStats .rankStages{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rosterName small,.rosterSize{font:13px/1.55 var(--ui);color:var(--sub)}
+.rosterName b{color:var(--gold);margin-left:6px}
+.rosterName strong{font:600 19px/1.5 var(--title)}
+.rosterName>span{display:flex;gap:6px;align-items:center;color:var(--cyan);font:600 14px var(--title)}
+.rosterName>span svg{flex:none}
+.rosterSize{border-left:1px solid var(--edge);line-height:1.9}
+.rosterStats{font:600 14px var(--title)}
+.rosterStats b{color:var(--cyan)}
+.rosterStats .unitMeter{display:block;margin:8px 0}
+.rosterStats .rankStages{font:600 13px var(--ui);margin:0}
+.rosterStats .rankStages span+span{margin-left:12px}
+.rosterStats .rankStages i{width:8px;height:8px}
+@media(max-width:900px){
+ .rosterRow{grid-template-columns:22% 38% 1fr 26px}
+ .rosterSize{display:none}
+ .armyProgress small{display:block;margin:2px 0 0}
+}
+@media(max-width:680px){
+ .rosterGame>summary{font-size:19px;gap:6px}
+ .rosterGame>summary small{font-size:12px;white-space:normal;text-align:right}
+ .armyProgress{grid-template-columns:10px 1fr auto;padding:10px 11px 0;gap:0 8px;font-size:16px}
+ .armyProgress strong{font-size:13px;min-width:0}
+ .armyProgress .unitSegments{grid-row:2;grid-column:2/-1}
+ .rosterRow{grid-template-columns:31% 1fr 24px}
+ .rosterMap{height:92px}
+ .rosterName{padding:0 10px}
+ .rosterName small{font-size:12px}
+ .rosterName strong{font-size:17px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;line-height:1.2;margin:3px 0}
+ .rosterStats{grid-column:1/-1;grid-row:2;border-top:1px solid var(--line);padding:10px 13px}
+ .rosterStats .rankStages{font-size:12px}
+}
 .unitMeter{height:7px;border-radius:3px;margin-top:10px}
 .rankStages i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
-.armyProgress .rankStages{grid-column:1/-1;font-size:13px;margin:0}
+.rosterRow+.cardHead{border-top:1px solid var(--edge)}
 .rankTools .links{flex-wrap:wrap}
 .formationCard{min-width:0;overflow:hidden}
 .formationCard .unitCard{padding:14px 17px}
@@ -859,12 +906,12 @@ footer,footer div{flex-wrap:wrap}
  .toolOptions{flex-wrap:wrap;gap:5px}
  .toolOptions .toolChoice{padding:8px 6px;font-size:13px;gap:4px}
  .toolOptions select{padding:5px;max-width:27%}
- .formationBody,.breakdown{padding:12px}
+ .formationBody{padding:12px}
  .collectionModes{width:100%}
  .collectionModes button{flex:1;padding:6px 8px}
- .overview .sectionhead h2,.formationCard .cardTitle{font-size:17px}
- .rankInfo,.rankHint .tip,.armyProgress{font-size:13px}
+ .formationCard .cardTitle{font-size:17px}
+ .rankInfo,.rankHint .tip{font-size:13px}
  .paintFilters select{font-size:15px;padding:8px}
  .paper .sectionhead h2{font-size:17px}
 }
-@media(max-width:370px){.toolOptions .toolChoice svg{display:none}.overview .sectionhead{flex-wrap:wrap}}
+@media(max-width:370px){.toolOptions .toolChoice svg{display:none}}

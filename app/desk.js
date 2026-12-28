@@ -607,18 +607,13 @@ function unitsPage(){
 }
 function collectionResults(){
   if(Formation.active())return Formation.board();
-  let count=0;
-  const cards=db.units.map(u=>{
-    const rows=u.models.filter(m=>C.matchModel(u,m,collectionQuery,facets));
-    count+=rows.length;
-    if(!rows.length)return '';
-    return `<article class="paper tile">${art(u)}
+  return Formation.board((u,rows)=>{
+    return `<article class="paper tile" data-unit="${u.id}">${art(u)}
       <div class="cardHead"><button class="unitCard" data-act="pick" data-v="${u.id}"><span class="grow"><small>${rows.length===u.models.length?rows.length:rows.length+' of '+u.models.length} ${u.models.length===1?'model':'models'}</small>${unitTitle(u)}${chips(u)}</span></button>
       ${btn('editUnit','Edit unit','edit','plain',u.id)}${unitBadge(u)}</div>
       ${rows.map(m=>`<div class="modelrow"><button data-act="single" data-v="${m.id}"><span class="grow"><strong>${esc(modelLabel(m,u))}</strong>${modelBadges(m)}${schemeSummary(m)}<small>${esc(C.milestone(m))} · ${esc(C.next(m)?.title||'No planned steps')}</small>${chips(m)}</span></button>
       ${btn('editModel','','edit','round',m.id,'Edit '+m.name)}</div>`).join('')}</article>`
-  }).join('');
-  return count?sub(count+(count===1?' model':' models'))+'<div class="unitgrid">'+cards+'</div>':sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
+  });
 }
 let rackFilters={},closedGroups=new Set(),rackSort='colour';
 const rackNames=()=>C.unique(db.pots.map(x=>x.name).concat(db.units.flatMap(u=>C.supplies(u.models))));

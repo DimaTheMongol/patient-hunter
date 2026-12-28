@@ -103,6 +103,39 @@ async function check(mobile){
     await open('/workbench?unit=unknown&models=invalid&stage=invalid');
     await p.waitForSelector('.pass.active[data-v=Priming]');
     assert.ok(!p.url().includes('unknown'));
+    // Exercise the grouped roster using a local journal with two games and different base shapes.
+    const army={game:'The Old World',faction:'Ravening Hordes',army:'Orc & Goblin Tribes',tribe:'Purple Sunz'};
+    const riders=D.unit('Goblin Wolf Riders',10,{...army,loreName:'Spear Riders',formation:{base:'25×50 mm rectangle',widths:[5,5]}});
+    riders.models.forEach((m,i)=>m.stage=i<3?'Painted':'Primed');
+    riders.models[1].specialRole='Musician';
+    const boss=D.unit('Warboss',1,{game:'40K',army:'Orks',faction:'Xenos',loreName:'Dimz',tribe:'Shiny Klawz',
+      character:true,characterType:'Warlord',formation:{base:'50 mm round',widths:[1]}});
+    db.units=[riders,D.unit('Goblin Mob',20,army),boss];D.focus(db,riders);
+    await open('/collection');
+    assert.equal(await p.locator('.rosterGame').count(),2);
+    assert.match(await p.innerText('.rosterTotal'),/3 units · 31 models · 10% complete/);
+    assert.deepEqual(await p.locator('.rosterGame').evaluateAll(gs=>gs.map(g=>g.querySelectorAll('.rosterRow').length)),[2,1]);
+    assert.match(await p.innerText('.armyProgress'),/3 \/ 30 · 10%/);
+    assert.match(await p.locator('.rosterGame').last().innerText(),/Dimz/);
+    for(const width of mobile?[320,390]:[768,1190]){
+      await p.setViewportSize({width,height:880});
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.equal(new Set(await p.locator('.rosterRow').evaluateAll(rs=>rs.map(r=>r.offsetHeight))).size,1);
+    }
+    await p.screenshot({fullPage:true,path:path.join(root,(mobile?'phone':'desktop')+'-roster.png')});
+    await p.locator('.rosterGame>summary').first().click();
+    await p.locator('.rosterRow').last().click();
+    await p.waitForURL(url=>url.searchParams.has('closed')&&url.searchParams.has('open'));
+    await p.reload();await p.waitForSelector('.formationCard[open] .baseCell.round');
+    assert.equal(await p.locator('.rosterGame[open]').count(),1);
+    await p.click('[data-fold-roster]');await p.waitForSelector('[data-fold-roster]:has-text("Expand all")');
+    await p.click('[data-fold-roster]');await p.waitForSelector('[data-fold-roster]:has-text("Collapse all")');
+    assert.equal(await p.locator('.rosterGame[open] .rosterArmy[open]').count(),2);
+    await p.selectOption('[data-facet=game]','40K');
+    assert.equal(await p.locator('.rosterRow').count(),1);
+    await nav('units');await p.click('[data-v=list]');
+    assert.equal(await p.locator('.modelrow').count(),1);
+    db.units=[u];D.focus(db,u);
     assert.deepEqual(errors,[]);
   }finally{await b.close()}
 }

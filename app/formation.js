@@ -100,51 +100,94 @@ const Formation=(()=>{
     });
     return {parts,fill:parts.length===1?colour(parts[0][0]):'linear-gradient(to right,'+stops.join(',')+')'};
   }
-  function progressBar(label,entries){
+  // Collection view state belongs to the address, never to the shared journal.
+  let closed=new Set(),expanded=new Set();
+  function restore(q){
+    closed=new Set(q.getAll('closed'));
+    expanded=new Set(q.getAll('open'));
+  }
+  function write(q){
+    for(const key of closed)q.append('closed',key);
+    for(const key of expanded)q.append('open',key);
+  }
+  function foldLabel(){
+    const b=document.querySelector('[data-fold-roster]');
+    if(b)b.textContent=document.querySelector('.rosterGame[open] .rosterArmy[open]')?'Collapse all':'Expand all';
+  }
+  document.addEventListener('toggle',e=>{
+    const el=e.target;
+    if(!el.isConnected||!el.matches('[data-section],[data-row]'))return;
+    const row=el.hasAttribute('data-row'),set=row?expanded:closed;
+    const key=row?el.dataset.row:el.dataset.section;
+    const active=row?el.open:!el.open;
+    if(active===set.has(key))return;
+    if(active)set.add(key);else set.delete(key);
+    foldLabel();
+    Navigation.sync();
+  },true);
+  const tally=(units,n)=>units+' '+(units===1?'unit':'units')+' · '+modelCount(n);
+  const gameLabel=g=>g==='40K'?'Warhammer 40,000':g||'Unassigned game';
+  const section=key=>'data-section="'+esc(key)+'"'+(closed.has(key)?'':' open');
+  function armySection(group,renderCard){
+    const {army,faction,key,units}=group,entries=[...units.values()];
     const total=C.totals(entries.flatMap(x=>x.models));
     const segments=entries.map(({u,models})=>{
       const {parts,fill}=distribution(models);
       const title=unitLabel(u)+' · '+parts.map(([s,n])=>n+' '+s).join(', ');
-      return '<button type="button" data-jump="'+u.id+'" title="'+esc(title)+'" aria-label="'+esc(title)+'" style="flex:'+models.length+' 1 0;background:'+fill+'"></button>';
+      return '<button data-jump="'+u.id+'" title="'+esc(title)+'" aria-label="'+esc(title)+'" style="flex:'+models.length+' 1 0;background:'+fill+'"></button>';
     }).join('');
-    const key=entries.map(({u,models})=>'<button class="plain" data-jump="'+u.id+'">'+
-      esc(u.loreName||u.name)+' · '+models.length+'</button>').join('');
-    const legend=distribution(entries.flatMap(x=>x.models)).parts.map(([stage,n])=>
-      '<span><i style="background:'+colour(stage)+'"></i>'+n+' '+esc(stage)+'</span>').join('');
-    return '<div class="armyProgress"><span>'+esc(label)+'</span><strong>'+percent(total)+'</strong>'+
-      '<div class="unitSegments">'+segments+'</div><div class="segmentsKey">'+key+'</div><div class="rankStages">'+legend+'</div></div>';
+    const cards=entries.map(({u,models})=>renderCard(u,models,key)).join('');
+    return '<details class="rosterArmy" '+section(key)+'><summary class="armyProgress">'+
+      '<span>'+esc(army||'Unassigned army')+(faction?'<small>'+esc(faction)+'</small>':'')+'</span>'+
+      '<span class="unitSegments">'+segments+'</span><strong>'+percent(total)+'</strong></summary>'+
+      '<div class="'+(view==='list'?'unitgrid':'rosterRows')+'">'+cards+'</div></details>';
   }
-  function board(){
-    const all=[],groups=new Map(),cards=[];
-    for(const u of db.units){
-      const matches=[];
-      for(const m of u.models){
-        if(!included(u,m))continue;
-        const g=C.groupsOf(u,m),group=[g.game,g.faction].filter(Boolean).join(' · ')||'Unassigned';
-        if(!groups.has(group))groups.set(group,new Map());
-        const armies=groups.get(group),army=g.army||'Other';
-        if(!armies.has(army))armies.set(army,new Map());
-        const units=armies.get(army);
-        if(!units.has(u))units.set(u,{u,models:[]});
-        units.get(u).models.push(m);matches.push(m);all.push(m);
-      }
-      if(matches.length)cards.push(card(u,matches));
+  function board(renderCard=card){
+    // Group each matching model exactly once, respecting overrides on individual models.
+    const games=new Map(),units=new Set(),all=[];
+    for(const u of db.units)for(const m of u.models){
+      if(!included(u,m))continue;
+      const {game,faction,army}=C.groupsOf(u,m);
+      if(!games.has(game))games.set(game,{units:new Set(),count:0,armies:new Map()});
+      const g=games.get(game),key=JSON.stringify([game,faction,army]);
+      if(!g.armies.has(key))g.armies.set(key,{key,faction,army,units:new Map()});
+      const members=g.armies.get(key).units;
+      if(!members.has(u))members.set(u,{u,models:[]});
+      members.get(u).models.push(m);
+      g.units.add(u);g.count++;units.add(u);all.push(m);
     }
     if(!all.length)return sub(db.units.length?'No matches. Try clearing a filter.':'No models yet.');
-    const overall=C.totals(all);
-    const breakdown=[...groups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([label,armies])=>{
-      const byUnit=new Map();
-      for(const units of armies.values())for(const {u,models} of units.values()){
-        if(!byUnit.has(u))byUnit.set(u,{u,models:[]});
-        byUnit.get(u).models.push(...models);
-      }
-      return (armies.size>1?progressBar(label,[...byUnit.values()]):'')+
-        [...armies].map(([army,units])=>progressBar(armies.size===1?(army==='Other'?label:label+' · '+army):army,[...units.values()])).join('');
+    let anyOpen=false;
+    const groups=[...games].map(([game,g])=>{
+      const key=JSON.stringify([game]);
+      const armies=[...g.armies.values()].sort((a,b)=>a.faction.localeCompare(b.faction)||a.army.localeCompare(b.army));
+      if(!closed.has(key)&&armies.some(a=>!closed.has(a.key)))anyOpen=true;
+      return '<details class="rosterGame" '+section(key)+'><summary>'+esc(gameLabel(game))+
+        '<small>'+tally(g.units.size,g.count)+'</small></summary>'+armies.map(a=>armySection(a,renderCard)).join('')+'</details>';
     }).join('');
-    return '<section class="paper overview"><div class="sectionhead"><h2>'+cards.length+' '+(cards.length===1?'unit':'units')+' · '+all.length+' '+(all.length===1?'model':'models')+'</h2><b>'+overall.percent+'% complete</b></div>'+
-      '<div class="breakdown">'+breakdown+'</div>'+sub('One segment per unit, sized by model count. Tap a segment to find its formation. Percentages count painted or later.')+'</section><div class="unitgrid">'+cards.join('')+'</div>';
+    return '<div class="rosterTotal"><span>'+tally(units.size,all.length)+' · '+C.totals(all).percent+'% complete</span>'+
+      '<button class="plain" data-fold-roster>'+(anyOpen?'Collapse all':'Expand all')+'</button></div>'+groups;
   }
-  function card(u,matches){
+  let previewIndex=0;
+  function preview(ranks,w,h,shape,visible,u){
+    const width=Math.max(...ranks.map(r=>r.length))*(w+5)-5,height=ranks.length*(h+5)-5;
+    const scale=Math.max(1,(width+12)/212,(height+12)/124);
+    const vw=224*scale,vh=136*scale;
+    const cells=ranks.map((row,i)=>row.map((m,j)=>{
+      const c=colour(C.milestone(m)),rx=shape==='round'||shape==='oval'?'50%':'2';
+      const marks=(m.specialRole?'<rect x="'+(w-(m.character||u.character?20:10))+'" y="-3" width="10" height="10" rx="2" fill="var(--good)"/>':'')+
+        (m.character||u.character?'<path transform="translate('+(w-5)+' 2) scale(.5) translate(-12 -12)" fill="var(--gold)" d="'+paths.star+'"/>':'');
+      return '<g transform="translate('+j*(w+5)+' '+i*(h+5)+')" opacity="'+(visible.has(m)?1:.18)+'">'+
+        '<rect width="'+w+'" height="'+h+'" rx="'+rx+'" stroke="'+c+'" stroke-width="1.6" fill="'+c+'" fill-opacity="'+(C.complete(m)?1:.36)+'"/>'+marks+'</g>';
+    }).join('')).join('');
+    const pattern='grid'+(++previewIndex);
+    return '<span class="rosterMap" aria-hidden="true"><svg viewBox="0 0 '+vw+' '+vh+'">'+
+      '<defs><pattern id="'+pattern+'" width="5" height="5" patternUnits="userSpaceOnUse">'+
+      '<path d="M5 0H0V5" fill="none" stroke="var(--line)" stroke-width="1.4"/></pattern></defs>'+
+      '<g transform="translate('+((vw-width)/2)+' '+((vh-height)/2)+')">'+
+      '<rect x="'+(-vw)+'" y="'+(-vh)+'" width="'+3*vw+'" height="'+3*vh+'" fill="url(#'+pattern+')"/>'+cells+'</g></svg></span>';
+  }
+  function card(u,matches,key){
     const f=C.layout(u),stats=C.totals(matches);
     if(!u.formation?.base)f.base=C.matchingBase(db,u)||f.base;
     const [dims,,shape]=f.base.split(' '),[w,h=w]=dims.split('×').map(Number);
@@ -159,7 +202,8 @@ const Formation=(()=>{
     const gridMm=5,gridPx=8,size=w*gridPx/gridMm;
     const roles=C.unique(matches.map(m=>m.specialRole).filter(Boolean));
     const types=C.unique(matches.filter(m=>m.character).map(m=>m.characterType||'Character'));
-    const grid=C.ranks(u).map((rank,i)=>{
+    const ranks=C.ranks(u);
+    const grid=ranks.map((rank,i)=>{
       const active=rank.some(m=>visible.has(m));
       const cells=rank.map(m=>{
         const stage=C.milestone(m),number=numbers.get(m);
@@ -171,7 +215,17 @@ const Formation=(()=>{
       }).join('');
       return '<div class="rank"><button class="rankToggle" data-rank="'+i+'" aria-label="Select rank '+(i+1)+'" '+(active?'':'disabled')+'>R'+(i+1)+'</button>'+cells+'</div>';
     }).join('');
-    return '<article class="paper formationCard" data-unit="'+u.id+'">'+
+    const row=u.id+':'+key;
+    const rankLabel=ranks.length+(ranks.length===1?' rank':' ranks');
+    const count=matches.length===u.models.length?matches.length:matches.length+' / '+u.models.length;
+    const product=u.loreName?u.name:[u.army,u.tribe].filter(Boolean)[0]||'Unit';
+    const summary='<summary class="rosterRow" title="'+esc(unitLabel(u))+'">'+preview(ranks,w,h,shape,visible,u)+
+      '<span class="rosterName"><small>'+esc(product)+(u.character?' <b>★ '+esc(u.characterType||'Character')+'</b>':'')+'</small>'+
+      '<strong>'+esc(u.loreName||u.name)+'</strong><span>'+icon('models',15)+count+(u.tribe?' <small>· '+esc(u.tribe)+'</small>':'')+'</span></span>'+
+      '<span class="rosterSize">'+esc(dims)+' mm'+(shape==='round'||shape==='oval'?' '+shape:'')+'<br>'+rankLabel+'</span>'+
+      '<span class="rosterStats"><span>'+stats.done+' / '+stats.all+' painted <b>'+stats.percent+'%</b></span>'+
+      '<span class="unitMeter" style="background:'+fill+'"></span><span class="rankStages">'+stages+'</span></span>'+icon('next')+'</summary>';
+    return '<details class="paper formationCard" data-unit="'+u.id+'" data-row="'+esc(row)+'" '+(expanded.has(row)?'open':'')+'>'+summary+
       '<div class="cardHead"><button class="unitCard" data-act="pick" data-v="'+u.id+'"><span class="grow"><small>'+esc([u.army,u.tribe].filter(Boolean).join(' · ')||'Unit')+'</small>'+unitTitle(u)+'</span></button>'+
       btn('editUnit','Edit unit','edit','plain',u.id)+unitBadge(u)+'</div>'+
       '<div class="formationEdit"><span>'+esc(f.base)+'</span>'+btn('editRanks','Edit formation','','plain',u.id)+'</div>'+
@@ -181,11 +235,11 @@ const Formation=(()=>{
       (types.length||roles.length?'<div class="rankRoles">'+types.map(characterBadge).join('')+roles.map(specialBadge).join('')+'</div>':'')+
       '<div class="rankStages">'+stages+'</div>'+
       (next?sub('Next planned · '+next):'')+
-      (stats.all!==u.models.length?sub('Dimmed bases are outside the filter and excluded from totals.'):'')+
+      (stats.all!==u.models.length?sub('Dimmed bases are outside this group or filter and excluded from totals.'):'')+
       '<div class="rankHint">'+sub('Select a model or rank to view its progress.')+'<button class="plain" data-all>All</button></div>'+
       '<div class="rankTools" hidden><div class="rankSelection" aria-live="polite"></div><div class="links">'+
       '<button class="secondary" data-work>Workbench</button>'+(editor?'<button class="plain" data-edit-model hidden>Edit model</button><button class="plain" data-milestone>Set stage</button>':'')+'<button class="plain" data-clear-selection>Clear</button></div>'+
-      '</div></div></article>';
+      '</div></div></details>';
   }
   function selected(root){
     const ids=Array.from(root.querySelectorAll('[data-model][aria-pressed=true]'),b=>b.dataset.model);
@@ -203,8 +257,17 @@ const Formation=(()=>{
   }
   document.addEventListener('click',e=>{
     const b=e.target.closest('button'),root=b?.closest('.formationCard');
+    if(b?.hasAttribute('data-fold-roster')){
+      const open=!document.querySelector('.rosterGame[open] .rosterArmy[open]');
+      for(const group of document.querySelectorAll('[data-section]'))group.open=open;
+      return;
+    }
     if(b?.dataset.jump){
-      const card=document.querySelector('.formationCard[data-unit="'+b.dataset.jump+'"]');
+      e.preventDefault();
+      const army=b.closest('.rosterArmy');
+      const card=army.querySelector('[data-unit="'+b.dataset.jump+'"]');
+      army.open=true;
+      if(card?.matches('.formationCard'))card.open=true;
       card?.scrollIntoView({block:'center'});card?.querySelector('.unitCard').focus({preventScroll:true});
       return;
     }
@@ -227,5 +290,5 @@ const Formation=(()=>{
       update(root);
     }catch(e){error(e)}
   });
-  return {fields,baseField,baseFor,read,edit,save,tabs,board,active:()=>view==='formations',switchTo:k=>{view=k==='list'?'list':'formations'}};
+  return {restore,write,fields,baseField,baseFor,read,edit,save,tabs,board,active:()=>view==='formations',switchTo:k=>{view=k==='list'?'list':'formations'}};
 })();

@@ -14,6 +14,7 @@ const Navigation=(()=>{
       set('stage',phase.toLowerCase());
     }else if(key==='units'){
       if(!Formation.active())set('view','list');
+      Formation.write(q);
       set('q',collectionQuery);
       for(const k of groupFields)set(k,facets[k]);
     }else if(key==='rack'){
@@ -29,6 +30,7 @@ const Navigation=(()=>{
     const text=k=>q.get(k)||'';
     if(key==='units'){
       Formation.switchTo(text('view'));
+      Formation.restore(q);
       collectionQuery=text('q');
       facets={};
       for(const k of groupFields)if(text(k)&&groupOptions(k).includes(text(k)))facets[k]=text(k);

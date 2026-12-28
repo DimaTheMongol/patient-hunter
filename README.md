@@ -43,7 +43,9 @@ Choose the models, open the stage and tap **Reorder**. Use the arrows to move co
 
 ## Track an army
 
-Open **Collection → Formations**. Each numbered base represents one model in **Model list**. The most advanced inventory milestones appear in front, at the top. Models at the same milestone keep their inventory order. A model keeps its number, name, notes and painting history as it moves. Tap a base or a rank to inspect it or open the selection on the **Workbench**.
+Open **Collection → Formations**. Both Collection views group matching models by game, then by army with its faction alongside. Tap a game or army heading to fold that section, or use **Collapse all**. The address remembers folded sections, expanded formations and filters. A model with its own game or army appears under that classification and counts only once.
+
+Tap a compact unit row to expand its full formation and editing controls. Each numbered base represents one model in **Model list**. The most advanced inventory milestones appear in front, at the top. Models at the same milestone keep their inventory order. A model keeps its number, name, notes and painting history as it moves. Tap a base or a rank to inspect it or open the selection on the **Workbench**.
 
 Each grid square represents 5 × 5 mm. A 25 × 50 mm cavalry base spans 5 × 10 squares. Adjacent bases have one square of space between them in both directions. Each faction or army bar has one segment per unit sized by the number of matching models. The colours show how many models are at each stage. Tap the segment or name to jump to the formation. Select a base, rank or all visible models and choose **Set stage** to record an inventory milestone. **Next planned** counts the first applicable pending step on each model.
 

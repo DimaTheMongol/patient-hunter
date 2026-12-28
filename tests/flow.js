@@ -182,6 +182,8 @@ async function run(){
     assert.equal(await p.inputValue('#rankCount'),'4');assert.equal(await p.inputValue('#rankWidth'),'5');
     assert.equal(await p.locator('#goal,#baseShape').count(),0);
     await act('create');await noModal();await act('tab','units');
+    assert.equal(await p.locator('.formationCard[open]').count(),0);
+    await p.click('.rosterRow');
     assert.equal(await p.locator('.rank').count(),4);
     assert.equal(await p.locator('.baseCell.square').count(),20);
     assert.equal(await p.locator('.baseCell').first().evaluate(el=>el.offsetWidth),40);
@@ -211,7 +213,7 @@ async function run(){
     unit.formation={base:'25 mm square',wide:5,goal:'Showcase-ready'};
     for(let i=0;i<19;i++)unit.models[i].stage=i%2?'Painted':i%4?'Primed':'Unpainted';
     assert.ok((await put(roster.rev,roster)).ok);
-    await p.reload();await act('tab','units');await p.waitForSelector('.baseCell.complete');
+    await p.reload();await act('tab','units');await p.waitForSelector('.formationCard[open] .baseCell.complete');
     const ids=()=>p.locator('.baseCell').evaluateAll(nodes=>nodes.map(node=>node.dataset.model));
     const order=await ids();
     assert.equal(new Set(order).size,20);
@@ -224,7 +226,7 @@ async function run(){
     await p.click('[data-rank="0"]');assert.equal(await p.locator('.baseCell[aria-pressed=true]').count(),5);
     assert.equal(await p.locator('[data-stage],[data-apply]').count(),0);
     await p.click('[data-clear-selection]');
-    await desk.p.reload();await desk.act('tab','units');await desk.p.waitForSelector('.baseCell.complete');
+    await desk.p.reload();await desk.act('tab','units');await desk.p.click('.rosterRow');await desk.p.waitForSelector('.baseCell.complete');
     assert.equal(await desk.p.locator('.baseCell.complete').count(),10);await desk.snap('formation');
     for(const theme of ['halo','night','sacea']){
       await act('display');await act('theme',theme);await noModal();
@@ -349,6 +351,8 @@ async function run(){
     assert.ok(linkedUnits[1].models.every(m=>m.steps.length===2&&m.steps.every(s=>!s.done)));
     await act('tab','units');
     assert.deepEqual(await p.locator('.unitSegments button').evaluateAll(bs=>bs.map(b=>Number(b.style.flexGrow))),[15,5]);
+    await p.locator('.unitSegments button').first().click();
+    await p.waitForSelector('.formationCard[open] .rankBoard');
     assert.deepEqual(await p.locator('.baseCell').first().evaluate(b=>[b.offsetWidth,b.offsetHeight]),[40,80]);
     assert.deepEqual(await p.locator('.rankBoard').first().evaluate(board=>{
       const [a,b,,,,c]=Array.from(board.querySelectorAll('.baseCell'),el=>el.getBoundingClientRect());
@@ -475,6 +479,7 @@ async function run(){
     await act('logRow');assert.equal(await p.inputValue('#logNote'),'Khorne Red on edges');
     await act('close');await act('tab','units');await fill('collectionQuery','Scouts');
     assert.equal(await p.locator('.baseCell.rectangle').count(),5);
+    await p.click('.rosterRow');
     await act('editRanks');await p.selectOption('#unitBase','30×60 mm rectangle');await act('saveRanks');await noModal();
     assert.equal((await get()).db.units[1].formation.base,'30×60 mm rectangle');
     assert.ok((await put((await get()).db.rev,beforeVariants)).ok);await p.reload();
@@ -578,6 +583,7 @@ async function run(){
     await snap('search');await act('collectionMode','formations');
     assert.equal(await p.locator('.baseCell:disabled').count(),1);
     assert.match(await p.innerText('.armyProgress'),/0 \/ 1 · 0%/);
+    await p.click('.rosterRow');
     await p.click('[data-all]');assert.equal(await p.locator('.baseCell[aria-pressed=true]').count(),1);
     await act('collectionMode','list');await act('resetFilters');
     await p.selectOption('[data-facet=tribe]','North');assert.equal(await p.locator('.modelrow').count(),1);
