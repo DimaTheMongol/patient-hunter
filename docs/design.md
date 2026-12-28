@@ -2,7 +2,7 @@
 
 Keep Home, Workbench, Collection, Paint Rack and dialogs on one set of rules in `app/desk.css`. Sa’cea, Hologram, Night watch and Mooncap Hollow share the same measurements. Use Oxanium for headings in every theme. Keep fonts, geometry, spacing and component visibility outside theme selectors. Use the display palette for panel, border, text and state colours. Use one `--accent` for primary actions, navigation indicators, the 4 px army band, formation brackets and all three-stripe motifs. Page headings, Workbench and game totals share the same 4 px stripes, 4 px gaps and 22-degree slant. Use orange for Sa’cea, blue for Hologram, cyan for Night watch and yellow for Mooncap Hollow. Unit borders stay neutral. Paint samples and model progress carry their own data colours.
 
-Collection and Paint Rack group actions at the right of the title and wrap them together on narrow screens. Both use the same search row. Keep Clear visible, collapse the filters by default and show the active count on the Filters button.
+Collection and Paint Rack group actions at the right of the title and wrap them together on narrow screens. Use the Collection view selector’s segmented styling for title actions. Each action is 140 × 44 px at the default desktop font size, with equal columns in a phone pair. Scan opens bulk mode. Both pages use the same search row. Keep Clear visible, collapse the filters by default and show the active count on the Filters button.
 
 ## Text
 

@@ -39,7 +39,7 @@ for(const phone of [true,false])test((phone?'WebKit':'Chrome')+' local label rea
     errors.push(url.origin);return r.abort();
   });
   const scan=id=>p.click('[data-scan="'+id+'"]');
-  const start=()=>p.click('[data-act=scan][data-v=rack]');
+  const start=async()=>{await p.click('[data-act=addPot]');await p.click('[data-act=scan][data-v=rack]')};
   const label=async text=>Buffer.from(await p.evaluate(text=>{
     const c=document.createElement('canvas');c.width=1000;c.height=240;
     const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);

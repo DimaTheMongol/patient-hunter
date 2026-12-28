@@ -142,17 +142,17 @@ The same controls work for tribes, septs, chapters and other army groups. You ca
 
 ## Read a paint label
 
-Choose **Paint rack → Bulk scan → Live camera**. If the barcode is unknown, turn the pot so the **name and range** are both inside the frame. Tap **Read label**, choose one of the suggestions, verify the range and confirm. Scanning resumes after a live batch match. To skip a pot, simply show the next barcode. Use **Read label** without a barcode for a damaged or missing code.
+Choose **Paint rack → Scan → Live camera**. If the barcode is unknown, turn the pot so the **name and range** are both inside the frame. Tap **Read label**, choose one of the suggestions, verify the range and confirm. Scanning resumes after a live batch match. To skip a pot, simply show the next barcode. Use **Read label** without a barcode for a damaged or missing code.
 
 The first photo read loads about 7 MB of local recognition software and English data from Patient Hunter. Barcode scans and pasted text do not require that download. The label photo and recognized text stay on the device. Only confirmed paint choices and actual barcode links are saved to the journal. Unknown barcode digits and the selected condition can be queued privately even before identification. See [label reading and test limits](docs/label-reading.md).
 
 ## Scan a shelf
 
-For a bag of paints, choose **Paint rack → Bulk scan**. Pick a condition once or leave **Check level** for a quick count. Tap **Live camera**, hold up one barcode at a time and wait for the result before moving on. Each recognised paint new to the rack saves immediately. Tap **+1 pot** for another physical pot of a colour already recorded. **Undo last** removes the last addition in this batch.
+For a bag of paints, choose **Paint rack → Scan**. Pick a condition once or leave **Check level** for a quick count. Tap **Live camera**, hold up one barcode at a time and wait for the result before moving on. Each recognised paint new to the rack saves immediately. Tap **+1 pot** for another physical pot of a colour already recorded. **Undo last** removes the last addition in this batch.
 
 Unknown codes and their original pot condition stay in a private queue across devices. Rescan and tap **Match this pot** or open **Match unknown barcodes**. Correct the suggestion, save to learn a match, or dismiss the code. No photos are uploaded by the scanner. This queue is separate from journal exports. Each save needs a connection.
 
-For one item, choose **Paint rack → Scan one** or use **Scan** in a step. Choose **Live camera**, **Take or choose photo** or enter the digits. Keep the vertical bars facing you with a little blank space on both ends. For a curved pot, hold it at the camera’s focusing distance in soft light.
+For one item, choose **Paint rack → Add paint → Look up barcode** or use **Scan** in a step. Choose **Live camera**, **Take or choose photo** or enter the digits. Keep the vertical bars facing you with a little blank space on both ends. For a curved pot, hold it at the camera’s focusing distance in soft light.
 
 - The first scan suggests a product. Check the label, use **Change** if needed and confirm condition. For an unknown barcode, search for a colour or enter a custom name. Saving links it to future scans across devices.
 - Two pots of the same product usually share a barcode. Pick an existing pot or choose **Add another pot**. **Save & scan next** continues through the shelf.

@@ -79,7 +79,7 @@ async function run(phone){
       for(const issue of result.issues)violations.add(view.split(' ').at(-1)+' '+issue);
       assert.ok(result.width<=1 && !(result.dialog>1),view+' overflow '+result.width+' / '+result.dialog);
       for(const [name,glyph] of result.actions){
-        const group=/^(Add\b|New unit|Log step|Create unit)/i.test(name)?'add':/^(Edit |Rename )/i.test(name)?'edit':/^Scan |^Bulk scan/.test(name)?'scan':/^Delete /.test(name)?'delete':/^Save\b/.test(name)?'save':null;
+        const group=/^(Add\b|New unit|Log step|Create unit)/i.test(name)?'add':/^(Edit |Rename )/i.test(name)?'edit':/^Scan\b|^Bulk scan/.test(name)?'scan':/^Delete /.test(name)?'delete':/^Save\b/.test(name)?'save':null;
         if(!group)continue;
         assert.ok(glyph,view+' missing icon '+name);
         if(icons.has(group))assert.equal(glyph,icons.get(group),name);
@@ -137,9 +137,9 @@ async function run(phone){
         assert.deepEqual(appearance.layout,layouts.get(tab),theme+' '+tab+' shared layout');
         if(tab==='units'||tab==='rack'){
           const prev=p.viewportSize();
-          const primary=p.locator('.pageTitle .primary');
+          const primary=p.locator('.titlePair .featured');
           assert.equal(await primary.evaluate(el=>getComputedStyle(el).borderRadius),'6px');
-          assert.equal(await primary.evaluate(el=>getComputedStyle(el).backgroundColor),accent);
+          assert.equal(await primary.locator('svg').evaluate(el=>getComputedStyle(el).color),accent);
           if(tab==='units'){
             const army=p.locator('.armyProgress').first();
             for(const open of [true,false]){
@@ -151,10 +151,22 @@ async function run(phone){
             const corners=await p.locator('.rosterMap').first().evaluate(el=>getComputedStyle(el,'::after').backgroundImage);
             assert.ok(corners.includes(accent),theme+' formation corners: '+corners);
           }
-          const actions=p.locator('.pageTitle .links button');
-          assert.equal(await actions.count(),tab==='rack'?5:2);
-          const edge=await actions.last().evaluate(b=>b.closest('.pageTitle').getBoundingClientRect().right-b.getBoundingClientRect().right);
-          assert.ok(Math.abs(edge)<1,'Title actions aligned right');
+          const actions=p.locator('.titlePair button');
+          assert.deepEqual(await actions.allTextContents(),tab==='rack'?['Catalogue','Check a list','Add paint','Scan']:['Import units','New unit']);
+          if(tab==='rack')assert.equal(await primary.getAttribute('data-v'),'bulk');
+          for(const width of phone?[320,390,430]:[768,960,1320]){
+            await p.setViewportSize({width,height:800});
+            const size=await actions.evaluateAll(buttons=>buttons.map(b=>[b.offsetWidth,b.offsetHeight,b.scrollWidth-b.clientWidth]));
+            const reference='size '+width;
+            if(!layouts.has(reference))layouts.set(reference,size[0][0]);
+            for(const [w,h,overflow] of size){
+              assert.deepEqual([w,h],[phone?layouts.get(reference):140,44]);
+              assert.ok(overflow<=1);
+            }
+            const edge=await primary.evaluate(b=>b.closest('.pageTitle').getBoundingClientRect().right-b.closest('.titlePair').getBoundingClientRect().right);
+            assert.ok(Math.abs(edge)<1,'Title actions aligned right');
+          }
+          await p.setViewportSize(prev);
           await p.click('[data-act=toggleFilters]');
           if(phone)await p.setViewportSize({width:320,height:800});
           await inspect(theme+' filters '+tab);

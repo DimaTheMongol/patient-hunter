@@ -659,9 +659,16 @@ function toggleFilters(){
   panel.hidden=!expanded;
   $('[data-act=toggleFilters]').setAttribute('aria-expanded',String(expanded));
 }
+function titleActions(title,tools,actions){
+  const group=(label,buttons)=>buttons?`<div class="titlePair" role="group" aria-label="${label}">${buttons}</div>`:'';
+  return `<div class="pageTitle"><h1>${title}</h1><div class="titleActions">${group(title+' tools',tools)}${group(title+' actions',actions)}</div></div>`;
+}
 function unitsPage(){
   const filters=groupFields.map(k=>`<select data-facet="${k}" aria-label="Filter by ${k}"><option value="">All ${k==='army'?'armies':k+'s'}</option>${opts(groupOptions(k),facets[k],k==='tag'?Choices.tagLabel:esc)}</select>`).join('');
-  return `<div class="pageTitle"><h1>Collection</h1><div class="links">${db.archivedUnits?.length?btn('archives','Archived units · '+db.archivedUnits.length,'archive'):''}${editor?btn('importUnits','Import units','file','secondary'):''}${btn('newUnit','New unit','','primary')}</div></div>
+  const archived=db.archivedUnits?.length;
+  return `${titleActions('Collection',
+      archived?btn('archives','Archive · '+archived,'archive','plain','','Archived units · '+archived):'',
+      editor?btn('importUnits','Import units','file')+btn('newUnit','New unit','','featured'):'')}
     ${db.units.length?searchPanel(filters):''}
     ${db.units.length?Formation.tabs():''}<div id="collectionResults">${collectionResults()}</div>`
 }
@@ -682,10 +689,9 @@ function rackPage(){
   const {count,content}=rackList();
   const facet=(key,label)=>'<select data-rack="'+key+'" aria-label="'+label+'"><option value="">All '+label+'</option>'+
     opts(C.unique([...choices.flatMap(x=>x[key]),rackFilters[key]].filter(Boolean)).sort(),rackFilters[key])+'</select>';
-  return `<div class="pageTitle"><h1>Paint rack</h1><div class="links">
-      <div class="rackActions">${btn('browsePaints','Catalogue','search','plain')+btn('import','Check a list','file','plain')}</div>
-      <div class="rackActions">${btn('addPot','Add paint','','secondary')+btn('scan','Scan one','','secondary','rack')+btn('scan','Bulk scan','','primary','bulk')}</div>
-    </div></div>
+  return `${titleActions('Paint rack',
+      btn('browsePaints','Catalogue','search')+btn('import','Check a list','file'),
+      btn('addPot','Add paint')+btn('scan','Scan','','featured','bulk'))}
     ${searchPanel(facet('colour','colours')+facet('maker','makers')+facet('type','types')+`<select id="stockFilter" aria-label="Filter by stock">${opts(['All stock','Restock','Ready','Check','Missing'],filter,k=>k==='Check'?'Check level':k)}<optgroup label="Pot condition">${conditionOptions(filter,C.modes.filter(k=>k!=='Check'))}</optgroup></select>`)}
     <div class="rackOrder"><small><span id="rackCount" aria-live="polite">${count}</span> · includes planned paints</small>
       <label>Sort<select id="rackSort" aria-label="Sort within each paint type">${Object.entries(C.rackOrders).map(([value,label])=>`<option value="${value}" ${value===rackSort?'selected':''}>${label}</option>`).join('')}</select></label></div>
@@ -1540,7 +1546,7 @@ function paintSearch(log=true,correction=null,browse=false){
     (browse?'<div class="paintFilters"><select id="releaseState" aria-label="Release status"><option value="">All releases</option>'+opts(Object.keys(releaseLabels),'',k=>releaseLabels[k])+'</select>'+
       '<select id="coverage" aria-label="Reference coverage"><option value="">All records</option><option value="coded">With barcode</option><option value="uncoded">Missing barcode</option><option value="unsampled">Missing swatch</option></select></div>':'');
   const intro=correction?PotCorrections.description(correction)+sub('Choose the correct paint below, or remove a duplicate pot.')+
-    '<div class="links">'+btn('removePot','Remove pot','trash','plain deleteLink')+'</div>':log?'':btn('scan','Scan a barcode','','secondary','rack');
+    '<div class="links">'+btn('removePot','Remove pot','trash','plain deleteLink')+'</div>':log?'':btn('scan','Look up barcode','','secondary','rack');
   const back=correction?btn('pot','Back to pots','back','plain',correction.name):log?btn('returnLog','Back to step','back'):'';
   show(browse?'Paint catalogue':correction?'Correct pot':log?'Choose a paint':'Add paint',(browse?
     '<div class="matchCount"><small>'+paintBrands.length+' brands · '+Object.keys(Products.paints).length.toLocaleString('en')+' barcodes</small>'+btn('exportCatalogue','Export JSON','file')+'</div>':intro)+
@@ -1750,7 +1756,7 @@ const actions={
   reviewDelete,confirmDelete:id=>draft?draftBlock():change(d=>C.deleteStep(d,id),'Step deleted'),
   editLog,editPlan,savePlan,sortSteps,saveOrder,toggleSteps,renameStep,saveStepTitle,
   collectionMode:v=>{Formation.switchTo(v);render(false,true)},editRanks:Formation.edit,saveRanks:Formation.save,
-  scan:v=>Scanner.open(v),chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
+  scan:v=>{if(v==='rack')close();Scanner.open(v)},chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
   dropTag:i=>Choices.drop(i),quickTag:v=>Choices.tag(v),quickTribe:Choices.quickTribe,clearKit:Choices.unlink,reuseGroup:Choices.reuse,
   display:displayForm,
   theme:v=>{setDisplay(v);close();render()},
