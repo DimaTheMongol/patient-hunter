@@ -105,6 +105,7 @@ const Library=(()=>{
         }
       }
     }
+    core.validateAttachments(db);
     for(const p of db.pots){
       register(p.id);
       p.status=core.condition(p.status);

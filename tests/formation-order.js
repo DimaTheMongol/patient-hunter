@@ -8,7 +8,7 @@ async function check(phone){
     const p=await browser.newPage(phone?{...devices['iPhone 13'],deviceScaleFactor:1}:{});
     p.setDefaultTimeout(5000);
     const errors=[],origin='https://journal.invalid';
-    let db=D.fresh(),rev=1;
+    let db=D.fresh(),rev=1,editor=true;
     const u=D.unit('Goblin Wolf Riders',10,{loreName:'Spear Riders',formation:{widths:[5,5]}});
     db.units.push(u,D.unit('Goblin Mob',10));D.focus(db,u);
     u.models[4].character=true;
@@ -19,7 +19,7 @@ async function check(phone){
       const req=r.request(),url=new URL(req.url());
       if(url.origin!==origin)return r.abort();
       if(url.pathname==='/api/journal'){
-        if(req.method()==='GET')return r.fulfill({json:{db:{...db,rev},editor:true,draft:null}});
+        if(req.method()==='GET')return r.fulfill({json:{db:{...db,rev},editor,draft:null}});
         const update=req.postDataJSON();
         assert.equal(update.rev,rev);
         db=L.validate(update.db,D);
@@ -90,6 +90,51 @@ async function check(phone){
     assert.deepEqual(await numbers(),expected);
     await p.click('[data-sort=progress]');await save();
     assert.equal(db.units[0].formation.order,undefined);
+    const boss=u.models[4].id;
+    await card.locator('[data-model="'+boss+'"]').click();
+    await card.locator('[data-promote]').click();
+    await p.fill('#leaderProduct','Goblin Warboss');
+    await p.fill('#leaderLore','Gnash');
+    await p.selectOption('#leaderBase','50 mm square');
+    await p.click('[data-act=updateModel]');
+    await card.locator('.baseCell[data-act=pick]').waitFor();
+    const leader=db.units.at(-1);
+    assert.equal(leader.models[0].id,boss);
+    assert.equal(leader.attachment.unit,u.id);
+    assert.equal(db.units[0].models.length,9);
+    assert.match(await p.innerText('.rosterTotal'),/3 units · 20 models/);
+    await p.reload();
+    await card.locator('.rankBoard').scrollIntoViewIfNeeded();
+    assert.deepEqual(await card.locator('.rankBoard').evaluate(el=>{
+      const cells=Array.from(el.querySelectorAll('.baseCell'),b=>b.getBoundingClientRect());
+      for(const a of cells)for(const b of cells)if(a!==b&&Math.max(a.left-b.right,b.left-a.right,a.top-b.bottom,b.top-a.bottom)<7.99)return 'overlap';
+      return cells.map(r=>r.width).sort();
+    }),[...Array(9).fill(40),80]);
+    if(process.env.PH_QA)await card.screenshot({path:path.join(process.env.PH_QA,'attached-'+phone+'.png')});
+    await card.locator('[data-all]').click();
+    assert.equal(await card.locator('[data-model][aria-pressed=true]').count(),9);
+    await card.locator('[data-act=joinUnit]').click();
+    const second=db.units[1].id;
+    await p.selectOption('#attachmentTarget',second);
+    await p.selectOption('#attachRank','1');
+    await p.selectOption('#attachSlot','2');
+    await p.click('[data-act=saveAttachment]');
+    await p.waitForSelector('dialog[open]',{state:'hidden'});
+    assert.deepEqual(db.units.at(-1).attachment,{unit:second,rank:1,slot:2});
+    await p.click('[data-unit="'+second+'"] summary');
+    await p.click('[data-unit="'+second+'"] [data-act=joinUnit]');
+    await p.click('[data-act=detachCharacter]');
+    await p.waitForSelector('dialog[open]',{state:'hidden'});
+    assert.equal(db.units.at(-1).attachment,undefined);
+    await card.locator('[data-act=attachCharacter]').click();
+    await p.click('[data-act=saveAttachment]');
+    await card.locator('.baseCell[data-act=pick]').waitFor();
+    editor=false;
+    await p.reload();
+    await card.locator('.attachmentRow').waitFor();
+    assert.equal(await p.locator('[data-act=joinUnit],[data-act=attachCharacter],[data-promote]').count(),0);
+    await card.locator('.baseCell[data-act=pick]').click();
+    await p.waitForURL(url=>url.pathname==='/workbench'&&url.searchParams.get('unit')===leader.id);
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 }

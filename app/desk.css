@@ -681,6 +681,13 @@ h1,.rosterGame>summary{text-shadow:var(--title-shadow,none)}
 .unitMeta{margin:-12px 0 8px}
 .unitMeta:empty{display:none}
 .unitMeta button,.formationEdit button{font-size:var(--type-label);padding:0 4px}
+#independentFields:not([hidden]),#placement:not(:empty){display:grid;gap:12px}
+.formationEdit span{overflow-wrap:anywhere}
+.formationEdit .plain{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.formationEdit .plain:last-child{margin-left:auto}
+.formationEdit.attachmentRow{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.attachmentRow .plain:first-child{justify-content:flex-start;text-align:left;gap:12px}
+.attachmentRow small{display:block;font-weight:400;line-height:1.5}
 .formationEdit{padding:6px 16px;justify-content:space-between;border-bottom:1px solid var(--edge)}
 .unitMeta span,.unitSwitch h1{overflow-wrap:anywhere}
 .labels{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:var(--type-caption);font-weight:600;color:var(--cyan);line-height:1.5}
@@ -1021,10 +1028,10 @@ h1,.rosterGame>summary{text-shadow:var(--title-shadow,none)}
 .rankLegend span:first-child{letter-spacing:.08em;text-transform:uppercase}
 .rankLegend i{display:inline-block;background:var(--cyan);width:9px;height:9px;margin-right:6px}
 .rankScroll{border-radius:var(--radius-card);border:1px solid var(--edge);overflow-x:auto;background:var(--glass);overscroll-behavior-x:contain}
-.rankBoard{display:grid;gap:var(--grid-size);padding:16px 8px;min-width:min-content;width:100%;justify-content:center;background-image:linear-gradient(90deg,var(--line) 1px,transparent 1px),linear-gradient(var(--line) 1px,transparent 1px);background-size:var(--grid-size) var(--grid-size);background-position:calc(50% - (var(--cols) * (var(--unit-size) + var(--grid-size)) + 32px - var(--grid-size))/2) 0}
-.rank{display:grid;grid-template-columns:32px repeat(var(--cols),var(--unit-size));gap:var(--grid-size);align-items:center}
-.rankToggle{min-height:32px;border-radius:var(--radius-control);font:600 var(--type-caption) var(--mono);padding:0;color:var(--cyan);background:var(--glow);border:1px solid var(--focus)}
-.rank .baseCell{width:100%;aspect-ratio:var(--ratio);min-height:0;padding:0;border:1px solid var(--milestone);color:var(--ink);background:color-mix(in srgb,var(--milestone) 27%,var(--panel));box-shadow:inset 0 -5px var(--milestone);border-radius:var(--radius-small);font:600 var(--type-label) var(--title);position:relative}
+.rankBoard{display:grid;gap:var(--grid-size);padding:16px 8px;min-width:min-content;width:100%;justify-content:center;background-image:linear-gradient(90deg,var(--line) 1px,transparent 1px),linear-gradient(var(--line) 1px,transparent 1px);background-size:var(--grid-size) var(--grid-size);background-position:calc(50% - (var(--board-width) + 32px + var(--grid-size))/2) 0}
+.rank{display:flex;gap:var(--grid-size);align-items:flex-start}
+.rankToggle{width:32px;flex:none;min-height:32px;border-radius:var(--radius-control);font:600 var(--type-caption) var(--mono);padding:0;color:var(--cyan);background:var(--glow);border:1px solid var(--focus)}
+.rank .baseCell{flex:none;min-height:0;padding:0;border:1px solid var(--milestone);color:var(--ink);background:color-mix(in srgb,var(--milestone) 27%,var(--panel));box-shadow:inset 0 -5px var(--milestone);border-radius:var(--radius-small);font:600 var(--type-label) var(--title);position:relative}
 .rank .baseCell.round,.rank .baseCell.oval{border-radius:50%;height:auto}
 .rank .baseCell.complete{color:#102331;background:var(--milestone);box-shadow:inset 0 0 0 2px var(--panel)}
 .rank .baseCell[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}

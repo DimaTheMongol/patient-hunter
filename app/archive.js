@@ -31,6 +31,7 @@ const UnitArchive=(()=>{
     if(op!=='restore'&&typed!==phrase(op,u))throw Error('Enter the confirmation exactly as shown.');
     if(op==='remove'&&!summary(u).removable)throw Error('Units with history must stay in the archive.');
     if(op==='archive'){
+      if(u.attachment||core.attached(data,u).length)throw Error('Detach the character or characters before archiving this unit.');
       data.units.splice(data.units.indexOf(u),1);
       (data.archivedUnits??=[]).unshift(u);
       if(data.unit===id){

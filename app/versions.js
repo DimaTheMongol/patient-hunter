@@ -56,13 +56,7 @@ const RecipeVersions=(D=>{
   function pin(db,value){
     const u=D.active(db),name=checkName(value);
     if(u.recipePin)throw Error('This unit already has a pinned recipe.');
-    const external=D.recipeIndex(D.peers(db,u).filter(v=>v!==u).flatMap(v=>v.models));
-    for(const m of u.models)for(const s of m.steps){
-      const r=external.get(D.recipeKey(s));
-      if(!r||s.done)continue;
-      s.pinnedRecipe={note:r.note,paints:[...(r.applied??r.paints)],date:r.date,finish:s.finish||'',
-        applications:structuredClone(r.applications||[])};
-    }
+    D.retainMethods(u.models,D.peers(db,u).filter(v=>v!==u).flatMap(v=>v.models));
     u.recipePin={name,date:D.now(),baseline:D.sharedSteps(u).map(s=>s.id)};
   }
   function rejoin(db){

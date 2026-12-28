@@ -173,6 +173,60 @@ const Desk = (() => {
       return row;
     });
   }
+  // A character owns its model. Only its position is borrowed by another unit.
+  const independent=u=>u.models.length===1&&!!(u.character||u.models[0].character);
+  const attached=(db,host)=>db.units.filter(u=>u.attachment?.unit===host.id);
+  function compatible(leader,host){
+    if(!host||leader===host||!independent(leader)||host.attachment||independent(host))return false;
+    const game=groupsOf(leader,leader.models[0]).game;
+    return !game||host.models.some(m=>!groupsOf(host,m).game||groupsOf(host,m).game===game);
+  }
+  function validateAttachments(db){
+    for(const u of db.archivedUnits||[])if(u.attachment!==undefined)throw Error('Archived units cannot be attached.');
+    const byId=new Map(db.units.map(u=>[u.id,u]));
+    for(const leader of db.units){
+      const a=leader.attachment;
+      if(a===undefined)continue;
+      if(!a||!compatible(leader,byId.get(a.unit))||![a.rank,a.slot].every(i=>Number.isSafeInteger(i)&&i>=0&&i<=50))
+        throw Error('Invalid character attachment. Detach or transfer the character before changing its unit, game or character status.');
+    }
+  }
+  function attach(db,id,unit,rank=0,slot=0){
+    const leader=db.units.find(u=>u.id===id);
+    if(!leader||!independent(leader))throw Error('Choose a single-model character.');
+    if(unit===''){delete leader.attachment;return}
+    const host=db.units.find(u=>u.id===unit);
+    if(!compatible(leader,host))throw Error('Choose a regular unit in the same game.');
+    const widths=layout(host).widths;
+    if(!Number.isInteger(rank)||rank<0||rank>=widths.length||!Number.isInteger(slot)||slot<0||slot>widths[rank])
+      throw Error('Choose a position in the formation.');
+    leader.attachment={unit,rank,slot};
+  }
+  function makeIndependent(db,u,m,{product,loreName,base,stay}){
+    if(!db.units.includes(u)||!u.models.includes(m)||u.models.length<2)throw Error('Choose a model in a larger unit.');
+    if(!product.trim()||!bases.includes(base))throw Error('Choose a product name and base.');
+    const rows=ranks(u),rank=rows.findIndex(row=>row.includes(m)),slot=rows[rank].indexOf(m);
+    const widths=rows.map(row=>row.filter(v=>v!==m).length).filter(Boolean);
+    const group=groupsOf(u,m);
+    const family=peers(db,u).flatMap(v=>v.models);
+    // Keep methods inherited in either direction, without marking a new log complete.
+    retainMethods([m],family.filter(other=>other!==m));
+    const remaining=family.filter(other=>other!==m);
+    const available=recipeIndex(remaining);
+    retainMethods(remaining,[m],available);
+    resizeUnit(db,u,u.models.length-1,[m.id],'new',loreName.trim()||product.trim());
+    u.formation.widths=widths;
+    const leader=db.units.at(-1);
+    delete leader.barcode;
+    Object.assign(leader,group,{name:product.trim(),loreName:loreName.trim(),formation:{widths:[1],base}});
+    // Move any model overrides up to its new inventory record.
+    for(const k of ['game','faction','army','tribe'])delete m[k];
+    m.tags=[];
+    m.character=true;
+    leader.recipePin={name:'Independent character',date:now(),baseline:sharedSteps(leader).map(s=>s.id)};
+    if(stay)attach(db,leader.id,u.id,Math.min(rank,widths.length-1),slot);
+    return leader;
+  }
   function totals(models){
     const done=models.filter(complete).length,all=models.length;
     return {all,done,percent:all?Math.round(done*100/all):0};
@@ -373,6 +427,15 @@ const Desk = (() => {
     }
   }
   const recipeKey=s=>JSON.stringify([s.id,s.pass,s.part,s.finish||'']);
+  function retainMethods(models,sources,available){
+    const external=recipeIndex(sources);
+    for(const m of models)for(const s of m.steps){
+      const key=recipeKey(s),r=external.get(key);
+      if(!r||s.done||available?.has(key))continue;
+      s.pinnedRecipe={note:r.note,paints:[...(r.applied??r.paints)],date:r.date,finish:s.finish||'',
+        applications:structuredClone(r.applications||[])};
+    }
+  }
   function recipeIndex(models){
     const index=new Map();
     for(const m of models)for(const s of m.steps){
@@ -522,6 +585,7 @@ const Desk = (() => {
   }
   function moveModels(db,u,moved,destination,loreName){
     let target=db.units.find(v=>v.id===destination&&v!==u);
+    if(target?.attachment)throw Error('Detach that character before adding models.');
     if(destination==='new'){
       if(!loreName?.trim())throw Error('Name the new unit.');
       // Named variations remain available through the recipe family without
@@ -546,6 +610,7 @@ const Desk = (() => {
     if(ids.size!==remove.length||removed.length!==ids.size||ids.size!==Math.max(0,old-count))
       throw Error('Choose exactly the models to remove from this unit.');
     if(count===old)return;
+    if(u.attachment)throw Error('Detach this character before resizing.');
     if(count<old){
       if(!destination)throw Error('Choose where the selected models should go.');
       const known=schemes(u);
@@ -1119,7 +1184,8 @@ const Desk = (() => {
   }
   function fresh(){return {units:[],pots:[],photos:{},selection:[],unit:'',rev:0}}
   return {collectionGame,collectionTags,plannedUses,continuingProjects,componentRecipes,characterTypes,setCharacter,modelSchemes,updateModelScheme,specialRoles,setSpecialRole,milestone,applies,setScope,peers,matchingBase,syncUnits,planTargets,orderRecipe,stepRuns,titleTargets,renameStep,logOptions,correctLog,passes,pass,stages,planned,id,now,normal,unique,condition,modes,paint,unit,resizeUnit,resizedWidths,active,group,next,current,eligible,focus,barcode,rememberPaint,
-          recipeFamily,sharedSteps,instruction,recipeIndex,recipeKey,
+          independent,attached,compatible,validateAttachments,attach,makeIndependent,
+          recipeFamily,sharedSteps,instruction,recipeIndex,recipeKey,retainMethods,
           recentLogs,paintGroup,colourFamily,colourFamilies,rackOrders,sortSwatches,potLabels,inUse,onRack,rackPaints,afterUse,addPots,methods,brushTypes,consistencies,adjustable,setMethod,bases,rankWidths,validWidths,layout,complete,ranks,totals,
           changeFinish,schemes,addScheme,assigned,assignScheme,parts,genericPart,updateScheme,updatePart,insert,stock,requirements,rackNames,supplies,stageSupplies,finishLog,editDraft,revise,deleteStep,reorder,catalogue,extendCatalogue,lookup,searchPaints,detect,preview,fresh,tags,groupsOf,matchModel};
 })();

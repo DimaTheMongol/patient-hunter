@@ -61,6 +61,7 @@ const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 2
 const editOnly=new Set(['manageParts','editComponent','deleteComponent','renameComponent','removeComponent','scheme','saveScheme','markScheme','reviewDelete','confirmDelete','editLog','editPlan','savePlan','sortSteps','saveOrder','scan','chooseGroup','unitPick','dropTag','quickTag','clearKit','newUnit','editUnit','editRanks','saveRanks','editModel','log','logRow','batch','insert','skip','finishes','addPot','import','restore','backup','undo','draft','snapshots','finish']);
 for(const action of ['fixScheme','moveLog','clearLog','confirmLogChange','followStep','editScope','saveScope','renameStep','saveStepTitle','complete','saveNext'])editOnly.add(action);
 for(const action of ['reviewArchive','confirmArchive'])editOnly.add(action);
+for(const action of ['joinUnit','attachCharacter','saveAttachment','detachCharacter'])editOnly.add(action);
 for(const action of Object.keys(RecipeVersions.actions))editOnly.add(action);
 // One glyph per action, including buttons rendered with different labels.
 const actionIcons=Object.freeze({
@@ -235,6 +236,7 @@ async function change(fn,message='',options={}){
     await flushDraft();
     const prior=db, next=structuredClone(db);
     await fn(next);
+    C.validateAttachments(next);
     C.syncUnits(next);
     const result=await Library.saveJournal(next,db.rev,!!options.clear);
     next.rev=result.rev;
@@ -790,16 +792,26 @@ function saveModelSchemes(u,m){
     C.updateModelScheme(u,m,select.dataset.modelPart,select.value,Array.from(checked,el=>el.value));
   }
 }
-function modelForm(m){
+function modelForm(m,promote=false){
   const parent=db.units.find(u=>u.models.includes(m));
   const role=field('Special role','<select id="specialRole"><option value="">No special role</option>'+
     opts(C.specialRoles(db),m.specialRole)+'<option data-custom value="">+ Add a role…</option></select>')+
     '<div id="roleCustom" hidden>'+field('New role',input('roleName','','e.g. Vox operator',36))+'</div>';
   show('Model details',field('Name',input('mname',m.name))+modelSchemeFields(parent,m)+
     field('Current milestone',`<select id="mstage">${opts(C.stages,m.stage)}</select>`)+
-    role+characterField(m,false,m.game||parent.game||'')+field('Story and notes (public)',`<textarea id="mnotes" rows="3">${esc(m.notes)}</textarea>`)+
+    role+characterField(m,false,m.game||parent.game||'')+Formation.independenceFields(parent,m)+field('Story and notes (public)',`<textarea id="mnotes" rows="3">${esc(m.notes)}</textarea>`)+
     '<h3>Organisation</h3>'+organisation(m,parent),
     primary('updateModel','Save model',m.id));
+  if($('#independent')){
+    $('#independent').onchange=()=>{
+      const on=$('#independent').checked;
+      $('#independentFields').hidden=!on;
+      if(on){$('#character').checked=true;$('#characterFields').hidden=false}
+      $('#character').disabled=on;
+      $('[data-act=updateModel]').innerHTML=icon('check')+(on?'Make independent':'Save model');
+    };
+    if(promote){$('#independent').click();$('#leaderProduct').focus()}
+  }
   for(const select of sheet.querySelectorAll('[data-model-part]')){
     showSchemeCorrections(select,false);
     select.onchange=()=>showSchemeCorrections(select,true);
@@ -850,7 +862,7 @@ function resizeOptions(u){
     box.innerHTML+=sub('Add '+modelCount(-delta)+' as Unpainted with the shared steps ready to follow.');
     return;
   }
-  const targets=db.units.filter(t=>t!==u).map(t=>'<option value="'+t.id+'" '+(t.models.length+delta>50?'disabled':'')+'>'+
+  const targets=db.units.filter(t=>t!==u&&!t.attachment).map(t=>'<option value="'+t.id+'" '+(t.models.length+delta>50?'disabled':'')+'>'+
     esc(unitLabel(t)+' · '+t.models.length+' → '+modelCount(t.models.length+delta)+(t.models.length+delta>50?' (over 50)':''))+'</option>').join('');
   box.innerHTML+=field('What happens to the other '+modelCount(delta)+'?', '<select id="destination"><option value="">Choose an action</option>'+
     '<option value="new">Move to a new unit</option>'+(targets?'<optgroup label="Move to an existing unit">'+targets+'</optgroup>':'')+
@@ -1756,6 +1768,8 @@ const actions={
   reviewDelete,confirmDelete:id=>draft?draftBlock():change(d=>C.deleteStep(d,id),'Step deleted'),
   editLog,editPlan,savePlan,sortSteps,saveOrder,toggleSteps,renameStep,saveStepTitle,
   collectionMode:v=>{Formation.switchTo(v);render(false,true)},editRanks:Formation.edit,saveRanks:Formation.save,
+  joinUnit:id=>Formation.link(id,false),attachCharacter:id=>Formation.link(id,true),saveAttachment:Formation.saveAttachment,
+  detachCharacter:id=>change(d=>C.attach(d,id,''),'Character detached'),
   scan:v=>{if(v==='rack')close();Scanner.open(v)},chooseGroup:v=>Choices.choose(v),unitPick:i=>Choices.select(i),
   dropTag:i=>Choices.drop(i),quickTag:v=>Choices.tag(v),quickTribe:Choices.quickTribe,clearKit:Choices.unlink,reuseGroup:Choices.reuse,
   display:displayForm,
@@ -1806,7 +1820,12 @@ const actions={
     Object.assign(m,{name:requireText(val('mname')),notes:val('mnotes'),stage:val('mstage'),...readGroup()});
     C.setSpecialRole(d,m,$('#roleCustom').hidden?val('specialRole'):requireText(val('roleName')));
     saveCharacter(m);
-  },'Model saved'),
+    if($('#independent')?.checked){
+      if(draft)throw Error('Finish or discard your painting draft before splitting the unit.');
+      C.makeIndependent(d,parent,m,{product:requireText(val('leaderProduct')),loreName:val('leaderLore'),
+        base:val('leaderBase'),stay:$('#stayAttached').checked});
+    }
+  },$('#independent')?.checked?'Independent character saved':'Model saved'),
   partRecipes,manageParts,partSpacing:setPartSpacing,editComponent:key=>componentForm(key,false),deleteComponent:key=>componentForm(key,true),
   renameComponent:key=>saveComponent(key,val('componentName')),removeComponent:key=>saveComponent(key,null),
   finishes:finishForm,finish:finishOptions,scheme,
