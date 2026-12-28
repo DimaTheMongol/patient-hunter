@@ -40,12 +40,27 @@ test('Resume private scans on another device, rescan to match, correct and dismi
     return {page,scan,read,start};
   }
   const phone=await device(true);
+  await phone.page.setViewportSize({width:375,height:630});
+  const visibleReader=async ()=>{
+    const rect=await phone.page.locator('.dialoghead .scanRead').boundingBox();
+    assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=630&&rect.x+rect.width<=375);
+  };
+  await visibleReader();
   await phone.page.selectOption('#batchCondition','Half');
   const buffer=await bwip.toBuffer({bcid:'ean8',text:'12345670',scale:4,height:16,padding:20,backgroundcolor:'FFFFFF'});
   await phone.page.setInputFiles('#barcodeFile',{name:'test.png',mimeType:'image/png',buffer});
   await phone.page.waitForSelector('[data-scan=matchLast]');
+  await visibleReader();
+  assert.equal(await phone.page.getAttribute('.scanRead','data-code'),'12345670');
   await phone.read('96385074');
   await phone.page.waitForSelector('.unmatched summary:has-text("(2)")');
+  await phone.page.click('.unmatched summary');
+  await phone.page.evaluate(()=>{document.querySelector('#scanner').scrollTop=1000});
+  await visibleReader();
+  await phone.scan('queueLabel12345670');
+  assert.match(await phone.page.innerText('.scanMark'),/12345670/);
+  await phone.page.fill('#labelText','Layer Krieg Khaki');
+  await phone.page.waitForSelector('#labelResults button:has-text("Krieg Khaki")');
   await phone.page.reload();
   const desk=await device(false);
   await desk.page.waitForSelector('.unmatched summary:has-text("(2)")');

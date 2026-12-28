@@ -7,7 +7,15 @@ const Scanner=(()=>{
   const button=(id,text,cls='secondary')=>'<button type="button" class="'+cls+'" data-scan="'+id+'">'+text+'</button>';
   let reading,resumeBatch=false;
   const title=()=>context==='bulk'?'Bulk scan':context==='kit'?'Scan a kit':'Scan a paint';
-  const readButton=()=>button('label',icon('camera')+'Read label','wide secondary');
+  const readButton=(id='label',style='wide secondary')=>button(id,icon('camera')+'Read label',style);
+  function labelTarget(digits=''){
+    const action=$s('.scanRead');
+    if(!action)return;
+    action.dataset.scan=digits?'readLast':'label';
+    action.dataset.code=digits;
+    action.classList.toggle('primary',!!digits);
+    action.classList.toggle('secondary',!digits);
+  }
   let last='',added=[],unknown=new Map(),batchCondition,queueRequest=0;
   const known=digits=>db.paintCodes?.[digits]||Products.paints[digits];
   async function inbox(method='GET',digits){
@@ -24,14 +32,15 @@ const Scanner=(()=>{
     const expanded=box.querySelector('details')?.open;
     box.innerHTML=unknown.size?'<details class="unmatched" '+(expanded?'open':'')+'><summary>Match unknown barcodes ('+unknown.size+')</summary>'+
       sub('Private · newest first. Scan a pot again to bring up its match button, or choose a code below.')+
-      [...unknown.keys()].map(s=>button('match'+s,s.slice(0,-4)+' <strong>'+s.slice(-4)+'</strong>')).join('')+'</details>':'';
+      [...unknown.keys()].map(s=>'<div class="queuePair">'+button('match'+s,s.slice(0,-4)+' <strong>'+s.slice(-4)+'</strong>')+
+        readButton('queueLabel'+s,'secondary')+'</div>').join('')+'</details>':'';
   }
   function bulkResult(name,message){
+    labelTarget(unknown.has(last)?last:'');
     $s('#batchResult').innerHTML='<strong>'+added.length+' saved</strong> · '+esc(message)+
       (name?'<div class="scanMatch">'+swatch(name)+button('extra',icon('plus')+'Add 1 pot')+'</div>':'')+
       (added.length?button('undoPot',icon('undo')+'Undo last · '+esc(added.at(-1).name),'plain'):'')+
-      (unknown.has(last)?button('readLast',icon('camera')+'Read label','wide primary')+
-        button('matchLast',icon('search')+'Match this pot manually','wide plain'):'');
+      (unknown.has(last)?button('matchLast',icon('search')+'Match this pot manually','wide plain'):'');
   }
   async function bulkSave(digits,extra=false){
     if(busy||progress||!digits||!extra&&digits===last)return;
@@ -45,7 +54,7 @@ const Scanner=(()=>{
         await inbox('PUT',digits);
         bulkResult('','Unknown · '+digits+'. Saved for later.');
         if(stream)panel.scrollTop=0;
-        tell(stream?'Turn the pot to show the name and range. Tap Read label or scan the next barcode.':'Read the label now or scan another pot.');
+        tell(stream?'Turn this pot to the name and range. Tap Read label above or scan the next pot.':'Tap Read label above to identify this pot.');
       }catch(e){
         last='';bulkResult('','Barcode not confirmed.');pause('Scan again to retry.');fail(e);
       }finally{busy=false}
@@ -109,10 +118,10 @@ const Scanner=(()=>{
       '<label class="secondary fileLabel">'+icon('file')+' Take or choose photo<input id="barcodeFile" type="file" accept="image/*"></label></div>'+
       '<div class="manualCode"><input id="barcodeNumber" inputmode="numeric" autocomplete="off" maxlength="22" aria-label="Barcode digits" placeholder="Or enter the digits">'+button('check','Look up')+'</div>'+
       '<small class="privacy">EAN-13, EAN-8 and UPC-A · Decoded locally by ZXing</small>'+
-      (type==='kit'?'':'<div class="labelStart">'+readButton()+'</div>')+
       (bulk?'<div id="unmatchedList"></div>':''));
+    if(type!=='kit')$s('.dialoghead h2').insertAdjacentHTML('afterend',readButton('label','scanRead secondary'));
     if(bulk){
-      $s('.dialoghead button').outerHTML=button('close','Done','primary');
+      $s('[data-scan=close]').outerHTML=button('close','Done','primary');
       if(resume)bulkResult(known(last),'Tap Live camera to resume scanning.');
       renderQueue();
       const current=queueRequest+1;
@@ -201,8 +210,8 @@ const Scanner=(()=>{
       // The barcode loop has returned. Keep the same stream until the label is framed.
       tell('Turn the pot to show the paint name and range, then tap Read label.');
       $s('.viewfinder').classList.add('turnPot');
-      $s('.labelStart').remove();
-      $s('.scanButtons').innerHTML=button('readLast',icon('camera')+'Read label','primary')+button('manual','Match manually');
+      labelTarget(code);
+      $s('.scanButtons').innerHTML=button('manual','Match manually')+button('retry','Scan again');
       $s('.manualCode').remove();
       $s('.privacy').textContent='Unknown barcode · '+code+' · Local label reading, about 7 MB on first use';
       return;
@@ -237,10 +246,10 @@ const Scanner=(()=>{
       matchedText();
     };
   }
-  function turnPot(){
+  function turnPot(digits){
     if(context==='bulk'){
-      if(!unknown.has(last))return;
-      code=last;
+      if(!unknown.has(digits))return;
+      code=digits;
       resumeBatch=!!stream;
     }
     // Take exactly one still. The selected code is independent of recognized text.
@@ -376,7 +385,15 @@ const Scanner=(()=>{
         labelMode();
       }
       if(action==='manual')identify();
-      if(action==='readLast')await turnPot();
+      if(action==='readLast')await turnPot($s('.scanRead').dataset.code);
+      if(action.startsWith('queueLabel')){
+        const digits=action.slice('queueLabel'.length);
+        if(!unknown.has(digits))return;
+        code=digits;
+        resumeBatch=!!stream;
+        labelMode();
+        await camera(true);
+      }
       if(action==='labelCamera'){
         resetReader();$s('.labelFrame').hidden=false;
         $s('#labelResults').innerHTML='';panel.scrollTop=0;

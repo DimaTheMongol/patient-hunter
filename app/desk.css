@@ -366,7 +366,16 @@ footer{color:var(--soft);font-size:var(--type-label);border-top:1px solid var(--
 #batchResult .scanMatch{margin:6px 0}
 #batchResult .secondary{flex:none}
 .unmatched summary{padding:12px 0;color:var(--cyan);cursor:pointer}
-.unmatched button{margin:4px 6px 4px 0}
+.queuePair{display:flex;gap:8px;flex-wrap:wrap;margin-block:8px}
+.queuePair button{flex:1 0 auto;padding-inline:8px}
+#scanner .dialoghead:has(.scanRead){gap:8px;flex-wrap:wrap}
+#scanner .scanRead{margin-left:auto;padding-inline:10px}
+#scanner .dialoghead:has(.scanRead) h2{font-size:var(--type-subhead)}
+@media(max-width:360px){
+ #scanner .dialoghead:has(.scanRead){padding:12px;gap:4px}
+ #scanner .dialoghead:has(.scanRead) button{padding-inline:8px}
+ #scanner .dialoghead:has(.scanRead) h2{font-size:var(--type-body)}
+}
 #scanner:has(#batchCondition) .viewfinder{max-height:26dvh;width:100%}
 #scanner:has(#batchCondition) #scanStatus{margin:8px 0}
 @media(max-width:670px){.rackFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.rackTools button{flex:1}}
@@ -772,7 +781,7 @@ footer,footer div{flex-wrap:wrap}
 #scanStatus,.privacy{font-size:var(--type-label);line-height:1.5;color:var(--sub);margin:12px 0 16px}
 .privacy{display:block;font-size:var(--type-caption);margin:16px 0 0}
 .labelFrame i:after,.turnPot i:after,.labelFrame[hidden],.scanButtons>[hidden],
-#scanner:has([data-scan=readLast]) :is(.labelStart,.viewfinder i:after){display:none}
+#scanner:has([data-scan=readLast]) .viewfinder i:after{display:none}
 #scanner:has([data-scan=readLast]) .wide{justify-content:center}
 #scanner .labelFrame{max-height:24dvh;width:100%}
 #labelResults .pickOption{width:100%}
